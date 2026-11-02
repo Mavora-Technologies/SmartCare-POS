@@ -1,1 +1,62 @@
-{"name":"api","version":"1.0.0","description":"SmartCare POS Multi-Tenant Backend API Service","main":"index.js","scripts":{"dev":"tsx watch src/index.ts","build":"tsc","start":"node dist/index.js","db:generate":"drizzle-kit generate","db:push":"drizzle-kit push","db:studio":"drizzle-kit studio"},"keywords":["pos","healthcare","pharmacy","express","drizzle"],"author":"Web Developer","license":"ISC","type":"commonjs","dependencies":{"axios":"^1.20.0","bcrypt":"^6.0.0","bcryptjs":"^3.0.3","cors":"^2.8.6","csv-parser":"^3.2.1","decimal.js":"^10.6.0","dotenv":"^18.0.8","drizzle-orm":"^0.45.4","express":"^5.3.0","helmet":"^8.3.0","jsonwebtoken":"^9.0.3","morgan":"^1.12.1","multer":"^2.4.0","pg":"^8.23.1","postgres":"^3.4.9","zod":"^4.6.7"},"devDependencies":{"@types/bcrypt":"^6.0.0","@types/bcryptjs":"^2.4.6","@types/cors":"^2.8.19","@types/express":"^5.0.6","@types/jest":"^30.0.0","@types/jsonwebtoken":"^9.0.10","@types/morgan":"^1.9.10","@types/multer":"^2.3.0","@types/node":"^26.6.5","@types/pg":"^8.23.1","@types/supertest":"^7.2.1","drizzle-kit":"^0.31.11","jest":"^30.5.2","supertest":"^7.3.1","ts-jest":"^29.4.15","ts-node-dev":"^2.0.0","tsx":"^4.0.0","typescript":"^5.9.3"}}
+{
+  "name": "api",
+  "version": "1.0.0",
+  "description": "SmartCare POS Multi-Tenant Backend API Service",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
+  "keywords": [
+    "pos",
+    "healthcare",
+    "pharmacy",
+    "express",
+    "drizzle"
+  ],
+  "author": "Web Developer",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.20.0",
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "csv-parser": "^3.2.1",
+    "decimal.js": "^10.6.0",
+    "dotenv": "^18.0.8",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.12.1",
+    "multer": "^2.4.0",
+    "pg": "^8.23.1",
+    "postgres": "^3.4.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.5",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "drizzle-kit": "^0.31.11",
+    "jest": "^30.5.2",
+    "supertest": "^7.3.1",
+    "ts-jest": "^29.4.15",
+    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.9.3"
+  }
+}
