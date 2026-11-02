@@ -31,11 +31,35 @@ const PORT = process.env.PORT || 5000;
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
+
+const allowedOrigins = [
+  'http://localhost:3000',
+  'https://smartcarepos.pages.dev'
+];
+
 app.use(cors({
-  origin: true, 
+  origin: (origin, callback) => {
+    // Allow non-browser requests (Postman, server-to-server, curl)
+    if (!origin) return callback(null, true);
+    
+    // Allow localhost and any Cloudflare Pages preview or production subdomain
+    if (
+      allowedOrigins.includes(origin) || 
+      origin.endsWith('.smartcarepos.pages.dev')
+    ) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id']
 }));
+
+// Explicitly handle preflight OPTIONS requests on Vercel
+app.options('*', cors());
+
 app.use(express.json());
 
 // Base route to prevent 500 errors on root visits
@@ -94,5 +118,4 @@ if (process.env.NODE_ENV !== 'production') {
     console.log(`SmartCare API running on http://localhost:${PORT}`);
   });
 }
-
 export default app;
