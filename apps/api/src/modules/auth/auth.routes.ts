@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { login } from './auth.controller'; // Adjust path if your controller is named differently
+import { login } from './auth.controller';
 
 const router = Router();
 
@@ -13,7 +13,18 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// Secure Login POST route
-router.post('/login', login);
+// Secure Login POST route wrapped with a safety net to prevent serverless crashes
+router.post('/login', async (req: Request, res: Response) => {
+  try {
+    await Promise.resolve(login(req, res));
+  } catch (error: any) {
+    console.error('Login controller execution error:', error);
+    if (!res.headersSent) {
+      return res.status(500).json({ 
+        error: error.message || 'Internal Server Error during authentication' 
+      });
+    }
+  }
+});
 
 export default router;
