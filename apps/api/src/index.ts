@@ -32,16 +32,13 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-// Use explicit wildcard/permissive CORS array to completely bypass Vercel header stripping issues
+// Global CORS configuration (automatically answers preflight OPTIONS requests)
 app.use(cors({
-  origin: true, // Dynamically allows whatever origin is calling the backend
+  origin: true,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With']
 }));
-
-// Handle OPTIONS preflight explicitly
-app.options('*', cors());
 
 app.use(express.json());
 
