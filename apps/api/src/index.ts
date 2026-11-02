@@ -84,7 +84,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 
 if (process.env.NODE_ENV !== 'production') {
   app.listen(PORT, () => {
-    console.log(SmartCare API running on http://localhost:\);
+    console.log(`SmartCare API running on http://localhost:${PORT}`);
   });
 }
 export default app;
