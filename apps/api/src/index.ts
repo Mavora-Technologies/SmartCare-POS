@@ -3,7 +3,6 @@ import cors from 'cors';
 import helmet from 'helmet';
 import * as dotenv from 'dotenv';
 
-// Route Imports
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import authRoutes from './modules/auth/auth.routes';
 import medicinesRoutes from './modules/medicines/medicines.routes';
@@ -27,12 +26,10 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Security & Global CORS Middleware
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-// Global CORS configuration (automatically answers preflight OPTIONS requests)
 app.use(cors({
   origin: true,
   credentials: true,
@@ -42,18 +39,15 @@ app.use(cors({
 
 app.use(express.json());
 
-// Base route
 app.get('/', (req: Request, res: Response) => {
   res.status(200).json({ message: 'SmartCare POS API is running successfully' });
 });
 
-// Public routes
 app.use('/api/auth', authRoutes);
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'SmartCare POS API', timestamp: new Date() });
 });
 
-// Tenant middleware
 const requireTenant = (req: Request, res: Response, next: NextFunction) => {
   const tenantId = req.headers['x-tenant-id'];
   if (!tenantId) {
@@ -66,7 +60,6 @@ const requireTenant = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-// Protected routes
 app.use('/dashboard', dashboardRoutes);
 app.use('/api/medicines', requireTenant, medicinesRoutes);
 app.use('/api/inventory', requireTenant, inventoryRoutes);
@@ -84,7 +77,6 @@ app.use('/api/compliance', requireTenant, complianceRoutes);
 app.use('/api/analytics', requireTenant, analyticsRoutes);
 app.use('/api/settings', requireTenant, settingsRoutes);
 
-// Global Error Handler
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
   res.status(500).json({ error: 'Internal Server Error' });
@@ -92,9 +84,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 
 if (process.env.NODE_ENV !== 'production') {
   app.listen(PORT, () => {
-    console.log(`SmartCare API running on http://localhost:${PORT}`);
+    console.log(SmartCare API running on http://localhost:\);
   });
 }
 export default app;
-
-// force clean build
