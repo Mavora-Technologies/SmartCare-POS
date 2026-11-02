@@ -1,10 +1,7 @@
 {
   "/login/page": "app/login/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
-  "/dashboard/insurance/page": "app/dashboard/insurance/page.js",
-  "/dashboard/inventory/page": "app/dashboard/inventory/page.js",
   "/dashboard/purchasing/page": "app/dashboard/purchasing/page.js",
-  "/dashboard/shifts/page": "app/dashboard/shifts/page.js",
   "/dashboard/reports/page": "app/dashboard/reports/page.js",
+  "/dashboard/insurance/page": "app/dashboard/insurance/page.js",
   "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js"
 }

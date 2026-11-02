@@ -6,16 +6,15 @@ import Image from 'next/image';
 export default function LandingPage() {
   return (
     <div className="min-h-screen w-full bg-white text-gray-900 flex flex-col justify-between font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden">
-      {/* Navbar - Edge-to-edge with #366498 deep blue brand accent */}
+      {/* Navbar */}
       <header className="w-full px-6 lg:px-16 py-5 flex items-center justify-between bg-white/95 backdrop-blur-md border-b border-[#8BCBF0]/30 sticky top-0 z-50 shadow-sm">
         <div className="flex items-center gap-3.5">
-          {/* Explicit width/height on the Image forces it to render without collapsing */}
           <div className="flex-shrink-0 bg-white rounded-xl shadow-md border border-[#8BCBF0]/40 p-1 flex items-center justify-center">
             <Image 
-              src="/logo/smartcare%20logo.jpg" 
+              src="/logo/smartcare-logo.jpg" 
               alt="SmartCare POS Logo" 
-              width={100} 
-              height={100} 
+              width={40} 
+              height={40}
               className="object-contain"
               priority
             />
@@ -112,20 +111,6 @@ export default function LandingPage() {
             <p className="text-gray-700 text-base lg:text-lg leading-relaxed">
               Developed by <strong className="text-gray-900">Mavora Technologies</strong>, SmartCare POS is built to solve the unique operational challenges faced by modern pharmacies in Nairobi and across the region. We combine enterprise-grade security with intuitive user interfaces to make dispensary management effortless.
             </p>
-            <div className="grid grid-cols-3 gap-6 pt-4 border-t border-gray-200">
-              <div>
-                <p className="text-3xl lg:text-4xl font-black text-[#366498]">100%</p>
-                <p className="text-sm text-gray-500 mt-1 font-semibold">Tenant Isolated</p>
-              </div>
-              <div className="border-l border-gray-200 pl-6">
-                <p className="text-3xl lg:text-4xl font-black text-[#62C02A]">24/7</p>
-                <p className="text-sm text-gray-500 mt-1 font-semibold">Reliable Uptime</p>
-              </div>
-              <div className="border-l border-gray-200 pl-6">
-                <p className="text-3xl lg:text-4xl font-black text-[#366498]">Multi</p>
-                <p className="text-sm text-gray-500 mt-1 font-semibold">Payment Integration</p>
-              </div>
-            </div>
           </div>
 
           <div className="bg-gradient-to-br from-[#8BCBF0]/20 to-[#CBEBD0]/40 p-8 lg:p-12 rounded-3xl border border-[#366498]/30 shadow-xl space-y-6">
@@ -182,36 +167,16 @@ export default function LandingPage() {
       <footer className="w-full px-6 lg:px-16 py-10 border-t border-[#366498]/30 bg-[#366498] text-white text-xs sm:text-sm">
         <div className="w-full flex flex-col md:flex-row justify-between items-center gap-6 mb-8">
           <div className="flex items-center gap-3.5">
-            {/* Same explicit width/height fix here for the footer */}
             <div className="flex-shrink-0 bg-white rounded-xl shadow border border-white/40 p-1 flex items-center justify-center">
               <Image 
-                src="/logo/smartcare%20logo.jpg" 
+                src="/logo/smartcare-logo.jpg" 
                 alt="SmartCare POS Logo" 
-                width={100} 
-                height={100} 
+                width={40} 
+                height={40}
                 className="object-contain"
               />
             </div>
             <span className="text-xl font-bold text-white tracking-tight">SmartCare-POS</span>
-          </div>
-
-          {/* Social Media Icons */}
-          <div className="flex items-center space-x-6 text-white">
-            <a href="https://mavora.co.ke" target="_blank" rel="noopener noreferrer" title="Website" className="hover:text-[#8BCBF0] transition-colors text-lg">
-              🌐
-            </a>
-            <a href="https://linkedin.com/company/mavora-technologies" target="_blank" rel="noopener noreferrer" title="LinkedIn" className="hover:text-[#8BCBF0] transition-colors text-lg">
-              💼
-            </a>
-            <a href="https://facebook.com/mavoratechnologies" target="_blank" rel="noopener noreferrer" title="Facebook" className="hover:text-[#8BCBF0] transition-colors text-lg">
-              📘
-            </a>
-            <a href="https://instagram.com/mavoratechnologies" target="_blank" rel="noopener noreferrer" title="Instagram" className="hover:text-[#8BCBF0] transition-colors text-lg">
-              📸
-            </a>
-            <a href="https://tiktok.com/@mavoratechnologies" target="_blank" rel="noopener noreferrer" title="TikTok" className="hover:text-[#8BCBF0] transition-colors text-lg">
-              🎬
-            </a>
           </div>
         </div>
 
@@ -219,10 +184,6 @@ export default function LandingPage() {
           <p className="text-white/90">
             &copy; 2026 Developed and maintained by <span className="text-[#8BCBF0] font-bold">Mavora Technologies</span>. All rights reserved.
           </p>
-          <div className="flex space-x-6 text-white/90 font-medium">
-            <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
-          </div>
         </div>
       </footer>
     </div>
