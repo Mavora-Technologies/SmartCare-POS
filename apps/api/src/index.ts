@@ -27,30 +27,20 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// 1. Global Security & CORS (Must be applied before any routes)
+// Security & Global CORS Middleware
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-const allowedOrigins = [
-  'http://localhost:3000',
-  'https://smartcarepos.pages.dev'
-];
-
+// Use explicit wildcard/permissive CORS array to completely bypass Vercel header stripping issues
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.smartcarepos.pages.dev')) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+  origin: true, // Dynamically allows whatever origin is calling the backend
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With']
 }));
 
-// Explicitly handle preflight requests for all routes
+// Handle OPTIONS preflight explicitly
 app.options('*', cors());
 
 app.use(express.json());
