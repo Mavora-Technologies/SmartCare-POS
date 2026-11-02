@@ -27,7 +27,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
+// 1. Global Security & CORS (Must be applied before any routes)
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
@@ -39,14 +39,7 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow non-browser requests (Postman, server-to-server, curl)
-    if (!origin) return callback(null, true);
-    
-    // Allow localhost and any Cloudflare Pages preview or production subdomain
-    if (
-      allowedOrigins.includes(origin) || 
-      origin.endsWith('.smartcarepos.pages.dev')
-    ) {
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.smartcarepos.pages.dev')) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -57,38 +50,36 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id']
 }));
 
-// Explicitly handle preflight OPTIONS requests on Vercel
+// Explicitly handle preflight requests for all routes
 app.options('*', cors());
 
 app.use(express.json());
 
-// Base route to prevent 500 errors on root visits
+// Base route
 app.get('/', (req: Request, res: Response) => {
   res.status(200).json({ message: 'SmartCare POS API is running successfully' });
 });
 
-// Public routes (no tenant required)
+// Public routes
 app.use('/api/auth', authRoutes);
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'SmartCare POS API', timestamp: new Date() });
 });
 
-// Tenant-aware middleware (Safely handles GET/POST requests)
+// Tenant middleware
 const requireTenant = (req: Request, res: Response, next: NextFunction) => {
   const tenantId = req.headers['x-tenant-id'];
   if (!tenantId) {
     return res.status(403).json({ error: 'Tenant context missing. Unauthorized access.' });
   }
-  
   (req as any).tenantId = tenantId;
   if (req.body && typeof req.body === 'object') {
     req.body.tenantId = tenantId;
   }
-  
   next();
 };
 
-// Protected routes mapped to all dashboard sidebar modules
+// Protected routes
 app.use('/dashboard', dashboardRoutes);
 app.use('/api/medicines', requireTenant, medicinesRoutes);
 app.use('/api/inventory', requireTenant, inventoryRoutes);
@@ -112,7 +103,6 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
-// START THE SERVER CONDITIONALLY (Avoids Vercel Serverless Crash)
 if (process.env.NODE_ENV !== 'production') {
   app.listen(PORT, () => {
     console.log(`SmartCare API running on http://localhost:${PORT}`);
