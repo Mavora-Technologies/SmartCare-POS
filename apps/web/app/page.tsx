@@ -11,7 +11,7 @@ export default function LandingPage() {
         <div className="flex items-center gap-3.5">
           <div className="flex-shrink-0 bg-white rounded-xl shadow-md border border-[#8BCBF0]/40 p-1 flex items-center justify-center">
             <Image 
-              src="/logo/smartcare-logo.jpg" 
+              src="/logo/SmartCare%20logo.jpg" 
               alt="SmartCare POS Logo" 
               width={40} 
               height={40}
@@ -169,7 +169,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-3.5">
             <div className="flex-shrink-0 bg-white rounded-xl shadow border border-white/40 p-1 flex items-center justify-center">
               <Image 
-                src="/logo/smartcare-logo.jpg" 
+                src="/logo/SmartCare%20logo.jpg" 
                 alt="SmartCare POS Logo" 
                 width={40} 
                 height={40}
