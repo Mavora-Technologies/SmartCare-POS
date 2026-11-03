@@ -64,7 +64,7 @@ export default function DashboardPage() {
       {isOffline && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
           <span>⚠️</span>
-          <span>Notice: Operating in offline mode. Live backend metrics could not be retrieved from Vercel.</span>
+          <span>Notice: Operating in offline mode. Live backend metrics could not be retrieved from the server.</span>
         </div>
       )}
 
@@ -163,11 +163,11 @@ export default function DashboardPage() {
           <div className="space-y-2.5 relative z-10 pt-6 mt-6 border-t border-white/10 text-xs font-medium">
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-gray-300">API Services: <strong className="text-white">Online (Vercel)</strong></span>
+              <span className="text-gray-300">API Services: <strong className="text-white">Online</strong></span>
             </div>
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-gray-300">Database Connection: <strong className="text-white">Secure (PostgreSQL via Drizzle)</strong></span>
+              <span className="text-gray-300">Database Connection: <strong className="text-white">Secure</strong></span>
             </div>
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
