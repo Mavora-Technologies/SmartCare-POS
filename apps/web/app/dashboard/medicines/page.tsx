@@ -214,9 +214,15 @@ export default function MedicinesPage() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <img 
-                          src={getPlaceholderImage(name)} 
+                          src={`/${encodeURIComponent(name)}.jpg`} 
                           alt={name} 
                           className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            if (!target.src.includes('ui-avatars.com')) {
+                              target.src = getPlaceholderImage(name);
+                            }
+                          }}
                         />
                         <div>
                           <p className="text-sm font-bold text-gray-900">{name}</p>
