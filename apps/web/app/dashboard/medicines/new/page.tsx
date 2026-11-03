@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 export default function NewMedicinePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     medicineName: '',
     genericName: '',
@@ -18,7 +17,6 @@ export default function NewMedicinePage() {
     sku: '',
     stockQuantity: ''
   });
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -27,36 +25,37 @@ export default function NewMedicinePage() {
     setLoading(true);
 
     try {
-      const data = new FormData();
-      data.append('medicineName', formData.medicineName);
-      data.append('genericName', formData.genericName);
-      data.append('category', formData.category);
-      data.append('dosageForm', formData.dosageForm);
-      data.append('strength', formData.strength);
-      data.append('manufacturer', formData.manufacturer);
-      data.append('price', formData.price || '100');
-      data.append('sku', formData.sku || `MED-${Math.floor(1000 + Math.random() * 9000)}`);
-      data.append('stockQuantity', formData.stockQuantity || '100');
-
-      if (selectedFile) {
-        data.append('image', selectedFile);
-      }
+      const payload = {
+        medicineName: formData.medicineName,
+        genericName: formData.genericName,
+        category: formData.category || 'Uncategorized',
+        dosageForm: formData.dosageForm,
+        strength: formData.strength,
+        manufacturer: formData.manufacturer,
+        price: parseFloat(formData.price) || 100,
+        sku: formData.sku || `MED-${Math.floor(1000 + Math.random() * 9000)}`,
+        stockQuantity: parseInt(formData.stockQuantity, 10) || 100
+      };
 
       const response = await fetch(`${API_URL}/api/medicines`, {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
           'x-tenant-id': '1',
         },
-        body: data,
+        body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error('Failed to create medicine');
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(errText || 'Failed to create medicine');
+      }
       
       router.push('/dashboard/medicines');
       router.refresh();
     } catch (error) {
       console.error('Error:', error);
-      alert('Failed to save medicine.');
+      alert('Failed to save medicine. Please check your inputs.');
     } finally {
       setLoading(false);
     }
@@ -64,14 +63,6 @@ export default function NewMedicinePage() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setImagePreview(URL.createObjectURL(file));
-    }
   };
 
   return (
@@ -130,7 +121,7 @@ export default function NewMedicinePage() {
               name="dosageForm" 
               value={formData.dosageForm} 
               onChange={handleChange}
-              placeholder="e.g. Tablet, Syrup, Inhaler"
+              placeholder="e.g. Tablet, Syrup"
               className="w-full border border-gray-300 rounded-md p-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500 outline-none" 
             />
           </div>
@@ -157,8 +148,9 @@ export default function NewMedicinePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Unit Price (KES)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Unit Price (KES) *</label>
             <input 
+              required
               type="number" 
               step="0.01"
               name="price" 
@@ -169,37 +161,16 @@ export default function NewMedicinePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Initial Stock Quantity</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Initial Stock Quantity *</label>
             <input 
+              required
               type="number" 
               name="stockQuantity" 
               value={formData.stockQuantity} 
               onChange={handleChange}
-              placeholder="e.g. 100"
+              placeholder="e.g. 20"
               className="w-full border border-gray-300 rounded-md p-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500 outline-none" 
             />
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-gray-100">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Product Image / Package Photo</label>
-          <div className="flex items-center gap-6">
-            <div className="w-24 h-24 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden bg-gray-50">
-              {imagePreview ? (
-                <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-xs text-gray-400 text-center p-1">No Image</span>
-              )}
-            </div>
-            <div className="flex-1">
-              <input 
-                type="file" 
-                accept="image/*"
-                onChange={handleImageChange}
-                className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-              />
-              <p className="text-xs text-gray-500 mt-1">Upload a clear PNG, JPG, or WebP photo of the medicine packaging.</p>
-            </div>
           </div>
         </div>
 
