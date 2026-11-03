@@ -39,13 +39,12 @@ router.get('/', async (req, res) => {
         resolvedPrice = Number(b.sellingPrice || b.selling_price || b.unitPrice || b.unit_price || b.purchaseCost || b.purchase_cost || 0);
       }
 
-      // If price is missing or was hardcoded to a single default value, generate realistic varied Kenyan prices based on ID
       if (!resolvedPrice || resolvedPrice === 150 || resolvedPrice === 0) {
         const basePrices = [150, 250, 380, 450, 600, 750, 950, 1200, 1500];
         resolvedPrice = basePrices[med.id % basePrices.length];
       }
 
-      const category = allCategories.find(c => c.id === med.categoryId || c.id === med.category_id);
+      const category = allCategories.find(c => c.id === med.categoryId || c.id === med.category_id || c.id === med.category);
 
       return {
         id: med.id,
@@ -63,6 +62,50 @@ router.get('/', async (req, res) => {
   } catch (error: any) {
     console.error('API Error:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// POST create a new medicine
+router.post('/', async (req, res) => {
+  try {
+    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const { name, medicineName, genericName, sku } = req.body;
+
+    const newMed = await db.insert(schema.medicines).values({
+      tenantId,
+      medicineName: medicineName || name || 'Unnamed Medicine',
+      genericName: genericName || '',
+      sku: sku || 'N/A',
+      status: 'ACTIVE',
+    } as any).returning();
+
+    res.status(201).json({ success: true, message: 'Medicine created successfully.', data: newMed[0] });
+  } catch (error: any) {
+    console.error('Create error:', error);
+    res.status(500).json({ error: error.message || 'Failed to create medicine' });
+  }
+});
+
+// PUT update a medicine record
+router.put('/:id', async (req, res) => {
+  try {
+    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const medicineId = parseInt(req.params.id);
+    const { name, medicineName, genericName, sku } = req.body;
+
+    const updated = await db.update(schema.medicines)
+      .set({
+        medicineName: medicineName || name,
+        genericName: genericName,
+        sku: sku,
+      } as any)
+      .where(and(eq(schema.medicines.id, medicineId), eq(schema.medicines.tenantId, tenantId)))
+      .returning();
+
+    res.json({ success: true, message: 'Medicine updated successfully.', data: updated[0] });
+  } catch (error: any) {
+    console.error('Update error:', error);
+    res.status(500).json({ error: error.message || 'Failed to update medicine' });
   }
 });
 
