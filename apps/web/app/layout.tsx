@@ -4,9 +4,9 @@ export const metadata = {
   title: 'SmartCare POS',
   description: 'AI-Powered Pharmacy Management Platform',
   icons: {
-    icon: '/logo/smartcare%20logo.jpg',
-    shortcut: '/logo/smartcare%20logo.jpg',
-    apple: '/logo/smartcare%20logo.jpg',
+    icon: [{ url: '/logo/smartcare-logo.jpg' }],
+    shortcut: ['/logo/smartcare-logo.jpg'],
+    apple: [{ url: '/logo/smartcare-logo.jpg' }],
   },
 };
 
