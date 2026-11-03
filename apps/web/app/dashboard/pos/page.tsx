@@ -1,297 +1,449 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useState, useEffect, JSX } from 'react';
 
 interface Medicine {
   id: number;
-  name?: string;
   medicineName?: string;
-  medicine_name?: string;
-  genericName?: string;
-  generic_name?: string;
-  category?: string;
-  categoryName?: string;
-  category_name?: string;
+  name?: string;
   price?: number | string;
-  sellingPrice?: number | string;
-  selling_price?: number | string;
-  sku?: string;
-  stockQuantity?: number;
-  stock_quantity?: number;
-  stock?: number;
-  status?: string;
-  imageUrl?: string;
-  image_url?: string;
 }
 
-export default function MedicinesPage() {
+interface Batch {
+  id: number;
+  medicineId?: number;
+  medicine_id?: number;
+  batchNumber?: string;
+  batch_number?: string;
+  currentQuantity?: number;
+  current_quantity?: number;
+  sellingPrice?: number | string;
+  purchaseCost?: string;
+  medicineName?: string;
+  sku?: string;
+}
+
+interface CartItem {
+  batchId: number;
+  medicineId: number;
+  medicineName: string;
+  batchNumber: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  imageUrl: string;
+}
+
+interface ReceiptData {
+  receiptNumber: string;
+  items: CartItem[];
+  total: number;
+  method: string;
+  date: string;
+}
+
+export default function POSPage(): JSX.Element {
   const [medicines, setMedicines] = useState<Medicine[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [processing, setProcessing] = useState<boolean>(false);
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mpesa' | 'card'>('cash');
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   useEffect(() => {
-    const fetchMedicines = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=${viewMode}`, {
-          headers: {
-            'x-tenant-id': '1',
-          },
-        });
+        const [medRes, batchRes] = await Promise.all([
+          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: { 'x-tenant-id': '1' } }),
+          fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { headers: { 'x-tenant-id': '1' } })
+        ]);
         
-        if (!response.ok) throw new Error('Failed to fetch medicines');
-        
-        const data = await response.json();
-        setMedicines(Array.isArray(data) ? data : data.data || data.medicines || []);
+        const medsJson = await medRes.json();
+        const bthsJson = await batchRes.json();
+
+        setMedicines(Array.isArray(medsJson) ? medsJson : medsJson.data || medsJson.medicines || []);
+        setBatches(Array.isArray(bthsJson) ? bthsJson : bthsJson.data || bthsJson.batches || []);
       } catch (error) {
-        console.error('Error fetching medicines:', error);
+        console.error('Error fetching POS data:', error);
       } finally {
         setLoading(false);
       }
     };
+    fetchData();
+  }, []);
 
-    fetchMedicines();
-  }, [viewMode]);
+  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
 
-  const handleDelete = async (id: number) => {
-    const confirmed = window.confirm("Are you sure you want to delete this medicine?\n\nNote: Medicines with existing sales history cannot be permanently deleted to ensure audit transparency. They will be archived instead.");
-    if (!confirmed) return;
+  const addToCart = (batch: Batch) => {
+    const medId = batch.medicineId || batch.medicine_id || 1;
+    const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
+    const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
+    
+    if (qty <= 0) return;
 
-    setProcessingId(id);
-    try {
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'x-tenant-id': '1',
-        },
-      });
+    const safeMeds = Array.isArray(medicines) ? medicines : [];
+    const medicine = safeMeds.find(m => m.id === medId);
+    const medName = batch.medicineName || medicine?.medicineName || medicine?.name || 'Pharmaceutical Item';
+    
+    const unitPrice = parseFloat(
+      (batch.sellingPrice ?? medicine?.price ?? 250).toString()
+    );
 
-      const responseData = await response.json().catch(() => ({}));
+    const existing = cart.find(item => item.batchId === batch.id);
+    const imgUrl = `/${medName}.jpg`;
 
-      if (!response.ok) {
-        if (response.status === 409 || response.status === 400 || response.status === 500) {
-          alert(responseData.message || "Action Denied: This medicine is linked to past sales transactions and has been safely archived instead of deleted.");
-          setMedicines(medicines.filter(m => m.id !== id));
-          return;
-        }
-        throw new Error(responseData.message || 'Failed to delete medicine');
-      }
-
-      setMedicines(medicines.filter(m => m.id !== id));
-      alert(responseData.message || "Medicine deleted successfully.");
-    } catch (error: any) {
-      console.error('Delete error:', error);
-      alert(`Error: ${error.message || 'Could not delete medicine. Please check backend connection.'}`);
-    } finally {
-      setProcessingId(null);
+    if (existing) {
+      if (existing.quantity >= qty) return;
+      setCart(cart.map(item => 
+        item.batchId === batch.id 
+          ? { ...item, quantity: item.quantity + 1, subtotal: (item.quantity + 1) * unitPrice }
+          : item
+      ));
+    } else {
+      setCart([...cart, {
+        batchId: batch.id,
+        medicineId: medId as number,
+        medicineName: medName,
+        batchNumber: batchNum,
+        quantity: 1,
+        unitPrice: unitPrice,
+        subtotal: unitPrice,
+        imageUrl: imgUrl
+      }]);
     }
   };
 
-  const handleRestore = async (id: number) => {
-    setProcessingId(id);
+  const removeFromCart = (batchId: number) => {
+    setCart(cart.filter(item => item.batchId !== batchId));
+  };
+
+  const updateQuantity = (batchId: number, delta: number) => {
+    setCart(cart.map(item => {
+      if (item.batchId === batchId) {
+        const newQty = item.quantity + delta;
+        if (newQty <= 0) return null;
+        return { ...item, quantity: newQty, subtotal: newQty * item.unitPrice };
+      }
+      return item;
+    }).filter(Boolean) as CartItem[]);
+  };
+
+  const cartTotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+
+  const handleCheckout = async () => {
+    if (cart.length === 0) return;
+    setProcessing(true);
+
+    const receiptNum = `REC-${Date.now()}`;
+    const payload = {
+      receiptNumber: receiptNum,
+      totalAmount: cartTotal,
+      paymentMethod: paymentMethod,
+      items: cart.map(item => ({
+        medicineId: item.medicineId,
+        batchId: item.batchId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        subtotal: item.subtotal
+      }))
+    };
+
     try {
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
-        method: 'PUT',
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/pos/sales', {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-tenant-id': '1',
         },
-        body: JSON.stringify({ status: 'ACTIVE' }),
+        body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error('Failed to restore medicine');
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Checkout failed: ${errorText}`);
+      }
+      
+      const now = new Date();
+      setReceipt({
+        receiptNumber: receiptNum,
+        items: [...cart],
+        total: cartTotal,
+        method: paymentMethod,
+        date: `${now.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })}`
+      });
+      
+      setCart([]);
+      setPaymentMethod('cash');
+      
+      setTimeout(() => {
+        window.print();
+      }, 300);
 
-      setMedicines(medicines.filter(m => m.id !== id));
-      alert("Medicine restored successfully to active inventory.");
-    } catch (error: any) {
-      console.error('Restore error:', error);
-      alert(`Error: ${error.message || 'Could not restore medicine.'}`);
+    } catch (error) {
+      console.error('Checkout error:', error);
+      alert('Checkout failed. Please check your backend connection.');
     } finally {
-      setProcessingId(null);
+      setProcessing(false);
     }
   };
 
+  const safeBatches = Array.isArray(batches) ? batches : [];
   const safeMedicines = Array.isArray(medicines) ? medicines : [];
-
-  const filteredMedicines = safeMedicines.filter((med) => {
-    const name = med.medicineName || med.name || med.medicine_name || '';
-    const generic = med.genericName || med.generic_name || '';
-    const category = med.category || med.categoryName || med.category_name || '';
-    const sku = med.sku || '';
-    const query = searchQuery.toLowerCase();
+  
+  const availableBatches = safeBatches.filter(b => {
+    const qty = b.currentQuantity ?? b.current_quantity ?? 0;
+    if (qty <= 0) return false;
+    if (!searchQuery) return true;
     
-    return (
-      name.toLowerCase().includes(query) ||
-      generic.toLowerCase().includes(query) ||
-      category.toLowerCase().includes(query) ||
-      sku.toLowerCase().includes(query)
-    );
+    const medId = b.medicineId || b.medicine_id;
+    const med = safeMedicines.find(m => m.id === medId);
+    const medName = b.medicineName || med?.medicineName || med?.name || '';
+    const batchNum = b.batchNumber || b.batch_number || '';
+    
+    return medName.toLowerCase().includes(searchQuery.toLowerCase()) || 
+           batchNum.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
-  const getPlaceholderImage = (name: string) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
-
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Medicine Catalog</h1>
-          <p className="text-gray-500 text-sm mt-1">Manage pharmacy items, pricing, SKU codes, and stock levels.</p>
-        </div>
-        <Link 
-          href="/dashboard/medicines/new"
-          className="bg-emerald-600 text-white px-4 py-2 rounded-md shadow-sm hover:bg-emerald-700 text-sm font-medium transition-colors flex items-center gap-2"
-        >
-          + Add Medicine
-        </Link>
-      </div>
+    <>
+      <style jsx global>{`
+        @media print {
+          @page {
+            margin: 0;
+            size: auto;
+          }
+          body {
+            background: white !important;
+          }
+        }
+      `}</style>
 
-      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 mb-6">
-        <div className="flex bg-gray-200/60 p-1 rounded-lg w-full sm:w-fit shrink-0">
-          <button 
-            onClick={() => setViewMode('ACTIVE')}
-            className={`flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-bold rounded-md transition-all flex items-center justify-center gap-2 ${viewMode === 'ACTIVE' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            📦 Active
-          </button>
-          <button 
-            onClick={() => setViewMode('ARCHIVED')}
-            className={`flex-1 sm:flex-none px-4 py-2 text-xs sm:text-sm font-bold rounded-md transition-all flex items-center justify-center gap-2 ${viewMode === 'ARCHIVED' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            📁 Archived
-          </button>
-        </div>
-
-        <div className="relative max-w-md w-full">
-          <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-            🔍
-          </span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search medicines by name, generic, category, or SKU..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none bg-white"
-          />
-        </div>
-      </div>
-
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (KES)</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+      <div className="w-full h-full min-h-[calc(100vh-5rem)] flex flex-col lg:flex-row gap-6 print:hidden">
+        {/* Products Section */}
+        <div className="flex-1 flex flex-col bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Available Batches for Sale</h2>
+            <div className="w-full sm:w-72">
+              <input
+                type="text"
+                placeholder="Search medicine or batch..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none shadow-sm transition-all"
+              />
+            </div>
+          </div>
+          
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 sm:gap-5">
             {loading ? (
-              <tr>
-                <td colSpan={5} className="px-6 py-8 text-center text-sm text-gray-500">Loading catalog...</td>
-              </tr>
-            ) : filteredMedicines.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-6 py-8 text-center text-sm text-gray-500">
-                  {viewMode === 'ARCHIVED' ? 'No archived medicines found.' : 'No matching medicines found.'}
-                </td>
-              </tr>
+              <p className="col-span-full text-center text-gray-500 py-12 font-medium">Loading inventory...</p>
+            ) : availableBatches.length === 0 ? (
+              <p className="col-span-full text-center text-gray-500 py-12 font-medium">No stock available matching your search.</p>
             ) : (
-              filteredMedicines.map((med) => {
-                const name = med.medicineName || med.name || med.medicine_name || 'Unknown';
-                const generic = med.genericName || med.generic_name || 'No generic';
+              availableBatches.map(batch => {
+                const medId = batch.medicineId || batch.medicine_id;
+                const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
+                const batchNum = batch.batchNumber || batch.batch_number;
+                const med = safeMedicines.find(m => m.id === medId);
+                const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
                 
-                const rawPrice = med.price ?? med.sellingPrice ?? med.selling_price ?? 0;
-                const price = parseFloat(rawPrice.toString());
-                
-                const stock = med.stockQuantity ?? med.stock_quantity ?? med.stock ?? 0;
-                const sku = med.sku || 'N/A';
-                const category = med.category || med.categoryName || med.category_name || 'Uncategorized';
-                
-                // Properly encode filename to handle spaces like "Eno Fruit Salt.jpg"
-                const imageSrc = med.imageUrl || med.image_url || `/${name}.jpg`;
+                const imgSrc = `/${medName}.jpg`;
+                const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
-                  <tr key={med.id} className={`hover:bg-gray-50 transition-colors ${viewMode === 'ARCHIVED' ? 'opacity-75 grayscale-[50%]' : ''}`}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        <img 
-                          src={imageSrc} 
-                          alt={name} 
-                          className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
-                          onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            if (!target.src.includes('ui-avatars.com')) {
-                              target.src = getPlaceholderImage(name);
-                            }
-                          }}
-                        />
-                        <div>
-                          <p className="text-sm font-bold text-gray-900">{name}</p>
-                          <p className="text-xs text-gray-500 flex items-center gap-2">
-                            <span>{generic}</span>
-                            <span className="font-mono text-gray-400">({sku})</span>
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className={`font-medium px-2.5 py-1 rounded-full text-xs border ${
-                        category === 'Uncategorized' 
-                          ? 'bg-gray-100 text-gray-600 border-gray-200' 
-                          : 'bg-blue-50 text-blue-700 border-blue-200'
-                      }`}>
-                        {category}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
-                      KES {price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <span className={stock > 0 ? "text-emerald-600" : "text-red-500 font-bold"}>
-                        {stock} units
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm flex items-center gap-4 pt-7">
-                      {viewMode === 'ACTIVE' ? (
-                        <>
-                          <Link 
-                            href={`/dashboard/medicines/${med.id}/edit`}
-                            title="Edit" 
-                            className="text-[#366498] hover:text-blue-800 transition-colors"
-                          >
-                            ✏️ Edit
-                          </Link>
-                          <button 
-                            title="Delete" 
-                            onClick={() => handleDelete(med.id)}
-                            disabled={processingId === med.id}
-                            className="text-red-500 hover:text-red-700 transition-colors disabled:opacity-50"
-                          >
-                            {processingId === med.id ? '⏳...' : '🗑️ Delete'}
-                          </button>
-                        </>
-                      ) : (
-                        <button 
-                          title="Restore" 
-                          onClick={() => handleRestore(med.id)}
-                          disabled={processingId === med.id}
-                          className="text-blue-600 hover:text-blue-800 font-medium transition-colors disabled:opacity-50"
-                        >
-                          {processingId === med.id ? '⏳...' : '🔄 Restore'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
+                  <div key={batch.id} 
+                    onClick={() => addToCart(batch)}
+                    className="border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-lg transition-all bg-white flex flex-col group relative overflow-hidden"
+                  >
+                    <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/30 transition-colors">
+                      <img 
+                        src={imgSrc} 
+                        alt={medName} 
+                        className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          if (target.src.endsWith('.jpg')) {
+                            target.src = `/${medName}.png`;
+                          } else if (!target.src.includes('ui-avatars.com')) {
+                            target.src = getPlaceholderImage(medName);
+                          }
+                        }}
+                      />
+                    </div>
+                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base" title={medName}>{medName}</h3>
+                    <p className="text-xs text-gray-500 mb-1">Batch: {batchNum}</p>
+                    <p className="text-xs sm:text-sm font-black text-[#62C02A] mb-3">KES {itemPrice.toFixed(2)}</p>
+                    <div className="flex justify-between items-center text-xs mt-auto">
+                      <span className="font-bold text-[#366498] bg-[#8BCBF0]/20 px-2.5 py-1 rounded-lg">Qty: {qty}</span>
+                      <span className="text-gray-400 font-semibold group-hover:text-[#366498] transition-colors">+ Add</span>
+                    </div>
+                  </div>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </div>
+        </div>
+
+        {/* Cart Section */}
+        <div className="w-full lg:w-96 xl:w-[420px] flex flex-col bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 flex-shrink-0">
+          <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Current Sale</h2>
+            <span className="px-3 py-1 bg-[#366498]/10 text-[#366498] text-xs font-bold rounded-full">
+              {cart.length} items
+            </span>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 max-h-[400px] lg:max-h-none">
+            {cart.length === 0 ? (
+              <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center">
+                <span className="text-4xl mb-2 opacity-40">🛒</span>
+                <p className="text-sm font-semibold text-gray-400">Cart is empty</p>
+                <p className="text-xs text-gray-400 mt-1">Select items from inventory to begin checkout</p>
+              </div>
+            ) : cart.map(item => (
+              <div key={item.batchId} className="flex gap-4 items-center pb-4 border-b border-gray-100 last:border-0">
+                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
+                  onError={(e) => { 
+                    const target = e.target as HTMLImageElement;
+                    if (target.src.endsWith('.jpg')) {
+                      target.src = `/${item.medicineName}.png`;
+                    } else if (!target.src.includes('ui-avatars.com')) {
+                      target.src = getPlaceholderImage(item.medicineName); 
+                    }
+                  }}
+                />
+                <div className="flex-1 min-w-0 pr-2">
+                  <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
+                  <p className="text-xs text-gray-500 mt-1">Batch: {item.batchNumber}</p>
+                  <p className="text-xs font-semibold text-[#366498] mt-0.5">KES {item.unitPrice.toFixed(2)} each</p>
+                </div>
+                
+                <div className="flex flex-col items-end gap-2">
+                  <span className="font-black text-gray-900 text-sm">KES {item.subtotal.toFixed(2)}</span>
+                  <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
+                    <button onClick={() => updateQuantity(item.batchId, -1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">-</button>
+                    <span className="text-xs font-bold px-1.5">{item.quantity}</span>
+                    <button onClick={() => updateQuantity(item.batchId, 1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">+</button>
+                  </div>
+                </div>
+                
+                <button 
+                  onClick={() => removeFromCart(item.batchId)} 
+                  className="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors"
+                  title="Remove item"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-5 sm:p-6 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl lg:rounded-b-3xl">
+            <div className="mb-5">
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2.5">Payment Method</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['cash', 'mpesa', 'card'] as const).map(method => (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setPaymentMethod(method)}
+                    className={`py-2.5 text-xs sm:text-sm font-bold capitalize rounded-xl border transition-all ${
+                      paymentMethod === method 
+                        ? 'bg-[#366498] border-[#366498] text-white shadow-md' 
+                        : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-100 shadow-sm'
+                    }`}
+                  >
+                    {method === 'mpesa' ? 'M-Pesa' : method}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center mb-5 pt-3 border-t border-gray-200/60 text-lg sm:text-xl font-black text-gray-900">
+              <span>Total Amount:</span>
+              <span className="text-[#366498]">KES {cartTotal.toFixed(2)}</span>
+            </div>
+            
+            <button 
+              onClick={handleCheckout}
+              disabled={cart.length === 0 || processing}
+              className="w-full bg-[#62C02A] hover:bg-[#57ad25] text-white py-3.5 rounded-xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {processing ? 'Processing Payment...' : `Complete & Pay KES ${cartTotal.toFixed(2)}`}
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+
+      {receipt && (
+        <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-16 text-[#0f172a] font-sans">
+          <div className="w-full max-w-[700px] px-8">
+            <div className="text-center mb-8">
+              <h1 className="text-2xl font-black tracking-[0.2em] mb-3 uppercase">SMARTCARE</h1>
+              <p className="text-[#475569] text-sm font-medium">123 Business Avenue, Nairobi</p>
+              <p className="text-[#475569] text-sm font-medium mt-1">Tel: +254 795 707 823</p>
+            </div>
+
+            <div className="flex justify-between items-center py-4 border-y border-[#cbd5e1] border-dashed text-sm font-semibold mb-8">
+              <div className="text-[#475569]">
+                Order: <span className="text-[#0f172a]">{receipt.receiptNumber}</span>
+              </div>
+              <div className="text-[#475569]">{receipt.date}</div>
+            </div>
+
+            <div className="flex justify-between text-xs font-bold text-[#64748b] tracking-widest mb-3">
+              <span>ITEM</span>
+              <span>AMOUNT</span>
+            </div>
+            <div className="border-b border-[#e2e8f0] mb-5"></div>
+
+            <div className="space-y-6 mb-8">
+              {receipt.items.map((item, index) => (
+                <div key={index} className="flex justify-between items-start">
+                  <div>
+                    <p className="font-bold text-[15px]">{item.medicineName}</p>
+                    <p className="text-[#64748b] text-sm mt-1">
+                      {item.quantity} x KES {item.unitPrice.toLocaleString('en-KE', { minimumFractionDigits: 0 })}
+                    </p>
+                  </div>
+                  <div className="font-bold text-[15px]">
+                    {item.subtotal.toLocaleString('en-KE', { minimumFractionDigits: 0 })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="border-t border-[#cbd5e1] border-dashed pt-5 pb-5 space-y-3">
+              <div className="flex justify-between text-[15px] text-[#475569] font-medium">
+                <span>Subtotal</span>
+                <span>{(receipt.total / 1.16).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between text-[15px] text-[#475569] font-medium">
+                <span>Tax (16%)</span>
+                <span>{(receipt.total - (receipt.total / 1.16)).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+
+            <div className="border-t border-[#cbd5e1] border-dashed py-6 mb-4">
+              <div className="flex justify-between items-center">
+                <span className="font-black text-2xl tracking-wide">TOTAL</span>
+                <span className="font-black text-2xl tracking-wide">KES {receipt.total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center text-sm pt-2 mb-16">
+              <span className="font-bold text-[#64748b] tracking-wider uppercase">PAID VIA:</span>
+              <span className="font-bold text-[#0f172a] tracking-wider uppercase">{receipt.method}</span>
+            </div>
+
+            <div className="text-center font-bold text-[#0f172a] text-sm">
+              Thank you for your business!
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
