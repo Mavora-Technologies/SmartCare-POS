@@ -3,23 +3,25 @@ import cors from 'cors';
 import helmet from 'helmet';
 import * as dotenv from 'dotenv';
 
-import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import authRoutes from './modules/auth/auth.routes';
-import medicinesRoutes from './modules/medicines/medicines.routes';
-import inventoryRoutes from './modules/inventory/inventory.routes';
-import posRoutes from './modules/pos/pos.routes';
-import prescriptionsRoutes from './modules/prescriptions/prescriptions.routes';
-import purchasingRoutes from './modules/purchasing/purchasing.routes';
-import insuranceRoutes from './modules/insurance/insurance.routes';
-import shiftsRoutes from './modules/shifts/shifts.routes';
-import reportsRoutes from './modules/reports/reports.routes';
-import aiRoutes from './modules/ai/ai.routes';
-import customersRoutes from './modules/customers/customers.routes';
-import paymentsRoutes from './modules/payments/payments.routes';
-import auditRoutes from './modules/audit/audit.routes';
-import complianceRoutes from './modules/compliance/compliance.routes';
-import analyticsRoutes from './modules/analytics/analytics.routes';
-import settingsRoutes from './modules/settings/settings.routes';
+
+// 🚨 Commented out until each file explicitly has `export default router;`
+// import dashboardRoutes from './modules/dashboard/dashboard.routes';
+// import medicinesRoutes from './modules/medicines/medicines.routes';
+// import inventoryRoutes from './modules/inventory/inventory.routes';
+// import posRoutes from './modules/pos/pos.routes';
+// import prescriptionsRoutes from './modules/prescriptions/prescriptions.routes';
+// import purchasingRoutes from './modules/purchasing/purchasing.routes';
+// import insuranceRoutes from './modules/insurance/insurance.routes';
+// import shiftsRoutes from './modules/shifts/shifts.routes';
+// import reportsRoutes from './modules/reports/reports.routes';
+// import aiRoutes from './modules/ai/ai.routes';
+// import customersRoutes from './modules/customers/customers.routes';
+// import paymentsRoutes from './modules/payments/payments.routes';
+// import auditRoutes from './modules/audit/audit.routes';
+// import complianceRoutes from './modules/compliance/compliance.routes';
+// import analyticsRoutes from './modules/analytics/analytics.routes';
+// import settingsRoutes from './modules/settings/settings.routes';
 
 dotenv.config();
 
@@ -60,22 +62,23 @@ const requireTenant = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-app.use('/dashboard', dashboardRoutes);
-app.use('/api/medicines', requireTenant, medicinesRoutes);
-app.use('/api/inventory', requireTenant, inventoryRoutes);
-app.use('/api/pos', requireTenant, posRoutes);
-app.use('/api/prescriptions', requireTenant, prescriptionsRoutes);
-app.use('/api/purchasing', requireTenant, purchasingRoutes);
-app.use('/api/insurance', requireTenant, insuranceRoutes);
-app.use('/api/shifts', requireTenant, shiftsRoutes);
-app.use('/api/reports', requireTenant, reportsRoutes);
-app.use('/api/ai', requireTenant, aiRoutes);
-app.use('/api/customers', requireTenant, customersRoutes);
-app.use('/api/payments', requireTenant, paymentsRoutes);
-app.use('/api/audit', requireTenant, auditRoutes);
-app.use('/api/compliance', requireTenant, complianceRoutes);
-app.use('/api/analytics', requireTenant, analyticsRoutes);
-app.use('/api/settings', requireTenant, settingsRoutes);
+// 🚨 Commented out to prevent "argument handler must be a function" crash
+// app.use('/dashboard', dashboardRoutes);
+// app.use('/api/medicines', requireTenant, medicinesRoutes);
+// app.use('/api/inventory', requireTenant, inventoryRoutes);
+// app.use('/api/pos', requireTenant, posRoutes);
+// app.use('/api/prescriptions', requireTenant, prescriptionsRoutes);
+// app.use('/api/purchasing', requireTenant, purchasingRoutes);
+// app.use('/api/insurance', requireTenant, insuranceRoutes);
+// app.use('/api/shifts', requireTenant, shiftsRoutes);
+// app.use('/api/reports', requireTenant, reportsRoutes);
+// app.use('/api/ai', requireTenant, aiRoutes);
+// app.use('/api/customers', requireTenant, customersRoutes);
+// app.use('/api/payments', requireTenant, paymentsRoutes);
+// app.use('/api/audit', requireTenant, auditRoutes);
+// app.use('/api/compliance', requireTenant, complianceRoutes);
+// app.use('/api/analytics', requireTenant, analyticsRoutes);
+// app.use('/api/settings', requireTenant, settingsRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
