@@ -33,7 +33,7 @@ export default function MedicinesPage() {
   useEffect(() => {
     const fetchMedicines = async () => {
       try {
-        const response = await fetch(`http://localhost:5000/api/medicines?status=${viewMode}`, {
+        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=${viewMode}`, {
           headers: {
             'x-tenant-id': '1',
           },
@@ -59,7 +59,7 @@ export default function MedicinesPage() {
 
     setProcessingId(id);
     try {
-      const response = await fetch(`http://localhost:5000/api/medicines/${id}`, {
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
         method: 'DELETE',
         headers: {
           'x-tenant-id': '1',
@@ -90,7 +90,7 @@ export default function MedicinesPage() {
   const handleRestore = async (id: number) => {
     setProcessingId(id);
     try {
-      const response = await fetch(`http://localhost:5000/api/medicines/${id}`, {
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

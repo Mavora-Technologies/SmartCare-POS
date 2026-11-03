@@ -56,8 +56,8 @@ export default function POSPage(): JSX.Element {
     const fetchData = async () => {
       try {
         const [medRes, batchRes] = await Promise.all([
-          fetch('http://localhost:5000/api/medicines', { headers: { 'x-tenant-id': '1' } }),
-          fetch('http://localhost:5000/api/inventory/batches', { headers: { 'x-tenant-id': '1' } })
+          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: { 'x-tenant-id': '1' } }),
+          fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { headers: { 'x-tenant-id': '1' } })
         ]);
         
         const medsJson = await medRes.json();
@@ -153,7 +153,7 @@ export default function POSPage(): JSX.Element {
     };
 
     try {
-      const response = await fetch('http://localhost:5000/api/pos/sales', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/pos/sales', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -361,7 +361,7 @@ export default function POSPage(): JSX.Element {
               disabled={cart.length === 0 || processing}
               className="w-full bg-[#62C02A] hover:bg-[#57ad25] text-white py-3.5 rounded-xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {processing ? 'Processing Payment...' : `Complete & Pay KES {cartTotal.toFixed(2)}`}
+              {processing ? 'Processing Payment...' : `Complete & Pay KES ${cartTotal.toFixed(2)}`}
             </button>
           </div>
         </div>

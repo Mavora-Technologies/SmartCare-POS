@@ -25,7 +25,7 @@ export default function InventoryPage() {
   useEffect(() => {
     const fetchBatches = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/inventory/batches', {
+        const response = await fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', {
           headers: { 'x-tenant-id': '1' },
         });
         

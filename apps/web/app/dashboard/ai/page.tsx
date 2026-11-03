@@ -33,7 +33,7 @@ export default function AIPage(): JSX.Element {
   const fetchRecommendations = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:5000/api/ai/recommendations', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/ai/recommendations', {
         headers: { 'x-tenant-id': '1' },
       });
       if (!response.ok) throw new Error('Failed to fetch AI forecasts');
@@ -54,7 +54,7 @@ export default function AIPage(): JSX.Element {
   const handleApprove = async (id: number) => {
     try {
       setProcessingId(id);
-      const response = await fetch(`http://localhost:5000/api/ai/recommendations/${id}/approve`, {
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/ai/recommendations/${id}/approve`, {
         method: 'POST',
         headers: { 'x-tenant-id': '1' },
       });

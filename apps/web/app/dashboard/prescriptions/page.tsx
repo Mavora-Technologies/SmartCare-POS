@@ -34,7 +34,7 @@ export default function PrescriptionsPage(): JSX.Element {
   const fetchPrescriptions = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:5000/api/prescriptions', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/prescriptions', {
         headers: { 'x-tenant-id': '1' },
       });
       
@@ -56,7 +56,7 @@ export default function PrescriptionsPage(): JSX.Element {
   const handleDispense = async (id: number) => {
     try {
       setProcessingId(id);
-      const response = await fetch(`http://localhost:5000/api/prescriptions/${id}/dispense`, {
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/prescriptions/${id}/dispense`, {
         method: 'POST',
         headers: { 'x-tenant-id': '1' },
       });

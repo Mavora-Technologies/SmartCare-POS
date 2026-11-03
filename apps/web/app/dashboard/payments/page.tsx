@@ -23,7 +23,7 @@ export default function PaymentsPage() {
 
   const fetchPayments = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/payments', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/payments', {
         headers: { 'x-tenant-id': '1' },
       });
       
@@ -49,7 +49,7 @@ export default function PaymentsPage() {
       const randomMethod = methods[Math.floor(Math.random() * methods.length)];
       const randomAmount = Math.floor(300 + Math.random() * 4500);
 
-      const response = await fetch('http://localhost:5000/api/payments', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/payments', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

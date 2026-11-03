@@ -21,7 +21,7 @@ export default function PurchasingPage(): JSX.Element {
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:5000/api/purchasing/suppliers', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/purchasing/suppliers', {
         headers: { 'x-tenant-id': '1' },
       });
       

@@ -22,7 +22,7 @@ export default function AuditPage() {
 
   const fetchLogs = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/audit', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/audit', {
         headers: { 'x-tenant-id': '1' },
       });
       
@@ -49,7 +49,7 @@ export default function AuditPage() {
       const randomAction = actions[Math.floor(Math.random() * actions.length)];
       const randomType = types[Math.floor(Math.random() * types.length)];
 
-      const response = await fetch('http://localhost:5000/api/audit', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/audit', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

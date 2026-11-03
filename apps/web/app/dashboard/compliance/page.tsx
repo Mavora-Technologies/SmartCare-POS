@@ -16,7 +16,7 @@ export default function CompliancePage() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/compliance', {
+        const response = await fetch('https://smartcare-flame-seven.vercel.app/api/compliance', {
           headers: { 'x-tenant-id': '1' },
         });
         

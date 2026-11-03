@@ -33,7 +33,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const response = await fetch('http://localhost:5000/dashboard/kpis', {
+        const response = await fetch('https://smartcare-flame-seven.vercel.app/dashboard/kpis', {
           headers: { 'x-tenant-id': '1' },
         });
         
@@ -64,7 +64,7 @@ export default function DashboardPage() {
       {isOffline && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
           <span>⚠️</span>
-          <span>Notice: Operating in offline mode. Live backend metrics could not be retrieved from port 5000.</span>
+          <span>Notice: Operating in offline mode. Live backend metrics could not be retrieved from Vercel.</span>
         </div>
       )}
 
@@ -163,7 +163,7 @@ export default function DashboardPage() {
           <div className="space-y-2.5 relative z-10 pt-6 mt-6 border-t border-white/10 text-xs font-medium">
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-gray-300">API Services: <strong className="text-white">Online (Port 5000)</strong></span>
+              <span className="text-gray-300">API Services: <strong className="text-white">Online (Vercel)</strong></span>
             </div>
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>

@@ -21,7 +21,7 @@ export default function InsurancePage(): JSX.Element {
   const fetchClaims = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:5000/api/insurance', {
+      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/insurance', {
         headers: { 'x-tenant-id': '1' },
       });
       

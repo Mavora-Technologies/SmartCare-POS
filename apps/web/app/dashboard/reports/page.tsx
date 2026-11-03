@@ -23,13 +23,11 @@ export default function ReportsPage(): JSX.Element {
     new Date().toISOString().split('T')[0]
   );
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-
   const fetchReport = async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await fetch(`${API_URL}/api/reports?type=${reportType}&startDate=${startDate}&endDate=${endDate}`, {
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/reports?type=${reportType}&startDate=${startDate}&endDate=${endDate}`, {
         headers: { 
           'x-tenant-id': '1',
           'x-user-role': 'admin' 

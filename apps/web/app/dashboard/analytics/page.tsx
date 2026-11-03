@@ -35,7 +35,7 @@ export default function AnalyticsPage(): JSX.Element {
     const fetchAnalytics = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`http://localhost:5000/api/analytics?period=${period}`, {
+        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/analytics?period=${period}`, {
           headers: { 'x-tenant-id': '1' },
         });
         if (!response.ok) throw new Error('Failed to fetch analytics');
