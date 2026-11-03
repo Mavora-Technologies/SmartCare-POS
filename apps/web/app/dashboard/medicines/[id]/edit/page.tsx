@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 
 interface MedicineFormData {
   medicineName: string;
@@ -12,10 +12,9 @@ interface MedicineFormData {
   price: string;
 }
 
-export default function EditMedicinePage({ params }: { params: Promise<{ id: string }> }) {
-  // Unwrap the params promise (Next.js 15+ standard)
-  const resolvedParams = use(params);
-  const id = resolvedParams.id;
+export default function EditMedicinePage() {
+  const params = useParams();
+  const id = params.id as string;
   
   const router = useRouter();
   
@@ -32,9 +31,10 @@ export default function EditMedicinePage({ params }: { params: Promise<{ id: str
   });
 
   useEffect(() => {
+    if (!id) return;
+
     const fetchMedicineDetails = async () => {
       try {
-        // Fetch all active medicines to find the current one (ensures compatibility if no single-fetch endpoint exists)
         const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=ACTIVE`, {
           headers: { 'x-tenant-id': '1' }
         });
@@ -95,7 +95,6 @@ export default function EditMedicinePage({ params }: { params: Promise<{ id: str
         throw new Error(resData.message || resData.error || 'Failed to update medicine');
       }
 
-      // Route back to catalog on success
       router.push('/dashboard/medicines');
       router.refresh();
     } catch (err: any) {
