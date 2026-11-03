@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -53,7 +52,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen w-full flex bg-white font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden">
-      {/* Left Column: High-Visibility Pharmacy Backdrop */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-[#071321] overflow-hidden flex-col justify-between p-12 lg:p-16">
         <div 
           className="absolute inset-0 bg-cover bg-center opacity-85" 
@@ -61,17 +59,13 @@ export default function LoginPage() {
         ></div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/95 via-[#071321]/50 to-transparent"></div>
 
-        {/* Top Branding */}
         <div className="relative z-10 flex items-center gap-3">
           <Link href="/" className="flex items-center gap-3.5 group">
             <div className="bg-white rounded-xl shadow-lg border border-white/20 p-1.5 flex items-center justify-center transition-transform group-hover:scale-105">
-              <Image 
+              <img 
                 src="/logo/SmartCare%20logo.jpg" 
                 alt="SmartCare POS Logo" 
-                width={40}
-                height={40}
                 className="h-10 w-auto object-contain mix-blend-multiply contrast-125"
-                priority
               />
             </div>
             <span className="text-white text-2xl font-black tracking-tight drop-shadow-md">
@@ -80,7 +74,6 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        {/* Bottom Hero Content */}
         <div className="relative z-10 max-w-xl space-y-4 pb-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#62C02A]/20 border border-[#62C02A]/40 text-[#62C02A] text-xs font-semibold">
             <span>🛡️ Enterprise-Grade Security</span>
@@ -94,7 +87,6 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right Column: Clean Form with Strict Validation */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8 lg:p-16 bg-white">
         <div className="w-full max-w-md space-y-8">
           <div className="space-y-1.5">

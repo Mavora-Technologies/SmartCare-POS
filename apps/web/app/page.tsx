@@ -1,22 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen w-full bg-white text-gray-900 flex flex-col justify-between font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden">
-      {/* Navbar */}
       <header className="w-full px-6 lg:px-16 py-5 flex items-center justify-between bg-white/95 backdrop-blur-md border-b border-[#8BCBF0]/30 sticky top-0 z-50 shadow-sm">
         <div className="flex items-center gap-3.5">
           <div className="flex-shrink-0 bg-white rounded-xl shadow-md border border-[#8BCBF0]/40 p-1 flex items-center justify-center">
-            <Image 
+            <img 
               src="/logo/SmartCare%20logo.jpg" 
               alt="SmartCare POS Logo" 
-              width={40} 
-              height={40}
-              className="object-contain"
-              priority
+              className="h-10 w-auto object-contain"
             />
           </div>
           <span className="text-2xl lg:text-3xl font-black tracking-tight text-gray-900 truncate">
@@ -40,13 +35,7 @@ export default function LandingPage() {
         </div>
       </header>
       
-      {/* Hero Section */}
       <main className="flex-1 w-full flex flex-col items-center justify-start text-center px-6 lg:px-16 pt-12 pb-24 lg:pt-16 lg:pb-32 relative overflow-hidden bg-gradient-to-b from-[#8BCBF0]/20 via-[#CBEBD0]/30 to-white">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-10 pointer-events-none"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=1600&auto=format&fit=crop')` }}
-        ></div>
-
         <div className="relative z-10 w-full max-w-5xl mx-auto space-y-8">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#CBEBD0] text-[#366498] text-sm font-bold tracking-wide shadow-sm border border-[#8BCBF0]">
             <span>🛡️ Clinical-Grade Pharmacy Operating System for Kenya</span>
@@ -62,7 +51,6 @@ export default function LandingPage() {
         </div>
       </main>
 
-      {/* #features Section */}
       <section id="features" className="w-full px-6 lg:px-16 py-24 bg-[#CBEBD0]/20 border-t border-[#8BCBF0]/30">
         <div className="w-full space-y-16">
           <div className="text-center space-y-4 max-w-3xl mx-auto">
@@ -98,7 +86,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* #about Section */}
       <section id="about" className="w-full px-6 lg:px-16 py-24 bg-white border-t border-[#8BCBF0]/30">
         <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="space-y-6">
@@ -133,7 +120,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* #contact Section */}
       <section id="contact" className="w-full px-6 lg:px-16 py-24 bg-[#8BCBF0]/10 border-t border-[#8BCBF0]/30">
         <div className="w-full max-w-5xl mx-auto text-center space-y-12">
           <div className="space-y-4">
@@ -163,17 +149,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="w-full px-6 lg:px-16 py-10 border-t border-[#366498]/30 bg-[#366498] text-white text-xs sm:text-sm">
         <div className="w-full flex flex-col md:flex-row justify-between items-center gap-6 mb-8">
           <div className="flex items-center gap-3.5">
             <div className="flex-shrink-0 bg-white rounded-xl shadow border border-white/40 p-1 flex items-center justify-center">
-              <Image 
+              <img 
                 src="/logo/SmartCare%20logo.jpg" 
                 alt="SmartCare POS Logo" 
-                width={40} 
-                height={40}
-                className="object-contain"
+                className="h-10 w-auto object-contain"
               />
             </div>
             <span className="text-xl font-bold text-white tracking-tight">SmartCare-POS</span>

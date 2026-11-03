@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 
 export default function DashboardLayout({
@@ -54,13 +53,10 @@ export default function DashboardLayout({
         <div className="p-5 border-b border-gray-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-xl shadow-md p-1.5 flex items-center justify-center flex-shrink-0">
-              <Image 
+              <img 
                 src="/logo/SmartCare%20logo.jpg" 
                 alt="SmartCare POS Logo" 
-                width={32}
-                height={32}
                 className="h-8 w-auto object-contain mix-blend-multiply contrast-125"
-                priority
               />
             </div>
             <div>
