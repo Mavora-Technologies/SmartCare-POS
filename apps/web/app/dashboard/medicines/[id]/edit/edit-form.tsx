@@ -10,16 +10,18 @@ interface MedicineFormData {
   category: string;
   sku: string;
   price: string;
+  imageUrl: string;
 }
 
 export default function EditForm() {
   const params = useParams();
-  const id = params.id as string;
+  const id = params?.id as string;
   
   const router = useRouter();
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
   
   const [formData, setFormData] = useState<MedicineFormData>({
@@ -28,6 +30,7 @@ export default function EditForm() {
     category: '',
     sku: '',
     price: '',
+    imageUrl: '',
   });
 
   useEffect(() => {
@@ -52,6 +55,7 @@ export default function EditForm() {
             category: med.category || med.categoryName || med.category_name || '',
             sku: med.sku || '',
             price: (med.price || med.sellingPrice || med.selling_price || '').toString(),
+            imageUrl: med.imageUrl || med.image_url || '',
           });
         } else {
           setError('Medicine not found in active inventory.');
@@ -70,6 +74,39 @@ export default function EditForm() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingImage(true);
+    setError('');
+
+    // Cloudinary upload logic
+    const uploadData = new FormData();
+    uploadData.append('file', file);
+    
+    // Replace these with your actual Cloudinary details in production
+    // e.g. uploadData.append('upload_preset', process.env.NEXT_PUBLIC_CLOUDINARY_PRESET)
+    uploadData.append('upload_preset', 'smartcare_preset'); 
+    const cloudName = 'your_cloud_name'; 
+
+    try {
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: 'POST',
+        body: uploadData,
+      });
+
+      if (!response.ok) throw new Error('Image upload failed. Check Cloudinary settings.');
+
+      const data = await response.json();
+      setFormData(prev => ({ ...prev, imageUrl: data.secure_url }));
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -103,8 +140,10 @@ export default function EditForm() {
     }
   };
 
+  const getPlaceholderImage = (name: string) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'Medicine')}&background=e0e7ff&color=4f46e5&size=200`;
+
   return (
-    <div className="p-6 max-w-2xl mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-gray-100">
+    <div className="p-6 max-w-3xl mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-gray-100">
       <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
         <h1 className="text-2xl font-black text-gray-900">Edit Medicine</h1>
         <span className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-xs font-bold font-mono border border-gray-200">
@@ -123,7 +162,43 @@ export default function EditForm() {
           Loading medicine data...
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Image Upload Section */}
+          <div className="flex flex-col sm:flex-row items-center gap-6 p-5 bg-gray-50 rounded-xl border border-gray-200 border-dashed">
+            <img 
+              src={formData.imageUrl || `/${encodeURIComponent(formData.medicineName)}.jpg`} 
+              alt="Medicine Preview" 
+              className="w-24 h-24 rounded-lg object-contain bg-white border border-gray-200 shadow-sm"
+              onError={(e) => {
+                const target = e.target as HTMLImageElement;
+                if (!target.src.includes('ui-avatars.com')) {
+                  target.src = getPlaceholderImage(formData.medicineName);
+                }
+              }}
+            />
+            <div className="flex-1">
+              <label className="block text-sm font-bold text-gray-700 mb-1">Product Image</label>
+              <p className="text-xs text-gray-500 mb-3">Upload a high-quality image of the medicine. PNG or JPG (Max 2MB).</p>
+              
+              <div className="relative">
+                <input 
+                  type="file" 
+                  accept="image/png, image/jpeg, image/webp"
+                  onChange={handleImageUpload}
+                  disabled={uploadingImage}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                />
+                <button 
+                  type="button" 
+                  disabled={uploadingImage}
+                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2"
+                >
+                  {uploadingImage ? '⏳ Uploading to Cloudinary...' : '📸 Select New Image'}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2">
               <label className="block text-sm font-bold text-gray-700 mb-1.5">Product Name</label>
@@ -205,7 +280,7 @@ export default function EditForm() {
             </Link>
             <button 
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImage}
               className="px-6 py-2.5 rounded-xl bg-[#366498] text-white font-bold hover:bg-blue-800 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {saving ? 'Saving...' : 'Save Changes'}
