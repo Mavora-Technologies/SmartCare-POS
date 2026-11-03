@@ -1,5 +1,4 @@
 export const apiClient = async (endpoint: string, options: RequestInit = {}) => {
-  // Retrieve the dynamic tenant ID set during login, fallback to '1' for safety
   const tenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '1' : '1';
   
   const defaultHeaders: Record<string, string> = {
@@ -7,8 +6,8 @@ export const apiClient = async (endpoint: string, options: RequestInit = {}) => 
     'x-tenant-id': tenantId,
   };
 
-  // Dynamically use the Cloudflare environment variable, falling back to localhost for local dev
-  const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  // FORCING the Vercel URL to bypass all Next.js/Cloudflare environment cache issues
+  const baseURL = 'https://smartcare-flame-seven.vercel.app';
 
   const response = await fetch(`${baseURL}${endpoint}`, {
     ...options,
@@ -23,7 +22,6 @@ export const apiClient = async (endpoint: string, options: RequestInit = {}) => 
     throw new Error(errorData.error || 'An error occurred during the API request');
   }
 
-  // Handle empty responses (like 204 No Content)
   if (response.status === 204) return null;
   
   return response.json();
