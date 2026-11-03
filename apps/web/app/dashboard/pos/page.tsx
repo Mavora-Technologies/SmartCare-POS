@@ -92,7 +92,7 @@ export default function POSPage(): JSX.Element {
     );
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${medName}.jpg`;
+    const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -249,7 +249,7 @@ export default function POSPage(): JSX.Element {
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
                 
-                const imgSrc = `/${medName}.jpg`;
+                const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
@@ -263,7 +263,10 @@ export default function POSPage(): JSX.Element {
                         alt={medName} 
                         className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = getPlaceholderImage(medName);
+                          const target = e.target as HTMLImageElement;
+                          if (!target.src.includes('ui-avatars.com')) {
+                            target.src = getPlaceholderImage(medName);
+                          }
                         }}
                       />
                     </div>
@@ -300,7 +303,10 @@ export default function POSPage(): JSX.Element {
             ) : cart.map(item => (
               <div key={item.batchId} className="flex gap-4 items-center pb-4 border-b border-gray-100 last:border-0">
                 <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
-                  onError={(e) => { (e.target as HTMLImageElement).src = getPlaceholderImage(item.medicineName); }}
+                  onError={(e) => { 
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
+                  }}
                 />
                 <div className="flex-1 min-w-0 pr-2">
                   <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
@@ -359,7 +365,7 @@ export default function POSPage(): JSX.Element {
               disabled={cart.length === 0 || processing}
               className="w-full bg-[#62C02A] hover:bg-[#57ad25] text-white py-3.5 rounded-xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {processing ? 'Processing Payment...' : `Complete & Pay KES {cartTotal.toFixed(2)}`}
+              {processing ? 'Processing Payment...' : `Complete & Pay KES ${cartTotal.toFixed(2)}`}
             </button>
           </div>
         </div>
