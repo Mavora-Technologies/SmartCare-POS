@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 
 export default function DashboardLayout({
@@ -13,7 +14,6 @@ export default function DashboardLayout({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Added Analytics into the navigation array
   const navItems = [
     { name: 'Dashboard', href: '/dashboard' },
     { name: 'POS', href: '/dashboard/pos' },
@@ -40,7 +40,6 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-gray-50 flex w-full overflow-x-hidden">
-      {/* Mobile Backdrop Overlay */}
       {mobileMenuOpen && (
         <div 
           className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity"
@@ -48,19 +47,20 @@ export default function DashboardLayout({
         />
       )}
 
-      {/* Sidebar - Fully Responsive Drawer on Mobile, Fixed on Desktop */}
       <aside className={`
         fixed inset-y-0 left-0 z-50 w-72 bg-gray-900 text-white flex flex-col shadow-2xl transition-transform duration-300 ease-in-out
         lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
-        {/* Brand Header */}
         <div className="p-5 border-b border-gray-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-xl shadow-md p-1.5 flex items-center justify-center flex-shrink-0">
-              <img 
-                src="/logo/smartcare%20logo.jpg" 
+              <Image 
+                src="/logo/SmartCare%20logo.jpg" 
                 alt="SmartCare POS Logo" 
+                width={32}
+                height={32}
                 className="h-8 w-auto object-contain mix-blend-multiply contrast-125"
+                priority
               />
             </div>
             <div>
@@ -68,7 +68,6 @@ export default function DashboardLayout({
               <p className="text-[11px] text-gray-400 font-medium">Pharmacy Platform</p>
             </div>
           </div>
-          {/* Close button for mobile drawer */}
           <button 
             onClick={() => setMobileMenuOpen(false)}
             className="lg:hidden text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-800"
@@ -77,7 +76,6 @@ export default function DashboardLayout({
           </button>
         </div>
         
-        {/* Navigation List */}
         <nav className="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto custom-scrollbar">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(`${item.href}/`));
@@ -99,7 +97,6 @@ export default function DashboardLayout({
           })}
         </nav>
 
-        {/* Sign Out Button */}
         <div className="p-4 border-t border-gray-800 bg-gray-900">
           <button
             onClick={handleSignOut}
@@ -110,12 +107,9 @@ export default function DashboardLayout({
         </div>
       </aside>
 
-      {/* Main Content Area */}
       <main className="flex-1 lg:ml-72 flex flex-col min-h-screen w-full">
-        {/* Top Header */}
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm w-full">
           <div className="flex items-center gap-4">
-            {/* Mobile Hamburger Trigger */}
             <button
               onClick={() => setMobileMenuOpen(true)}
               className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100 focus:outline-none"
@@ -136,7 +130,6 @@ export default function DashboardLayout({
               Branch: Main (Nairobi)
             </span>
 
-            {/* Logged-in User Profile */}
             <div className="flex items-center gap-3 pl-2 sm:pl-4 border-l border-gray-200">
               <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold text-white shadow-sm flex-shrink-0">
                 MC
@@ -149,7 +142,6 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        {/* Page Content Container */}
         <div className="flex-1 overflow-y-auto bg-gray-50 p-4 sm:p-6 lg:p-8 w-full max-w-full">
           {children}
         </div>
