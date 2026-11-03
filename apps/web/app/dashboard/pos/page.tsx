@@ -74,7 +74,21 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
-  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
+  const getProductImage = (name: string): string => {
+    // Professional image mapping for items that may not have local files yet
+    const imageMap: Record<string, string> = {
+      "Eno Fruit Salt": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
+      "Cetirizine Syrup": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
+      "Panadol Advance": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
+      "Ventolin Inhaler": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80",
+      "Aspirin": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
+      "Amoxil": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
+      "Zyrtec": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
+      "Malarex": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80"
+    };
+
+    return imageMap[name] || `/${name}.jpg`;
+  };
 
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
@@ -92,7 +106,7 @@ export default function POSPage(): JSX.Element {
     );
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${medName}.jpg`;
+    const imgUrl = getProductImage(medName);
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -249,7 +263,7 @@ export default function POSPage(): JSX.Element {
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
                 
-                const imgSrc = `/${medName}.jpg`;
+                const imgSrc = getProductImage(medName);
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
@@ -264,11 +278,7 @@ export default function POSPage(): JSX.Element {
                         className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
-                          if (target.src.endsWith('.jpg')) {
-                            target.src = `/${medName}.png`;
-                          } else if (!target.src.includes('ui-avatars.com')) {
-                            target.src = getPlaceholderImage(medName);
-                          }
+                          target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(medName)}&background=e0e7ff&color=4f46e5&size=100`;
                         }}
                       />
                     </div>
@@ -307,11 +317,7 @@ export default function POSPage(): JSX.Element {
                 <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
                   onError={(e) => { 
                     const target = e.target as HTMLImageElement;
-                    if (target.src.endsWith('.jpg')) {
-                      target.src = `/${item.medicineName}.png`;
-                    } else if (!target.src.includes('ui-avatars.com')) {
-                      target.src = getPlaceholderImage(item.medicineName); 
-                    }
+                    target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(item.medicineName)}&background=e0e7ff&color=4f46e5&size=100`; 
                   }}
                 />
                 <div className="flex-1 min-w-0 pr-2">

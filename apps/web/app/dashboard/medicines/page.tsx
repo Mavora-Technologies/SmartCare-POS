@@ -111,6 +111,20 @@ export default function MedicinesPage() {
     }
   };
 
+  const getProductImage = (name: string): string => {
+    const imageMap: Record<string, string> = {
+      "Eno Fruit Salt": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
+      "Cetirizine Syrup": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
+      "Panadol Advance": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
+      "Ventolin Inhaler": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80",
+      "Aspirin": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
+      "Amoxil": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
+      "Zyrtec": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
+      "Malarex": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80"
+    };
+    return imageMap[name] || `/${name}.jpg`;
+  };
+
   const safeMedicines = Array.isArray(medicines) ? medicines : [];
 
   const filteredMedicines = safeMedicines.filter((med) => {
@@ -127,8 +141,6 @@ export default function MedicinesPage() {
       sku.toLowerCase().includes(query)
     );
   });
-
-  const getPlaceholderImage = (name: string) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
 
   return (
     <div className="p-6">
@@ -208,20 +220,20 @@ export default function MedicinesPage() {
                 const stock = med.stockQuantity ?? med.stock_quantity ?? med.stock ?? 0;
                 const sku = med.sku || 'N/A';
                 const category = med.category || med.categoryName || med.category_name || 'Uncategorized';
+                
+                const imgSrc = getProductImage(name);
 
                 return (
                   <tr key={med.id} className={`hover:bg-gray-50 transition-colors ${viewMode === 'ARCHIVED' ? 'opacity-75 grayscale-[50%]' : ''}`}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <img 
-                          src={`/${encodeURIComponent(name)}.jpg`} 
+                          src={imgSrc} 
                           alt={name} 
                           className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
-                            if (!target.src.includes('ui-avatars.com')) {
-                              target.src = getPlaceholderImage(name);
-                            }
+                            target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
                           }}
                         />
                         <div>
