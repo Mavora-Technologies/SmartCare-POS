@@ -26,6 +26,9 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// 1. Parse JSON body FIRST so req.body is available for all subsequent middleware/routes
+app.use(express.json());
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
@@ -37,8 +40,6 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With', 'x-user-role']
 }));
-
-app.use(express.json());
 
 app.get('/', (req: Request, res: Response) => {
   res.status(200).json({ message: 'SmartCare POS API is running successfully' });
@@ -55,13 +56,16 @@ const requireTenant = (req: Request, res: Response, next: NextFunction) => {
     return res.status(403).json({ error: 'Tenant context missing. Unauthorized access.' });
   }
   (req as any).tenantId = tenantId;
-  if (req.body && typeof req.body === 'object') {
+  
+  if (!req.body) {
+    req.body = {};
+  }
+  if (typeof req.body === 'object') {
     req.body.tenantId = tenantId;
   }
   next();
 };
 
-// FIXED: Mounted under /api/dashboard so frontend requests to /api/dashboard/kpis resolve properly
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/medicines', requireTenant, medicinesRoutes);
 app.use('/api/inventory', requireTenant, inventoryRoutes);
