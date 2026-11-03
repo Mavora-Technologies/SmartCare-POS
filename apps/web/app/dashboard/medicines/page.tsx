@@ -208,20 +208,15 @@ export default function MedicinesPage() {
                 const stock = med.stockQuantity ?? med.stock_quantity ?? med.stock ?? 0;
                 const sku = med.sku || 'N/A';
                 const category = med.category || med.categoryName || med.category_name || 'Uncategorized';
-                
-                const imgSrc = `/${name}.jpg`;
 
                 return (
                   <tr key={med.id} className={`hover:bg-gray-50 transition-colors ${viewMode === 'ARCHIVED' ? 'opacity-75 grayscale-[50%]' : ''}`}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <img 
-                          src={imgSrc} 
+                          src={getPlaceholderImage(name)} 
                           alt={name} 
                           className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = getPlaceholderImage(name);
-                          }}
                         />
                         <div>
                           <p className="text-sm font-bold text-gray-900">{name}</p>

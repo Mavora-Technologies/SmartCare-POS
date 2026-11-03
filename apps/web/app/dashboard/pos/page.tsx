@@ -83,18 +83,15 @@ export default function POSPage(): JSX.Element {
     
     if (qty <= 0) return;
 
-    // Resolve name cleanly from batch join or fallback to medicines state
     const safeMeds = Array.isArray(medicines) ? medicines : [];
     const medicine = safeMeds.find(m => m.id === medId);
     const medName = batch.medicineName || medicine?.medicineName || medicine?.name || 'Pharmaceutical Item';
     
-    // Check pricing dynamically matching your catalog logic
     const unitPrice = parseFloat(
       (batch.sellingPrice ?? medicine?.price ?? 250).toString()
     );
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${medName}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -112,7 +109,7 @@ export default function POSPage(): JSX.Element {
         quantity: 1,
         unitPrice: unitPrice,
         subtotal: unitPrice,
-        imageUrl: imgUrl
+        imageUrl: getPlaceholderImage(medName)
       }]);
     }
   };
@@ -185,7 +182,7 @@ export default function POSPage(): JSX.Element {
 
     } catch (error) {
       console.error('Checkout error:', error);
-      alert('Checkout failed. Please check your backend terminal.');
+      alert('Checkout failed. Please check your backend connection.');
     } finally {
       setProcessing(false);
     }
@@ -251,7 +248,6 @@ export default function POSPage(): JSX.Element {
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
                 
-                const imgSrc = `/${medName}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
@@ -261,12 +257,9 @@ export default function POSPage(): JSX.Element {
                   >
                     <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/30 transition-colors">
                       <img 
-                        src={imgSrc} 
+                        src={getPlaceholderImage(medName)} 
                         alt={medName} 
                         className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = getPlaceholderImage(medName);
-                        }}
                       />
                     </div>
                     <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base" title={medName}>{medName}</h3>
@@ -301,9 +294,7 @@ export default function POSPage(): JSX.Element {
               </div>
             ) : cart.map(item => (
               <div key={item.batchId} className="flex gap-4 items-center pb-4 border-b border-gray-100 last:border-0">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
-                  onError={(e) => { (e.target as HTMLImageElement).src = getPlaceholderImage(item.medicineName); }}
-                />
+                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" />
                 <div className="flex-1 min-w-0 pr-2">
                   <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
                   <p className="text-xs text-gray-500 mt-1">Batch: {item.batchNumber}</p>
@@ -361,13 +352,12 @@ export default function POSPage(): JSX.Element {
               disabled={cart.length === 0 || processing}
               className="w-full bg-[#62C02A] hover:bg-[#57ad25] text-white py-3.5 rounded-xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {processing ? 'Processing Payment...' : `Complete & Pay KES ${cartTotal.toFixed(2)}`}
+              {processing ? 'Processing Payment...' : `Complete & Pay KES {cartTotal.toFixed(2)}`}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Printable Receipt Overlay */}
       {receipt && (
         <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-16 text-[#0f172a] font-sans">
           <div className="w-full max-w-[700px] px-8">
