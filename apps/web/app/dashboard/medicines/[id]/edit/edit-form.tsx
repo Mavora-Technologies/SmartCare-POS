@@ -1,8 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
+import { Package, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
+
+const MEDICINE_CATEGORIES = [
+  'Analgesics', 'Antibiotics', 'Antimalarial', 'Antihistamines', 
+  'Antidiabetic', 'Gastrointestinal', 'Vitamins & Supplements', 
+  'Cardiovascular', 'Dermatological', 'Uncategorized'
+];
 
 interface MedicineFormData {
   medicineName: string;
@@ -13,9 +20,13 @@ interface MedicineFormData {
   imageUrl: string;
 }
 
-export default function NewMedicinePage() {
+export default function EditForm() {
+  const params = useParams();
+  const id = params?.id as string;
+  
   const router = useRouter();
   
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   
@@ -28,6 +39,53 @@ export default function NewMedicinePage() {
     imageUrl: '',
   });
 
+  useEffect(() => {
+    if (!id) return;
+
+    const fetchMedicineDetails = async () => {
+      try {
+        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=ACTIVE`, {
+          headers: { 'x-tenant-id': '1' }
+        });
+        
+        if (!response.ok) throw new Error('Failed to fetch medicine details');
+        
+        const json = await response.json();
+        const meds = Array.isArray(json) ? json : json.data || json.medicines || [];
+        const med = meds.find((m: any) => m.id.toString() === id);
+
+        if (med) {
+          const name = med.medicineName || med.name || med.medicine_name || '';
+          setFormData({
+            medicineName: name,
+            genericName: med.genericName || med.generic_name || '',
+            category: med.category || med.categoryName || med.category_name || 'Analgesics',
+            sku: med.sku || '',
+            price: (med.price || med.sellingPrice || med.selling_price || '').toString(),
+            imageUrl: med.imageUrl || med.image_url || `/${name.trim()}.jpg`,
+          });
+        } else {
+          setError('Medicine not found in active inventory.');
+        }
+      } catch (err: any) {
+        console.error('Fetch error:', err);
+        setError('Could not load medicine details. Please check your connection.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMedicineDetails();
+  }, [id]);
+
+  // Automatically keep the image path synced when product name changes
+  useEffect(() => {
+    if (formData.medicineName) {
+      const autoPath = `/${formData.medicineName.trim()}.jpg`;
+      setFormData(prev => ({ ...prev, imageUrl: autoPath }));
+    }
+  }, [formData.medicineName]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -39,22 +97,21 @@ export default function NewMedicinePage() {
     setError('');
 
     try {
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines`, {
-        method: 'POST',
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'x-tenant-id': '1'
         },
         body: JSON.stringify({
           ...formData,
-          price: parseFloat(formData.price) || 0,
-          status: 'ACTIVE'
+          price: parseFloat(formData.price) || 0
         })
       });
 
       if (!response.ok) {
         const resData = await response.json().catch(() => ({}));
-        throw new Error(resData.message || resData.error || 'Failed to add medicine');
+        throw new Error(resData.message || resData.error || 'Failed to update medicine');
       }
 
       router.push('/dashboard/medicines');
@@ -74,137 +131,155 @@ export default function NewMedicinePage() {
       : getPlaceholderImage('Medicine');
 
   return (
-    <div className="p-6 max-w-3xl mx-auto mt-10 bg-white rounded-2xl shadow-sm border border-gray-100">
-      <div className="flex items-center justify-between mb-8 border-b border-gray-100 pb-4">
-        <h1 className="text-2xl font-black text-gray-900">Add New Medicine</h1>
+    <div className="w-full min-h-[100dvh] bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-2xl mx-auto space-y-6">
+        
+        <Link 
+          href="/dashboard/medicines" 
+          className="inline-flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Catalog
+        </Link>
+
+        <div className="bg-white rounded-3xl shadow-xl ring-1 ring-slate-200 overflow-hidden">
+          <div className="flex items-center justify-between p-6 sm:p-8 border-b border-slate-100 bg-white">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-3">
+              <Package className="h-6 w-6 text-green-600" /> Edit Medicine
+            </h3>
+            <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded-full text-xs font-bold font-mono border border-slate-200">
+              ID: {id}
+            </span>
+          </div>
+
+          {error && (
+            <div className="mx-6 sm:mx-8 mt-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-sm font-medium flex items-center gap-2">
+              <span>⚠️</span> {error}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="py-20 text-center text-slate-400 font-medium animate-pulse">
+              Loading medicine details...
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
+              
+              {/* Image Asset Preview Section */}
+              <div className="flex flex-col sm:flex-row items-center gap-6 p-5 bg-slate-50 rounded-2xl border border-slate-200 border-dashed">
+                <img 
+                  src={previewSrc} 
+                  alt="Medicine Preview" 
+                  className="w-20 h-20 rounded-xl object-contain bg-white border border-slate-200 shadow-sm"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.includes('ui-avatars.com')) {
+                      target.src = getPlaceholderImage(formData.medicineName);
+                    }
+                  }}
+                />
+                <div className="flex-1 w-full space-y-1.5">
+                  <label className="block text-sm font-bold text-slate-700">Auto-Linked Image Asset</label>
+                  <p className="text-xs text-slate-400">Maps automatically to your public folder assets based on product name.</p>
+                  <input 
+                    type="text" 
+                    name="imageUrl"
+                    value={formData.imageUrl}
+                    readOnly
+                    className="w-full px-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono text-slate-500 outline-none cursor-not-allowed"
+                  />
+                </div>
+              </div>
+
+              {/* Product Name */}
+              <div>
+                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Name</label>
+                <input 
+                  required 
+                  type="text" 
+                  name="medicineName"
+                  value={formData.medicineName} 
+                  onChange={handleChange} 
+                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
+                  placeholder="e.g., Panadol Advance" 
+                />
+              </div>
+
+              {/* Generic Name */}
+              <div>
+                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Generic Name</label>
+                <input 
+                  type="text" 
+                  name="genericName"
+                  value={formData.genericName} 
+                  onChange={handleChange} 
+                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
+                  placeholder="e.g., Paracetamol" 
+                />
+              </div>
+
+              {/* Category & SKU Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Category</label>
+                  <select 
+                    name="category"
+                    value={formData.category} 
+                    onChange={handleChange} 
+                    className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm bg-white"
+                  >
+                    {MEDICINE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">SKU Code</label>
+                  <input 
+                    type="text" 
+                    name="sku"
+                    value={formData.sku} 
+                    onChange={handleChange} 
+                    className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-mono" 
+                    placeholder="e.g., PAN-001" 
+                  />
+                </div>
+              </div>
+
+              {/* Selling Price */}
+              <div>
+                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Selling Price (KES)</label>
+                <input 
+                  required 
+                  type="number" 
+                  step="0.01" 
+                  min="0"
+                  name="price"
+                  value={formData.price} 
+                  onChange={handleChange} 
+                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-bold" 
+                  placeholder="0.00" 
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-4">
+                <Link 
+                  href="/dashboard/medicines" 
+                  className="w-full sm:w-auto px-6 py-3.5 text-center text-sm sm:text-base font-bold text-slate-700 hover:bg-slate-100 rounded-2xl transition-colors"
+                >
+                  Cancel
+                </Link>
+                <button 
+                  type="submit" 
+                  disabled={saving} 
+                  className="w-full sm:w-auto px-6 py-3.5 text-sm sm:text-base font-bold text-white bg-green-600 hover:bg-green-700 disabled:opacity-70 rounded-2xl flex items-center justify-center transition-colors shadow-md shadow-green-600/20"
+                >
+                  {saving ? <Loader2 className="animate-spin h-5 w-5 mr-2" /> : <CheckCircle2 className="mr-2 h-5 w-5" />} Save Changes
+                </button>
+              </div>
+
+            </form>
+          )}
+        </div>
       </div>
-
-      {error && (
-        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-2">
-          <span>⚠️</span> {error}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="flex flex-col sm:flex-row items-center gap-6 p-5 bg-gray-50 rounded-xl border border-gray-200 border-dashed">
-          <img 
-            src={previewSrc} 
-            alt="Medicine Preview" 
-            className="w-24 h-24 rounded-lg object-contain bg-white border border-gray-200 shadow-sm"
-            onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              if (!target.src.includes('ui-avatars.com')) {
-                target.src = getPlaceholderImage(formData.medicineName);
-              }
-            }}
-          />
-          <div className="flex-1 w-full space-y-2">
-            <label className="block text-sm font-bold text-gray-700">Local Image Path</label>
-            <p className="text-xs text-gray-500">Type the exact filename of the image located in your public folder.</p>
-            <input 
-              type="text" 
-              name="imageUrl"
-              value={formData.imageUrl}
-              onChange={handleChange}
-              placeholder="e.g. /Panadol Advance.jpg"
-              className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none transition-all"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="md:col-span-2">
-            <label className="block text-sm font-bold text-gray-700 mb-1.5">Product Name</label>
-            <input 
-              type="text" 
-              name="medicineName"
-              value={formData.medicineName}
-              onChange={handleChange}
-              required
-              placeholder="e.g. Panadol Advance"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1.5">Generic Name</label>
-            <input 
-              type="text" 
-              name="genericName"
-              value={formData.genericName}
-              onChange={handleChange}
-              placeholder="e.g. Paracetamol"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1.5">Category</label>
-            <select 
-              name="category"
-              value={formData.category}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm appearance-none"
-            >
-              <option value="">Select Category</option>
-              <option value="Analgesics">Analgesics</option>
-              <option value="Antibiotics">Antibiotics</option>
-              <option value="Antimalarial">Antimalarial</option>
-              <option value="Antihistamines">Antihistamines</option>
-              <option value="Antidiabetic">Antidiabetic</option>
-              <option value="Gastrointestinal">Gastrointestinal</option>
-              <option value="Vitamins & Supplements">Vitamins & Supplements</option>
-              <option value="Cardiovascular">Cardiovascular</option>
-              <option value="Dermatological">Dermatological</option>
-              <option value="Uncategorized">Other / Uncategorized</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1.5">SKU (Stock Keeping Unit)</label>
-            <input 
-              type="text" 
-              name="sku"
-              value={formData.sku}
-              onChange={handleChange}
-              placeholder="e.g. PAN-001"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1.5">Selling Price (KES)</label>
-            <input 
-              type="number" 
-              name="price"
-              min="0"
-              step="0.01"
-              value={formData.price}
-              onChange={handleChange}
-              required
-              placeholder="0.00"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-3 mt-8 pt-6 border-t border-gray-100">
-          <Link 
-            href="/dashboard/medicines"
-            className="px-6 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold hover:bg-gray-100 transition-colors inline-block"
-          >
-            Cancel
-          </Link>
-          <button 
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#62C02A] text-white font-bold hover:bg-[#57ad25] transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {saving ? 'Saving...' : 'Add Medicine'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 }
