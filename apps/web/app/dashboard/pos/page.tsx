@@ -92,6 +92,7 @@ export default function POSPage(): JSX.Element {
     );
 
     const existing = cart.find(item => item.batchId === batch.id);
+    const imgUrl = `/${medName}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -109,7 +110,7 @@ export default function POSPage(): JSX.Element {
         quantity: 1,
         unitPrice: unitPrice,
         subtotal: unitPrice,
-        imageUrl: getPlaceholderImage(medName)
+        imageUrl: imgUrl
       }]);
     }
   };
@@ -248,6 +249,7 @@ export default function POSPage(): JSX.Element {
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
                 
+                const imgSrc = `/${medName}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
@@ -257,9 +259,12 @@ export default function POSPage(): JSX.Element {
                   >
                     <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/30 transition-colors">
                       <img 
-                        src={getPlaceholderImage(medName)} 
+                        src={imgSrc} 
                         alt={medName} 
                         className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = getPlaceholderImage(medName);
+                        }}
                       />
                     </div>
                     <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base" title={medName}>{medName}</h3>
@@ -294,7 +299,9 @@ export default function POSPage(): JSX.Element {
               </div>
             ) : cart.map(item => (
               <div key={item.batchId} className="flex gap-4 items-center pb-4 border-b border-gray-100 last:border-0">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" />
+                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
+                  onError={(e) => { (e.target as HTMLImageElement).src = getPlaceholderImage(item.medicineName); }}
+                />
                 <div className="flex-1 min-w-0 pr-2">
                   <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
                   <p className="text-xs text-gray-500 mt-1">Batch: {item.batchNumber}</p>
