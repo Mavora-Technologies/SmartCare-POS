@@ -20,12 +20,13 @@ export default function NewMedicinePage() {
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      // Using FormData to easily handle file upload alongside text fields
       const data = new FormData();
       data.append('medicineName', formData.medicineName);
       data.append('genericName', formData.genericName);
@@ -41,11 +42,10 @@ export default function NewMedicinePage() {
         data.append('image', selectedFile);
       }
 
-      const response = await fetch('http://localhost:5000/api/medicines', {
+      const response = await fetch(`${API_URL}/api/medicines`, {
         method: 'POST',
         headers: {
           'x-tenant-id': '1',
-          // Do not set Content-Type header manually when using FormData; fetch handles it with boundaries automatically
         },
         body: data,
       });
@@ -181,7 +181,6 @@ export default function NewMedicinePage() {
           </div>
         </div>
 
-        {/* Product Image Upload Section */}
         <div className="pt-4 border-t border-gray-100">
           <label className="block text-sm font-medium text-gray-700 mb-2">Product Image / Package Photo</label>
           <div className="flex items-center gap-6">
