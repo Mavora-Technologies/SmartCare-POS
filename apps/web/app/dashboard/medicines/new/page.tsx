@@ -128,8 +128,6 @@ export default function MedicinesPage() {
     );
   });
 
-  const getPlaceholderImage = (name: string) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
-
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
@@ -214,16 +212,13 @@ export default function MedicinesPage() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <img 
-                          src={`/logo/${name}.jpg`} 
+                          src={`/${encodeURIComponent(name)}.jpg`} 
                           alt={name} 
-                          className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
+                          className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200 p-1" 
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
-                            if (target.src.includes('/logo/')) {
-                              target.src = `/${name}.jpg`;
-                            } else if (!target.src.includes('ui-avatars.com')) {
-                              target.src = getPlaceholderImage(name);
-                            }
+                            // Fallback to generic capsule icon box if local file is missing
+                            target.src = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%239ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5L3.5 13.5a5 5 0 0 1 7-7l10 10a5 5 0 0 1-7 7z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg>`;
                           }}
                         />
                         <div>
