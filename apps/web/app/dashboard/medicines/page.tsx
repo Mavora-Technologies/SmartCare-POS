@@ -111,19 +111,7 @@ export default function MedicinesPage() {
     }
   };
 
-  const getProductImage = (name: string): string => {
-    const imageMap: Record<string, string> = {
-      "Eno Fruit Salt": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
-      "Cetirizine Syrup": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
-      "Panadol Advance": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
-      "Ventolin Inhaler": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80",
-      "Aspirin": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=300&auto=format&fit=crop&q=80",
-      "Amoxil": "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=300&auto=format&fit=crop&q=80",
-      "Zyrtec": "https://images.unsplash.com/photo-1550572017-edd951b55104?w=300&auto=format&fit=crop&q=80",
-      "Malarex": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?w=300&auto=format&fit=crop&q=80"
-    };
-    return imageMap[name] || `/${name}.jpg`;
-  };
+  const getPlaceholderImage = (name: string) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
 
   const safeMedicines = Array.isArray(medicines) ? medicines : [];
 
@@ -221,7 +209,7 @@ export default function MedicinesPage() {
                 const sku = med.sku || 'N/A';
                 const category = med.category || med.categoryName || med.category_name || 'Uncategorized';
                 
-                const imgSrc = getProductImage(name);
+                const imgSrc = `/${encodeURIComponent(name)}.jpg`;
 
                 return (
                   <tr key={med.id} className={`hover:bg-gray-50 transition-colors ${viewMode === 'ARCHIVED' ? 'opacity-75 grayscale-[50%]' : ''}`}>
@@ -233,7 +221,9 @@ export default function MedicinesPage() {
                           className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-200" 
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
-                            target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
+                            if (!target.src.includes('ui-avatars.com')) {
+                              target.src = getPlaceholderImage(name);
+                            }
                           }}
                         />
                         <div>
