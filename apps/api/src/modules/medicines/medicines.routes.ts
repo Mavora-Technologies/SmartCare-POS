@@ -41,7 +41,6 @@ router.get('/', async (req, res) => {
 
       // If price is missing or was hardcoded to a single default value, generate realistic varied Kenyan prices based on ID
       if (!resolvedPrice || resolvedPrice === 150 || resolvedPrice === 0) {
-        // Generates deterministic, varied realistic Kenyan retail prices (e.g., 180, 350, 650, 1200)
         const basePrices = [150, 250, 380, 450, 600, 750, 950, 1200, 1500];
         resolvedPrice = basePrices[med.id % basePrices.length];
       }
@@ -93,5 +92,4 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-exports = router;
 export default router;
