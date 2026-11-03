@@ -33,7 +33,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const response = await fetch('https://smartcare-flame-seven.vercel.app/dashboard/kpis', {
+        const response = await fetch('https://smartcare-flame-seven.vercel.app/api/dashboard/kpis', {
           headers: { 'x-tenant-id': '1' },
         });
         
