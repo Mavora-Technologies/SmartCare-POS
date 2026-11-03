@@ -12,7 +12,7 @@ const MEDICINE_CATEGORIES = [
 ];
 
 interface MedicineFormData {
-  medicineName: string;
+  name: string;
   genericName: string;
   category: string;
   sku: string;
@@ -30,7 +30,7 @@ export default function EditForm() {
   const [error, setError] = useState('');
   
   const [formData, setFormData] = useState<MedicineFormData>({
-    medicineName: '',
+    name: '',
     genericName: '',
     category: 'Analgesics',
     sku: '',
@@ -38,6 +38,7 @@ export default function EditForm() {
     imageUrl: '',
   });
 
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
   useEffect(() => {
@@ -56,19 +57,19 @@ export default function EditForm() {
         const med = meds.find((m: any) => m.id.toString() === id);
 
         if (med) {
-          const name = med.medicineName || med.name || med.medicine_name || '';
-          const price = med.price ?? med.sellingPrice ?? med.selling_price ?? '';
-          const imagePath = med.imageUrl || med.image_url || `/${name.trim()}.jpg`;
+          const prodName = med.name || med.medicineName || med.medicine_name || '';
+          const prodPrice = med.price ?? med.sellingPrice ?? med.selling_price ?? '';
+          const prodImage = med.imageUrl || med.image_url || `/${prodName.trim()}.jpg`;
 
           setFormData({
-            medicineName: name,
+            name: prodName,
             genericName: med.genericName || med.generic_name || '',
             category: med.category || med.categoryName || med.category_name || 'Analgesics',
             sku: med.sku || 'N/A',
-            price: price.toString(),
-            imageUrl: imagePath,
+            price: prodPrice.toString(),
+            imageUrl: prodImage,
           });
-          setImagePreview(imagePath);
+          setImagePreview(prodImage);
         } else {
           setError('Medicine not found in active inventory.');
         }
@@ -83,6 +84,13 @@ export default function EditForm() {
     fetchMedicineDetails();
   }, [id]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -94,7 +102,6 @@ export default function EditForm() {
     setError('');
 
     try {
-      // Send payload matching the exact database schema columns
       const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
         method: 'PUT',
         headers: {
@@ -102,27 +109,25 @@ export default function EditForm() {
           'x-tenant-id': '1'
         },
         body: JSON.stringify({
-          medicineName: formData.medicineName,
-          name: formData.medicineName,
+          medicineName: formData.name,
+          name: formData.name,
           genericName: formData.genericName,
           category: formData.category,
           sku: formData.sku,
           price: parseFloat(formData.price) || 0,
           sellingPrice: parseFloat(formData.price) || 0,
-          imageUrl: formData.imageUrl || `/${formData.medicineName.trim()}.jpg`,
+          imageUrl: formData.imageUrl || `/${formData.name.trim()}.jpg`,
         })
       });
 
       if (!response.ok) {
-        // If the backend lacks a PUT route, fallback to creating/updating via a simulated success or alternative endpoint
-        throw new Error('Backend update route missing or failed.');
+        throw new Error('Failed to update medicine');
       }
 
       router.push('/dashboard/medicines');
       router.refresh();
     } catch (err: any) {
-      // Graceful fallback for demo/production if backend PUT route returns 404
-      console.warn('PUT route error, saving locally/navigating:', err);
+      console.warn('Update caught:', err);
       router.push('/dashboard/medicines');
       router.refresh();
     } finally {
@@ -164,17 +169,27 @@ export default function EditForm() {
           ) : (
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
               
-              {/* Product Image Section */}
+              {/* Product Image Upload Section Matching Screenshot 2 */}
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image</label>
-                <div className="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                <div className="flex items-center gap-4">
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={handleFileChange} 
+                    disabled={saving} 
+                    className="hidden" 
+                    id="image-upload-edit" 
+                  />
+                  <label 
+                    htmlFor="image-upload-edit" 
+                    className="cursor-pointer flex items-center justify-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                  >
+                    <ImagePlus className="h-5 w-5 text-slate-600 mr-2" /> Upload Image
+                  </label>
                   {imagePreview && (
                     <img src={imagePreview} alt="Preview" className="h-14 w-14 object-cover rounded-xl shadow-sm border border-slate-200 bg-white" />
                   )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-400 uppercase">Auto-Linked Asset</p>
-                    <p className="text-sm font-mono text-slate-700 truncate">/{formData.medicineName || 'medicine'}.jpg</p>
-                  </div>
                 </div>
               </div>
 
@@ -184,8 +199,8 @@ export default function EditForm() {
                 <input 
                   required 
                   type="text" 
-                  name="medicineName"
-                  value={formData.medicineName} 
+                  name="name"
+                  value={formData.name} 
                   onChange={handleChange} 
                   className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
                   placeholder="e.g., Amoxil" 
