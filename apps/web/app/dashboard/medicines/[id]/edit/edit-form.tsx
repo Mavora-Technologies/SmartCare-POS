@@ -40,7 +40,6 @@ export default function EditForm() {
     imageUrl: '',
   });
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
   useEffect(() => {
@@ -88,13 +87,6 @@ export default function EditForm() {
     fetchMedicineDetails();
   }, [id]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setSelectedFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -106,29 +98,24 @@ export default function EditForm() {
     setError('');
 
     try {
-      // Use FormData to match backend handling
-      const data = new FormData();
-      data.append('name', formData.name);
-      data.append('medicineName', formData.name);
-      data.append('genericName', formData.genericName);
-      data.append('category', formData.category);
-      data.append('sellingPrice', formData.price);
-      data.append('price', formData.price);
-      data.append('stock', formData.stock || '0');
-      if (formData.sku) data.append('sku', formData.sku);
-
-      if (selectedFile) {
-        data.append('file', selectedFile);
-      } else if (formData.imageUrl) {
-        data.append('imageUrl', formData.imageUrl);
-      }
-
+      // Send JSON payload matching what the Vercel backend expects
       const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
         method: 'PUT',
         headers: {
+          'Content-Type': 'application/json',
           'x-tenant-id': '1'
         },
-        body: data
+        body: JSON.stringify({
+          name: formData.name,
+          medicineName: formData.name,
+          genericName: formData.genericName,
+          category: formData.category,
+          sku: formData.sku,
+          price: parseFloat(formData.price) || 0,
+          sellingPrice: parseFloat(formData.price) || 0,
+          stock: parseInt(formData.stock) || 0,
+          imageUrl: formData.imageUrl || `/${formData.name.trim()}.jpg`,
+        })
       });
 
       if (!response.ok) {
@@ -139,7 +126,7 @@ export default function EditForm() {
       router.push('/dashboard/medicines');
       router.refresh();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to update medicine');
       setSaving(false);
     }
   };
@@ -178,27 +165,17 @@ export default function EditForm() {
           ) : (
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
               
-              {/* Product Image Upload Section */}
+              {/* Product Image Display Section */}
               <div>
-                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image</label>
-                <div className="flex items-center gap-4">
-                  <input 
-                    type="file" 
-                    accept="image/*" 
-                    onChange={handleFileChange} 
-                    disabled={saving} 
-                    className="hidden" 
-                    id="image-upload-edit" 
-                  />
-                  <label 
-                    htmlFor="image-upload-edit" 
-                    className="cursor-pointer flex items-center justify-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100 transition-all text-sm font-bold text-slate-700 shadow-sm"
-                  >
-                    <ImagePlus className="h-5 w-5 text-slate-600 mr-2" /> Change Image
-                  </label>
+                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image Asset</label>
+                <div className="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
                   {imagePreview && (
-                    <img src={imagePreview} alt="Preview" className="h-14 w-14 object-cover rounded-xl shadow-sm border border-slate-200" />
+                    <img src={imagePreview} alt="Preview" className="h-14 w-14 object-cover rounded-xl shadow-sm border border-slate-200 bg-white" />
                   )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-400 uppercase">Linked Path</p>
+                    <p className="text-sm font-mono text-slate-700 truncate">/{formData.name || 'medicine'}.jpg</p>
+                  </div>
                 </div>
               </div>
 
