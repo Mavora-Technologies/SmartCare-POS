@@ -30,11 +30,12 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
+// Fully open CORS to prevent any origin mismatch errors across Cloudflare previews and Vercel
 app.use(cors({
-  origin: true,
-  credentials: true,
+  origin: '*',
+  credentials: false,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With', 'x-user-role']
 }));
 
 app.use(express.json());
@@ -60,7 +61,8 @@ const requireTenant = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-app.use('/dashboard', dashboardRoutes);
+// FIXED: Mounted under /api/dashboard so frontend requests to /api/dashboard/kpis resolve properly
+app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/medicines', requireTenant, medicinesRoutes);
 app.use('/api/inventory', requireTenant, inventoryRoutes);
 app.use('/api/pos', requireTenant, posRoutes);
