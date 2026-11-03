@@ -63,7 +63,7 @@ export default function LoginPage() {
           <Link href="/" className="flex items-center gap-3.5 group">
             <div className="bg-white rounded-xl shadow-lg border border-white/20 p-1.5 flex items-center justify-center transition-transform group-hover:scale-105">
               <img 
-                src="/smartcare-logo.jpg" 
+                src="/logo/smartcare-logo.jpg" 
                 alt="SmartCare POS Logo" 
                 className="h-10 w-auto object-contain mix-blend-multiply contrast-125"
               />

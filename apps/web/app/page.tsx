@@ -9,7 +9,7 @@ export default function LandingPage() {
       <Head>
         <title>SmartCare-POS | Intelligent Pharmacy Management Platform</title>
         <meta name="description" content="Clinical-grade pharmacy operating system for Kenya, featuring multi-branch inventory, batch tracking, and M-Pesa integration." />
-        <link rel="icon" href="/logo/SmartCare%20logo.jpg" />
+        <link rel="icon" href="/logo/smartcare-logo.jpg" />
       </Head>
 
       <div className="min-h-screen w-full bg-white text-gray-900 flex flex-col justify-between font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden">
@@ -17,7 +17,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-3.5">
             <div className="flex-shrink-0 bg-white rounded-xl shadow-md border border-[#8BCBF0]/40 p-1 flex items-center justify-center">
               <img 
-                src="/logo/SmartCare%20logo.jpg" 
+                src="/logo/smartcare-logo.jpg" 
                 alt="SmartCare POS Logo" 
                 className="h-10 w-auto object-contain"
               />
@@ -162,7 +162,7 @@ export default function LandingPage() {
             <div className="flex items-center gap-3.5">
               <div className="flex-shrink-0 bg-white rounded-xl shadow border border-white/40 p-1 flex items-center justify-center">
                 <img 
-                  src="/logo/SmartCare%20logo.jpg" 
+                  src="/logo/smartcare-logo.jpg" 
                   alt="SmartCare POS Logo" 
                   className="h-10 w-auto object-contain"
                 />

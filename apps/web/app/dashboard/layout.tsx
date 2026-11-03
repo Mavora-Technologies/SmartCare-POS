@@ -54,7 +54,7 @@ export default function DashboardLayout({
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-xl shadow-md p-1.5 flex items-center justify-center flex-shrink-0">
               <img 
-                src="/smartcare-logo.jpg" 
+                src="/logo/smartcare-logo.jpg" 
                 alt="SmartCare POS Logo" 
                 className="h-8 w-auto object-contain mix-blend-multiply contrast-125"
               />
