@@ -11,7 +11,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +63,7 @@ export default function LoginPage() {
           <Link href="/" className="flex items-center gap-3.5 group">
             <div className="bg-white rounded-xl shadow-lg border border-white/20 p-1.5 flex items-center justify-center transition-transform group-hover:scale-105">
               <img 
-                src="/logo/SmartCare%20logo.jpg" 
+                src="/smartcare-logo.jpg" 
                 alt="SmartCare POS Logo" 
                 className="h-10 w-auto object-contain mix-blend-multiply contrast-125"
               />
