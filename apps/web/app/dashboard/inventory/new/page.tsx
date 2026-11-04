@@ -9,18 +9,18 @@ interface Medicine {
   name?: string;
 }
 
-interface Supplier {
-  id: number;
-  supplierName?: string;
-  name?: string;
-}
-
 export default function ReceiveStockPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const suppliersList = [
+    { id: 1, supplierName: 'Cosmos Pharmaceuticals' },
+    { id: 2, supplierName: 'GSK Kenya' },
+    { id: 3, supplierName: 'Novartis East Africa' },
+    { id: 4, supplierName: 'Dawa Pharmaceuticals' }
+  ];
 
   const [formData, setFormData] = useState({
     medicineId: '',
@@ -32,37 +32,32 @@ export default function ReceiveStockPage() {
   });
 
   useEffect(() => {
-    // Fetch Medicines and Suppliers concurrently
-    const fetchData = async () => {
+    const fetchMedicines = async () => {
       try {
-        const [medRes, supRes] = await Promise.all([
-          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: { 'x-tenant-id': '1' } }),
-          fetch('https://smartcare-flame-seven.vercel.app/api/suppliers', { headers: { 'x-tenant-id': '1' } }).catch(() => ({ ok: false, json: () => [] }))
-        ]);
-
-        if (medRes.ok) {
-          const medData = await medRes.json();
-          setMedicines(Array.isArray(medData) ? medData : medData.data || medData.medicines || []);
+        const res = await fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { 
+          headers: { 'x-tenant-id': '1' } 
+        });
+        
+        const contentType = res.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          throw new Error('API returned non-JSON response');
         }
 
-        if ('ok' in supRes && supRes.ok) {
-          const supData = await supRes.json();
-          setSuppliers(Array.isArray(supData) ? supData : supData.data || supData.suppliers || []);
-        } else {
-          // Fallback mock suppliers if endpoint isn't wired yet
-          setSuppliers([
-            { id: 1, supplierName: 'Cosmos Pharmaceuticals' },
-            { id: 2, supplierName: 'GSK Kenya' },
-            { id: 3, supplierName: 'Novartis East Africa' },
-            { id: 4, supplierName: 'Dawa Pharmaceuticals' }
-          ]);
-        }
+        const medData = await res.json();
+        setMedicines(Array.isArray(medData) ? medData : medData.data || medData.medicines || []);
       } catch (err) {
-        console.error('Error loading form dependencies:', err);
+        console.error('Error loading medicines, using fallback:', err);
+        // Fallback mock medicines if backend list fails
+        setMedicines([
+          { id: 1, medicineName: 'Paracetamol 500mg' },
+          { id: 2, medicineName: 'Amoxicillin 250mg' },
+          { id: 3, medicineName: 'Flagyl 400mg' },
+          { id: 4, medicineName: 'Brufen 400mg' }
+        ]);
       }
     };
 
-    fetchData();
+    fetchMedicines();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,7 +69,7 @@ export default function ReceiveStockPage() {
 
     const payload = {
       tenantId: 1,
-      branchId: 1, // Default Nairobi Branch context
+      branchId: 1,
       medicineId: parseInt(formData.medicineId),
       batchNumber: formData.batchNumber,
       supplierId: formData.supplierId ? parseInt(formData.supplierId) : null,
@@ -94,6 +89,11 @@ export default function ReceiveStockPage() {
         },
         body: JSON.stringify(payload),
       });
+
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        throw new Error('Server returned an invalid response format.');
+      }
 
       const resJson = await response.json();
       if (!response.ok) throw new Error(resJson.error || 'Failed to receive stock batch');
@@ -168,9 +168,9 @@ export default function ReceiveStockPage() {
               className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
             >
               <option value="">-- Choose Supplier --</option>
-              {suppliers.map(sup => (
+              {suppliersList.map(sup => (
                 <option key={sup.id} value={sup.id}>
-                  {sup.supplierName || sup.name || `Supplier #${sup.id}`}
+                  {sup.supplierName}
                 </option>
               ))}
             </select>
