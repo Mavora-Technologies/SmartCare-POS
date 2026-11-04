@@ -38,6 +38,8 @@ interface ReceiptData {
   receiptNumber: string;
   items: CartItem[];
   total: number;
+  subtotal: number;
+  tax: number;
   method: string;
   date: string;
   cashierName: string;
@@ -49,39 +51,28 @@ export default function POSPage(): JSX.Element {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [processing, setProcessing] = useState<boolean>(false);
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mpesa' | 'card'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'M-Pesa' | 'Card'>('M-Pesa');
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [cashierName, setCashierName] = useState<string>('Admin Cashier');
 
   useEffect(() => {
-    // Retrieve logged-in user info if stored in localStorage
     const storedUser = localStorage.getItem('smartcare_user');
     if (storedUser) {
       try {
         const userObj = JSON.parse(storedUser);
         if (userObj.name) setCashierName(userObj.name);
-      } catch (e) {
-        // Fallback default
-      }
+      } catch (e) {}
     }
 
     const fetchData = async () => {
       try {
         const [medRes, batchRes] = await Promise.all([
           fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { 
-            headers: { 
-              'x-tenant-id': '1',
-              'x-branch-id': '1',
-              'x-terminal-id': '1'
-            } 
+            headers: { 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' } 
           }),
           fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { 
-            headers: { 
-              'x-tenant-id': '1',
-              'x-branch-id': '1',
-              'x-terminal-id': '1'
-            } 
+            headers: { 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' } 
           })
         ]);
         
@@ -99,7 +90,7 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
-  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=200`;
+  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
 
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
@@ -111,10 +102,7 @@ export default function POSPage(): JSX.Element {
     const safeMeds = Array.isArray(medicines) ? medicines : [];
     const medicine = safeMeds.find(m => m.id === medId);
     const medName = batch.medicineName || medicine?.medicineName || medicine?.name || 'Pharmaceutical Item';
-    
-    const unitPrice = parseFloat(
-      (batch.sellingPrice ?? medicine?.price ?? 250).toString()
-    );
+    const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
     const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
@@ -155,7 +143,9 @@ export default function POSPage(): JSX.Element {
     }).filter(Boolean) as CartItem[]);
   };
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  const cartTax = cartSubtotal * 0.16;
+  const cartTotal = cartSubtotal + cartTax;
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
@@ -165,7 +155,7 @@ export default function POSPage(): JSX.Element {
     const payload = {
       receiptNumber: receiptNum,
       totalAmount: cartTotal,
-      paymentMethod: paymentMethod,
+      paymentMethod: paymentMethod.toLowerCase(),
       cashierName: cashierName,
       items: cart.map(item => ({
         medicineId: item.medicineId,
@@ -198,13 +188,15 @@ export default function POSPage(): JSX.Element {
         receiptNumber: receiptNum,
         items: [...cart],
         total: cartTotal,
+        subtotal: cartSubtotal,
+        tax: cartTax,
         method: paymentMethod,
         date: `${now.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })}`,
         cashierName: cashierName
       });
       
       setCart([]);
-      setPaymentMethod('cash');
+      setPaymentMethod('M-Pesa');
       
       setTimeout(() => {
         window.print();
@@ -239,38 +231,37 @@ export default function POSPage(): JSX.Element {
     <>
       <style jsx global>{`
         @media print {
-          @page {
-            margin: 0;
-            size: auto;
-          }
-          body {
-            background: white !important;
-          }
+          @page { margin: 0; size: auto; }
+          body { background: white !important; }
         }
       `}</style>
 
-      {/* Main Layout: Edge-to-edge, row layout on laptop/desktop */}
-      <div className="w-full h-[calc(100vh-5rem)] flex flex-col lg:flex-row gap-6 p-4 sm:p-6 overflow-hidden print:hidden">
+      {/* Main Container: Split screen with search/grid on left, right-hand Current Order panel */}
+      <div className="w-full h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
         
-        {/* Products Section (Left / Main Area) */}
-        <div className="flex-1 flex flex-col bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-black text-gray-900 tracking-tight">Available Batches for Sale</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Click any medicine card to add it to the active cart</p>
-            </div>
-            <div className="w-full sm:w-80">
+        {/* Left Column: Search Bar & Product Cards Grid */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden border-r border-gray-200">
+          
+          {/* Top Search Bar Header */}
+          <div className="p-4 sm:p-5 bg-white border-b border-gray-200 flex-shrink-0">
+            <div className="relative w-full">
+              <span className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-gray-400">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
               <input
                 type="text"
-                placeholder="Search medicine or batch..."
+                placeholder="Search products by name or SKU..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none shadow-sm transition-all"
+                className="w-full pl-11 pr-4 py-3.5 bg-gray-50/80 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm"
               />
             </div>
           </div>
-          
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+
+          {/* Product Grid */}
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
             {loading ? (
               <p className="col-span-full text-center text-gray-500 py-16 font-medium">Loading inventory catalog...</p>
             ) : availableBatches.length === 0 ? (
@@ -279,20 +270,18 @@ export default function POSPage(): JSX.Element {
               availableBatches.map(batch => {
                 const medId = batch.medicineId || batch.medicine_id;
                 const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
-                const batchNum = batch.batchNumber || batch.batch_number;
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
-                
                 const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all bg-white flex flex-col group relative overflow-hidden"
+                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
                   >
-                    {/* Fixed image container preventing squishing */}
-                    <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/30 transition-colors">
+                    {/* Clean proportioned product image */}
+                    <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors">
                       <img 
                         src={imgSrc} 
                         alt={medName} 
@@ -305,12 +294,15 @@ export default function POSPage(): JSX.Element {
                         }}
                       />
                     </div>
-                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base" title={medName}>{medName}</h3>
-                    <p className="text-xs text-gray-500 mb-1">Batch: {batchNum}</p>
-                    <p className="text-xs sm:text-sm font-black text-[#62C02A] mb-3">KES {itemPrice.toFixed(2)}</p>
-                    <div className="flex justify-between items-center text-xs mt-auto">
-                      <span className="font-bold text-[#366498] bg-[#8BCBF0]/20 px-2.5 py-1 rounded-lg">Qty: {qty}</span>
-                      <span className="text-gray-400 font-semibold group-hover:text-[#366498] transition-colors">+ Add</span>
+                    
+                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base mb-1" title={medName}>{medName}</h3>
+                    <p className="text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
+                    
+                    <div className="flex justify-between items-center mt-auto pt-2 border-t border-gray-100">
+                      <span className="text-xs sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
+                      <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                        +
+                      </div>
                     </div>
                   </div>
                 );
@@ -319,48 +311,60 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* Cart & Checkout Section (Right Side on Laptops/Desktops) */}
-        <div className="w-full lg:w-[400px] xl:w-[440px] flex flex-col bg-white rounded-3xl shadow-sm border border-gray-100 flex-shrink-0 overflow-hidden">
-          <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-            <h2 className="text-xl font-black text-gray-900 tracking-tight">Current Sale</h2>
-            <span className="px-3 py-1 bg-[#366498]/10 text-[#366498] text-xs font-bold rounded-full">
+        {/* Right Column: Current Order & Checkout Panel */}
+        <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col h-full bg-white shadow-xl flex-shrink-0 z-10">
+          
+          {/* Dark Header matching reference image */}
+          <div className="px-6 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0">
+            <div className="flex items-center gap-3">
+              <svg className="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+              <h2 className="text-lg font-bold tracking-tight">Current Order</h2>
+            </div>
+            <span className="px-3 py-1 bg-white/10 text-emerald-300 text-xs font-bold rounded-full">
               {cart.length} items
             </span>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 max-h-[320px] lg:max-h-none">
+          {/* Cart Items List or Empty State */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-3">
             {cart.length === 0 ? (
-              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center">
-                <span className="text-4xl mb-2 opacity-40">🛒</span>
-                <p className="text-sm font-semibold text-gray-400">Cart is empty</p>
-                <p className="text-xs text-gray-400 mt-1">Select items from inventory to begin checkout</p>
+              <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center p-6">
+                <div className="w-20 h-20 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center mb-4 text-gray-300">
+                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                </div>
+                <p className="text-base font-bold text-gray-700">Cart is empty</p>
+                <p className="text-xs text-gray-400 mt-1">Select products to add them to the order</p>
               </div>
             ) : cart.map(item => (
-              <div key={item.batchId} className="flex gap-3 items-center pb-4 border-b border-gray-100 last:border-0">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-gray-50 border border-gray-100 flex-shrink-0 p-1 shadow-sm" 
+              <div key={item.batchId} className="flex gap-3 items-center p-3 bg-gray-50/60 border border-gray-100 rounded-2xl">
+                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-white border border-gray-100 flex-shrink-0 p-1" 
                   onError={(e) => { 
                     const target = e.target as HTMLImageElement;
                     if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
                   }}
                 />
                 <div className="flex-1 min-w-0 pr-1">
-                  <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">Batch: {item.batchNumber}</p>
+                  <p className="font-bold text-gray-900 text-sm truncate">{item.medicineName}</p>
+                  <p className="text-xs text-gray-500">Batch: {item.batchNumber}</p>
                   <p className="text-xs font-semibold text-[#366498] mt-0.5">KES {item.unitPrice.toFixed(2)}</p>
                 </div>
                 
-                <div className="flex flex-col items-end gap-1.5">
+                <div className="flex flex-col items-end gap-1">
                   <span className="font-black text-gray-900 text-sm">KES {item.subtotal.toFixed(2)}</span>
-                  <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
-                    <button onClick={() => updateQuantity(item.batchId, -1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">-</button>
+                  <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-0.5 shadow-sm">
+                    <button onClick={() => updateQuantity(item.batchId, -1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-100 rounded">-</button>
                     <span className="text-xs font-bold px-1.5">{item.quantity}</span>
-                    <button onClick={() => updateQuantity(item.batchId, 1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">+</button>
+                    <button onClick={() => updateQuantity(item.batchId, 1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-100 rounded">+</button>
                   </div>
                 </div>
                 
                 <button 
                   onClick={() => removeFromCart(item.batchId)} 
-                  className="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors ml-1"
+                  className="text-red-400 hover:text-red-600 hover:bg-red-50 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors ml-1"
                   title="Remove item"
                 >
                   ×
@@ -369,38 +373,53 @@ export default function POSPage(): JSX.Element {
             ))}
           </div>
 
-          <div className="p-5 sm:p-6 border-t border-gray-100 bg-gray-50/50 mt-auto">
-            <div className="mb-4">
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Payment Method</label>
+          {/* Payment Method & Totals Section */}
+          <div className="p-5 bg-white border-t border-gray-200 flex-shrink-0 space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Payment Method</label>
               <div className="grid grid-cols-3 gap-2">
-                {(['cash', 'mpesa', 'card'] as const).map(method => (
+                {(['Cash', 'M-Pesa', 'Card'] as const).map(method => (
                   <button
                     key={method}
                     type="button"
                     onClick={() => setPaymentMethod(method)}
-                    className={`py-2.5 text-xs sm:text-sm font-bold capitalize rounded-xl border transition-all ${
+                    className={`py-2.5 text-xs font-bold rounded-xl border transition-all flex flex-col items-center gap-1 ${
                       paymentMethod === method 
-                        ? 'bg-[#366498] border-[#366498] text-white shadow-md' 
-                        : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-100 shadow-sm'
+                        ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm ring-2 ring-emerald-500/20' 
+                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    {method === 'mpesa' ? 'M-Pesa' : method}
+                    <span>{method}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex justify-between items-center mb-4 pt-3 border-t border-gray-200/60 text-lg sm:text-xl font-black text-gray-900">
-              <span>Total Amount:</span>
-              <span className="text-[#366498]">KES {cartTotal.toFixed(2)}</span>
+            <div className="space-y-2 pt-2 border-t border-gray-100 text-sm">
+              <div className="flex justify-between text-gray-500 font-medium">
+                <span>Subtotal</span>
+                <span className="text-gray-900 font-semibold">KES {cartSubtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-gray-500 font-medium">
+                <span>Tax (16%)</span>
+                <span className="text-gray-900 font-semibold">KES {cartTax.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center pt-3 border-t border-gray-200 text-xl font-black text-gray-900">
+              <span>Total</span>
+              <span className="text-emerald-600">KES {cartTotal.toFixed(2)}</span>
             </div>
             
             <button 
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing}
-              className="w-full bg-[#62C02A] hover:bg-[#57ad25] text-white py-3.5 rounded-xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-[#52c484] hover:bg-[#46ac73] text-white py-4 rounded-2xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {processing ? 'Processing Payment...' : `Complete & Pay KES ${cartTotal.toFixed(2)}`}
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+              </svg>
+              {processing ? 'Processing Payment...' : 'Complete Checkout'}
             </button>
           </div>
         </div>
@@ -451,11 +470,11 @@ export default function POSPage(): JSX.Element {
             <div className="border-t border-[#cbd5e1] border-dashed pt-4 pb-4 space-y-2">
               <div className="flex justify-between text-sm text-[#475569] font-medium">
                 <span>Subtotal</span>
-                <span>KES {(receipt.total / 1.16).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>KES {receipt.subtotal.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between text-sm text-[#475569] font-medium">
                 <span>Tax (16% VAT)</span>
-                <span>KES {(receipt.total - (receipt.total / 1.16)).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>KES {receipt.tax.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
 
