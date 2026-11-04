@@ -56,8 +56,20 @@ export default function POSPage(): JSX.Element {
     const fetchData = async () => {
       try {
         const [medRes, batchRes] = await Promise.all([
-          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: { 'x-tenant-id': '1' } }),
-          fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { headers: { 'x-tenant-id': '1' } })
+          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { 
+            headers: { 
+              'x-tenant-id': '1',
+              'x-branch-id': '1',
+              'x-terminal-id': '1'
+            } 
+          }),
+          fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { 
+            headers: { 
+              'x-tenant-id': '1',
+              'x-branch-id': '1',
+              'x-terminal-id': '1'
+            } 
+          })
         ]);
         
         const medsJson = await medRes.json();
@@ -156,6 +168,8 @@ export default function POSPage(): JSX.Element {
         headers: {
           'Content-Type': 'application/json',
           'x-tenant-id': '1',
+          'x-branch-id': '1',
+          'x-terminal-id': '1'
         },
         body: JSON.stringify(payload),
       });

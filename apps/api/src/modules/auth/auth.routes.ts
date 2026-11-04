@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { login } from './auth.controller';
+import { login, register } from './auth.controller';
 
 const router = Router();
 
@@ -13,7 +13,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// Secure Login POST route wrapped with a safety net to prevent serverless crashes
+// Secure Login POST route 
 router.post('/login', async (req: Request, res: Response) => {
   try {
     await Promise.resolve(login(req, res));
@@ -22,6 +22,20 @@ router.post('/login', async (req: Request, res: Response) => {
     if (!res.headersSent) {
       return res.status(500).json({ 
         error: error.message || 'Internal Server Error during authentication' 
+      });
+    }
+  }
+});
+
+// Secure Register POST route
+router.post('/register', async (req: Request, res: Response) => {
+  try {
+    await Promise.resolve(register(req, res));
+  } catch (error: any) {
+    console.error('Register controller execution error:', error);
+    if (!res.headersSent) {
+      return res.status(500).json({ 
+        error: error.message || 'Internal Server Error during registration' 
       });
     }
   }

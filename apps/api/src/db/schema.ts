@@ -1,4 +1,5 @@
 import { pgTable, serial, varchar, timestamp, boolean, integer, decimal, text, date, jsonb, pgEnum } from 'drizzle-orm/pg-core';
+
 export const movementTypeEnum = pgEnum('movement_type', [
   'opening_stock', 'purchase_receipt', 'sale', 'dispensing', 
   'return', 'branch_transfer', 'adjustment', 'stocktake', 
@@ -20,6 +21,14 @@ export const branches = pgTable('branches', {
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchName: varchar('branch_name', { length: 255 }).notNull(),
   location: varchar('location', { length: 255 }),
+  isActive: boolean('is_active').default(true),
+});
+
+export const terminals = pgTable('terminals', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
+  terminalName: varchar('terminal_name', { length: 100 }).notNull(), 
   isActive: boolean('is_active').default(true),
 });
 
@@ -56,7 +65,7 @@ export const medicines = pgTable('medicines', {
   packSize: integer('pack_size').default(1),
   unitOfMeasure: varchar('unit_of_measure', { length: 50 }),
   prescriptionClass: varchar('prescription_class', { length: 50 }),
-  imageUrl: varchar('image_url', { length: 255 }), // Added for product images
+  imageUrl: varchar('image_url', { length: 255 }), 
   isArchived: boolean('is_archived').default(false),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -92,6 +101,7 @@ export const suppliers = pgTable('suppliers', {
 export const medicineBatches = pgTable('medicine_batches', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
   batchNumber: varchar('batch_number', { length: 100 }).notNull(),
   supplierId: integer('supplier_id').references(() => suppliers.id),
@@ -106,7 +116,7 @@ export const medicineBatches = pgTable('medicine_batches', {
 export const inventoryBalances = pgTable('inventory_balances', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
   totalQuantity: integer('total_quantity').notNull().default(0),
   reorderThreshold: integer('reorder_threshold').default(10),
@@ -116,7 +126,7 @@ export const inventoryBalances = pgTable('inventory_balances', {
 export const stockMovements = pgTable('stock_movements', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
   batchId: integer('batch_id').references(() => medicineBatches.id).notNull(),
   userId: integer('user_id').references(() => users.id).notNull(),
@@ -131,7 +141,8 @@ export const stockMovements = pgTable('stock_movements', {
 export const sales = pgTable('sales', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
+  terminalId: integer('terminal_id').references(() => terminals.id).notNull().default(1),
   cashierId: integer('cashier_id').references(() => users.id).notNull(),
   receiptNumber: varchar('receipt_number', { length: 100 }).notNull().unique(),
   subtotal: decimal('subtotal', { precision: 10, scale: 2 }).notNull(),
@@ -184,7 +195,7 @@ export const prescribers = pgTable('prescribers', {
 export const prescriptions = pgTable('prescriptions', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   patientId: integer('patient_id').references(() => patients.id).notNull(),
   prescriberId: integer('prescriber_id').references(() => prescribers.id),
   verificationStatus: varchar('verification_status', { length: 50 }).default('pending'),
@@ -253,7 +264,7 @@ export const insurancePolicies = pgTable('insurance_policies', {
 export const insuranceClaims = pgTable('insurance_claims', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   saleId: integer('sale_id').references(() => sales.id).notNull(),
   providerId: integer('provider_id').references(() => insuranceProviders.id).notNull(),
   policyId: integer('policy_id').references(() => insurancePolicies.id).notNull(),
@@ -271,7 +282,7 @@ export const insuranceClaims = pgTable('insurance_claims', {
 export const purchaseOrders = pgTable('purchase_orders', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   supplierId: integer('supplier_id').references(() => suppliers.id).notNull(),
   poNumber: varchar('po_number', { length: 100 }).notNull().unique(),
   status: varchar('status', { length: 50 }).default('draft'),
@@ -307,7 +318,7 @@ export const supplierInvoices = pgTable('supplier_invoices', {
 export const cashierShifts = pgTable('cashier_shifts', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   cashierId: integer('cashier_id').references(() => users.id).notNull(),
   openedAt: timestamp('opened_at').defaultNow().notNull(),
   closedAt: timestamp('closed_at'),
@@ -322,7 +333,7 @@ export const cashierShifts = pgTable('cashier_shifts', {
 export const auditLogs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   userId: integer('user_id').references(() => users.id).notNull(),
   action: varchar('action', { length: 100 }).notNull(),
   recordType: varchar('record_type', { length: 100 }).notNull(),
@@ -349,7 +360,7 @@ export const taxInvoices = pgTable('tax_invoices', {
 export const forecastRuns = pgTable('forecast_runs', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull().default(1),
   runDate: timestamp('run_date').defaultNow(),
   analyzedPeriodDays: integer('analyzed_period_days').notNull(),
   status: varchar('status', { length: 50 }).default('completed'),

@@ -1,5 +1,5 @@
 import { pgTable, serial, varchar, timestamp, integer, boolean } from 'drizzle-orm/pg-core';
-import { tenants } from '../tenants/tenants.schema';
+import { tenants } from '../tenants/tenants.schema'; // Make sure this path reflects your file structure
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),

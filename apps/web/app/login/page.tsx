@@ -142,6 +142,15 @@ export default function LoginPage() {
               {loading ? 'Authenticating...' : 'Sign in to Workspace →'}
             </button>
           </form>
+
+          {/* Registration Link Added Here */}
+          <div className="text-center mt-6 text-sm text-gray-600 font-medium">
+            Don't have an account?{' '}
+            <Link href="/register" className="text-[#366498] font-bold hover:underline transition-colors">
+              Register here
+            </Link>
+          </div>
+          
         </div>
       </div>
     </div>

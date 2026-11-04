@@ -38,7 +38,7 @@ app.use(cors({
   origin: '*',
   credentials: false,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'X-Requested-With', 'x-user-role']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'x-branch-id', 'x-terminal-id', 'X-Requested-With', 'x-user-role']
 }));
 
 app.get('/', (req: Request, res: Response) => {
@@ -50,38 +50,49 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'SmartCare POS API', timestamp: new Date() });
 });
 
-const requireTenant = (req: Request, res: Response, next: NextFunction) => {
+// Enterprise Middleware for Tenant -> Branch -> Terminal hierarchy
+const requireEnterpriseContext = (req: Request, res: Response, next: NextFunction) => {
   const tenantId = req.headers['x-tenant-id'];
-  if (!tenantId) {
-    return res.status(403).json({ error: 'Tenant context missing. Unauthorized access.' });
-  }
-  (req as any).tenantId = tenantId;
+  const branchId = req.headers['x-branch-id'];
   
-  if (!req.body) {
-    req.body = {};
+  if (!tenantId) return res.status(403).json({ error: 'Corporate tenant context missing.' });
+  
+  // For testing purposes during migration, default to branch 1 if frontend hasn't been updated yet
+  if (!branchId) req.headers['x-branch-id'] = '1'; 
+
+  if (!req.body) req.body = {};
+  
+  req.body.tenantId = parseInt(tenantId as string);
+  req.body.branchId = parseInt((req.headers['x-branch-id'] as string) || '1');
+  
+  if (req.headers['x-terminal-id']) {
+    req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string);
+  } else {
+    req.body.terminalId = 1; // Default terminal for testing
   }
-  if (typeof req.body === 'object') {
-    req.body.tenantId = tenantId;
-  }
+  
+  // Default user ID for testing until auth is fully implemented
+  req.body.userId = 1; 
+
   next();
 };
 
 app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/medicines', requireTenant, medicinesRoutes);
-app.use('/api/inventory', requireTenant, inventoryRoutes);
-app.use('/api/pos', requireTenant, posRoutes);
-app.use('/api/prescriptions', requireTenant, prescriptionsRoutes);
-app.use('/api/purchasing', requireTenant, purchasingRoutes);
-app.use('/api/insurance', requireTenant, insuranceRoutes);
-app.use('/api/shifts', requireTenant, shiftsRoutes);
-app.use('/api/reports', requireTenant, reportsRoutes);
-app.use('/api/ai', requireTenant, aiRoutes);
-app.use('/api/customers', requireTenant, customersRoutes);
-app.use('/api/payments', requireTenant, paymentsRoutes);
-app.use('/api/audit', requireTenant, auditRoutes);
-app.use('/api/compliance', requireTenant, complianceRoutes);
-app.use('/api/analytics', requireTenant, analyticsRoutes);
-app.use('/api/settings', requireTenant, settingsRoutes);
+app.use('/api/medicines', requireEnterpriseContext, medicinesRoutes);
+app.use('/api/inventory', requireEnterpriseContext, inventoryRoutes);
+app.use('/api/pos', requireEnterpriseContext, posRoutes);
+app.use('/api/prescriptions', requireEnterpriseContext, prescriptionsRoutes);
+app.use('/api/purchasing', requireEnterpriseContext, purchasingRoutes);
+app.use('/api/insurance', requireEnterpriseContext, insuranceRoutes);
+app.use('/api/shifts', requireEnterpriseContext, shiftsRoutes);
+app.use('/api/reports', requireEnterpriseContext, reportsRoutes);
+app.use('/api/ai', requireEnterpriseContext, aiRoutes);
+app.use('/api/customers', requireEnterpriseContext, customersRoutes);
+app.use('/api/payments', requireEnterpriseContext, paymentsRoutes);
+app.use('/api/audit', requireEnterpriseContext, auditRoutes);
+app.use('/api/compliance', requireEnterpriseContext, complianceRoutes);
+app.use('/api/analytics', requireEnterpriseContext, analyticsRoutes);
+app.use('/api/settings', requireEnterpriseContext, settingsRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

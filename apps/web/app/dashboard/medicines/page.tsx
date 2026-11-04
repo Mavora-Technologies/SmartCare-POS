@@ -36,6 +36,8 @@ export default function MedicinesPage() {
         const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=${viewMode}`, {
           headers: {
             'x-tenant-id': '1',
+            'x-branch-id': '1',
+            'x-terminal-id': '1'
           },
         });
         
@@ -63,6 +65,8 @@ export default function MedicinesPage() {
         method: 'DELETE',
         headers: {
           'x-tenant-id': '1',
+          'x-branch-id': '1',
+          'x-terminal-id': '1'
         },
       });
 
@@ -95,6 +99,8 @@ export default function MedicinesPage() {
         headers: {
           'Content-Type': 'application/json',
           'x-tenant-id': '1',
+          'x-branch-id': '1',
+          'x-terminal-id': '1'
         },
         body: JSON.stringify({ status: 'ACTIVE' }),
       });
