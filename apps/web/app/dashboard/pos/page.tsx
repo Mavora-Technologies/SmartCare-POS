@@ -20,7 +20,7 @@ interface Batch {
   sellingPrice?: number | string;
   purchaseCost?: string;
   medicineName?: string;
-  sku?: string; // Used for Barcode Scanning
+  sku?: string;
 }
 
 interface CartItem {
@@ -57,7 +57,6 @@ export default function POSPage(): JSX.Element {
   const [processing, setProcessing] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'M-Pesa' | 'Card'>('M-Pesa');
   
-  // Advanced POS States
   const [amountTendered, setAmountTendered] = useState<string>('');
   const [mpesaPhone, setMpesaPhone] = useState<string>('');
   const [isRefundMode, setIsRefundMode] = useState<boolean>(false);
@@ -115,7 +114,6 @@ export default function POSPage(): JSX.Element {
     const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
     const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
     
-    // Allow adding out-of-stock items if in Refund Mode
     if (qty <= 0 && !isRefundMode) return;
 
     const safeMeds = Array.isArray(medicines) ? medicines : [];
@@ -124,7 +122,7 @@ export default function POSPage(): JSX.Element {
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${medName}.jpg`;
+    const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty && !isRefundMode) return;
@@ -147,7 +145,6 @@ export default function POSPage(): JSX.Element {
     }
   };
 
-  // Barcode Scanner Handler
   const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchQuery) {
       const match = availableBatches.find(b => 
@@ -177,7 +174,6 @@ export default function POSPage(): JSX.Element {
     }).filter(Boolean) as CartItem[]);
   };
 
-  // Calculations
   const rawSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const cartSubtotal = isRefundMode ? -Math.abs(rawSubtotal) : rawSubtotal;
   const cartTax = cartSubtotal * 0.16;
@@ -213,7 +209,6 @@ export default function POSPage(): JSX.Element {
     };
 
     try {
-      // API call (simulated or real)
       const response = await fetch('https://smartcare-flame-seven.vercel.app/api/pos/sales', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' },
@@ -240,7 +235,6 @@ export default function POSPage(): JSX.Element {
         isRefund: isRefundMode
       });
       
-      // Reset State
       setCart([]);
       setAmountTendered('');
       setMpesaPhone('');
@@ -281,13 +275,12 @@ export default function POSPage(): JSX.Element {
         }
       `}</style>
 
-      {/* Main Container - Strict Heights prevent full page scrolling */}
-      <div className="w-full h-[calc(100vh-4rem)] flex flex-col lg:flex-row bg-white overflow-hidden print:hidden">
+      {/* Main Container - Switched to 100dvh to fix mobile browser bottom-bar cutoff */}
+      <div className="w-full h-[calc(100dvh-4rem)] lg:h-[calc(100vh-4rem)] flex flex-col lg:flex-row bg-white overflow-hidden print:hidden">
         
         {/* Left Column: Products (Independent Scroll) */}
         <div className="flex-1 flex flex-col min-h-0 border-r border-gray-200 order-1">
           
-          {/* Top Bar: Search & Actions */}
           <div className="p-3 sm:p-4 bg-white border-b border-gray-100 shrink-0 flex flex-col sm:flex-row gap-3 justify-between items-center z-10">
             <div className="relative w-full lg:max-w-md">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
@@ -300,24 +293,20 @@ export default function POSPage(): JSX.Element {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleBarcodeScan}
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all shadow-sm"
+                className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all shadow-sm"
               />
             </div>
             <div className="flex gap-2 w-full sm:w-auto">
               <button 
                 onClick={() => setIsRefundMode(!isRefundMode)}
-                className={`flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold transition-all ${isRefundMode ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'}`}
+                className={`flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-bold transition-all ${isRefundMode ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'}`}
               >
                 {isRefundMode ? '🔴 Refund Mode Active' : 'Return / Refund'}
-              </button>
-              <button className="flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 transition-all">
-                Reconcile Day
               </button>
             </div>
           </div>
 
-          {/* Product Grid Area */}
-          <div className="flex-1 overflow-y-auto p-4 bg-gray-50/50">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-gray-50/50">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
               {loading ? (
                 <p className="col-span-full text-center text-gray-500 py-16 font-medium">Loading inventory...</p>
@@ -335,9 +324,9 @@ export default function POSPage(): JSX.Element {
                   return (
                     <div key={batch.id} 
                       onClick={() => addToCart(batch)}
-                      className={`bg-white border rounded-2xl p-3 cursor-pointer transition-all flex flex-col group relative ${isRefundMode ? 'hover:border-red-500 border-gray-200' : 'hover:border-emerald-500 border-gray-200'}`}
+                      className={`bg-white border rounded-2xl p-2.5 sm:p-3 cursor-pointer transition-all flex flex-col group relative ${isRefundMode ? 'hover:border-red-500 border-gray-200' : 'hover:border-emerald-500 border-gray-200'}`}
                     >
-                      <div className="h-24 sm:h-28 w-full mb-2 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden group-hover:bg-emerald-50/20 transition-colors">
+                      <div className="h-20 sm:h-24 w-full mb-2 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden group-hover:bg-emerald-50/20 transition-colors">
                         <img 
                           src={imgSrc} alt={medName} 
                           className="h-full w-full object-cover transition-transform group-hover:scale-105" 
@@ -347,12 +336,12 @@ export default function POSPage(): JSX.Element {
                           }}
                         />
                       </div>
-                      <h3 className="font-bold text-gray-900 truncate text-[13px] sm:text-sm">{medName}</h3>
-                      <p className="text-[11px] font-bold text-gray-500 mb-2">Stock: <span className={qty > 0 ? 'text-emerald-500' : 'text-red-500'}>{qty}</span></p>
+                      <h3 className="font-bold text-gray-900 truncate text-[12px] sm:text-[13px]">{medName}</h3>
+                      <p className="text-[10px] sm:text-[11px] font-bold text-gray-500 mb-2">Stock: <span className={qty > 0 ? 'text-emerald-500' : 'text-red-500'}>{qty}</span></p>
                       
                       <div className="flex justify-between items-center mt-auto">
-                        <span className="text-[13px] sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
-                        <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${isRefundMode ? 'bg-red-50 text-red-600 group-hover:bg-red-500 group-hover:text-white' : 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white'}`}>
+                        <span className="text-[12px] sm:text-[13px] font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
+                        <div className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${isRefundMode ? 'bg-red-50 text-red-600 group-hover:bg-red-500 group-hover:text-white' : 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white'}`}>
                           {isRefundMode ? '-' : '+'}
                         </div>
                       </div>
@@ -364,43 +353,41 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* Right Column: Cart Panel (Fixed width on Desktop, fixed height on Mobile) */}
-        <div className="h-[45%] lg:h-full w-full lg:w-[380px] xl:w-[420px] flex flex-col min-h-0 bg-white shadow-2xl z-20 shrink-0 order-2">
+        {/* Right Column: Cart Panel - Adjusted mobile height dynamically */}
+        <div className="h-[55%] lg:h-full w-full lg:w-[380px] xl:w-[420px] flex flex-col min-h-0 bg-white shadow-[0_-5px_15px_rgba(0,0,0,0.05)] lg:shadow-2xl z-20 shrink-0 order-2">
           
-          {/* Cart Header */}
-          <div className={`px-5 py-3.5 text-white flex items-center justify-between shrink-0 ${isRefundMode ? 'bg-[#4a1c1c]' : 'bg-[#0a2e1d]'}`}>
+          <div className={`px-4 py-2.5 sm:px-5 sm:py-3 text-white flex items-center justify-between shrink-0 ${isRefundMode ? 'bg-[#4a1c1c]' : 'bg-[#0a2e1d]'}`}>
             <div className="flex items-center gap-2">
-              <svg className={`w-5 h-5 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className={`w-4 h-4 sm:w-5 sm:h-5 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              <h2 className="text-[16px] font-bold tracking-wide">{isRefundMode ? 'Refund Order' : 'Current Order'}</h2>
+              <h2 className="text-[15px] sm:text-[16px] font-bold tracking-wide">{isRefundMode ? 'Refund Order' : 'Current Order'}</h2>
             </div>
-            <span className="px-2 py-0.5 bg-white/10 text-[11px] font-bold rounded-full">{cart.length} items</span>
+            <span className="px-2 py-0.5 bg-white/10 text-[10px] sm:text-[11px] font-bold rounded-full">{cart.length} items</span>
           </div>
           
-          {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-gray-50/50">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 bg-gray-50/50">
             {cart.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center">
-                <div className="w-14 h-14 rounded-full bg-white border border-gray-100 flex items-center justify-center mb-3 text-gray-300 shadow-sm">
-                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                <div className="w-12 h-12 rounded-full bg-white border border-gray-100 flex items-center justify-center mb-2 text-gray-300 shadow-sm">
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
                 </div>
-                <p className="text-[14px] font-bold text-gray-700">{isRefundMode ? 'No items to refund' : 'Cart is empty'}</p>
+                <p className="text-[13px] font-bold text-gray-700">{isRefundMode ? 'No items to refund' : 'Cart is empty'}</p>
               </div>
             ) : cart.map(item => (
-              <div key={item.batchId} className="flex gap-3 items-center p-2.5 bg-white border border-gray-100 rounded-xl shadow-sm">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-10 h-10 rounded-md object-cover bg-gray-50 border border-gray-100 shrink-0" 
+              <div key={item.batchId} className="flex gap-2 items-center p-2 bg-white border border-gray-100 rounded-xl shadow-sm">
+                <img src={item.imageUrl} alt={item.medicineName} className="w-9 h-9 rounded-md object-cover bg-gray-50 border border-gray-100 shrink-0" 
                   onError={(e) => { 
                     const target = e.target as HTMLImageElement;
                     if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
                   }}
                 />
                 <div className="flex-1 min-w-0 pr-1">
-                  <p className="font-bold text-gray-900 text-[12px] truncate">{item.medicineName}</p>
+                  <p className="font-bold text-gray-900 text-[11px] truncate">{item.medicineName}</p>
                   <p className="text-[10px] text-gray-500">KES {item.unitPrice.toFixed(2)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className={`font-black text-[12px] ${isRefundMode ? 'text-red-600' : 'text-gray-900'}`}>
+                  <span className={`font-black text-[11px] ${isRefundMode ? 'text-red-600' : 'text-gray-900'}`}>
                     {isRefundMode ? '-' : ''}KES {item.subtotal.toFixed(2)}
                   </span>
                   <div className="flex items-center bg-gray-50 border border-gray-200 rounded p-0.5">
@@ -409,21 +396,18 @@ export default function POSPage(): JSX.Element {
                     <button onClick={() => updateQuantity(item.batchId, 1)} className="w-4 h-4 flex items-center justify-center font-bold text-gray-600 text-xs">+</button>
                   </div>
                 </div>
-                <button onClick={() => removeFromCart(item.batchId)} className="text-gray-400 hover:text-red-500 rounded-full w-5 h-5 flex items-center justify-center font-bold shrink-0 ml-1 text-base">×</button>
+                <button onClick={() => removeFromCart(item.batchId)} className="text-gray-400 hover:text-red-500 rounded-full w-5 h-5 flex items-center justify-center font-bold shrink-0 ml-1 text-sm">×</button>
               </div>
             ))}
           </div>
 
-          {/* Checkout & Payment Area */}
-          <div className="p-4 bg-white border-t border-gray-200 shrink-0 space-y-3">
-            
-            {/* Payment Methods */}
+          <div className="p-3 sm:p-4 bg-white border-t border-gray-200 shrink-0 space-y-2.5">
             {!isRefundMode && (
               <div className="grid grid-cols-3 gap-2">
                 {(['Cash', 'M-Pesa', 'Card'] as const).map(method => (
                   <button
                     key={method} onClick={() => setPaymentMethod(method)}
-                    className={`py-1.5 text-[12px] font-bold rounded-lg border transition-all ${paymentMethod === method ? 'bg-emerald-50 border-emerald-500 text-emerald-700 ring-1 ring-emerald-500' : 'bg-white border-gray-200 text-gray-600'}`}
+                    className={`py-1.5 text-[11px] sm:text-[12px] font-bold rounded-lg border transition-all ${paymentMethod === method ? 'bg-emerald-50 border-emerald-500 text-emerald-700 ring-1 ring-emerald-500' : 'bg-white border-gray-200 text-gray-600'}`}
                   >
                     {method}
                   </button>
@@ -431,17 +415,16 @@ export default function POSPage(): JSX.Element {
               </div>
             )}
 
-            {/* Dynamic Payment Inputs */}
             {!isRefundMode && paymentMethod === 'Cash' && (
               <div className="flex gap-2">
                 <div className="flex-1 relative">
-                  <span className="absolute left-2.5 top-2 text-[11px] font-bold text-gray-400">Tendered</span>
-                  <input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder="0.00" className="w-full pl-16 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded text-sm font-bold focus:ring-1 focus:ring-emerald-500 outline-none" />
+                  <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-gray-400">Tendered</span>
+                  <input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder="0.00" className="w-full pl-16 pr-2 py-1 bg-gray-50 border border-gray-200 rounded text-xs font-bold focus:ring-1 focus:ring-emerald-500 outline-none" />
                 </div>
                 {tendered > cartTotal && (
-                  <div className="flex-1 bg-gray-50 border border-gray-200 rounded py-1.5 px-3 flex flex-col justify-center">
-                    <span className="text-[9px] font-bold text-gray-400 uppercase">Change Due</span>
-                    <span className="text-[12px] font-black text-emerald-600">KES {changeDue.toFixed(2)}</span>
+                  <div className="flex-1 bg-gray-50 border border-gray-200 rounded py-1 px-2 flex flex-col justify-center">
+                    <span className="text-[8px] font-bold text-gray-400 uppercase">Change Due</span>
+                    <span className="text-[11px] font-black text-emerald-600">KES {changeDue.toFixed(2)}</span>
                   </div>
                 )}
               </div>
@@ -449,13 +432,12 @@ export default function POSPage(): JSX.Element {
 
             {!isRefundMode && paymentMethod === 'M-Pesa' && (
               <div className="relative">
-                <span className="absolute left-2.5 top-2 text-[11px] font-bold text-gray-400">Phone No.</span>
-                <input type="tel" value={mpesaPhone} onChange={e => setMpesaPhone(e.target.value)} placeholder="07XX XXX XXX" className="w-full pl-20 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded text-sm font-bold focus:ring-1 focus:ring-emerald-500 outline-none" />
+                <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-gray-400">Phone No.</span>
+                <input type="tel" value={mpesaPhone} onChange={e => setMpesaPhone(e.target.value)} placeholder="07XX XXX XXX" className="w-full pl-20 pr-2 py-1 bg-gray-50 border border-gray-200 rounded text-xs font-bold focus:ring-1 focus:ring-emerald-500 outline-none" />
               </div>
             )}
 
-            {/* Totals */}
-            <div className="space-y-1 text-[12px]">
+            <div className="space-y-0.5 text-[11px] sm:text-[12px]">
               <div className="flex justify-between text-gray-500 font-medium">
                 <span>Subtotal</span>
                 <span>KES {cartSubtotal.toFixed(2)}</span>
@@ -466,16 +448,15 @@ export default function POSPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-2 border-t border-gray-200 text-[18px] font-black text-gray-900">
+            <div className="flex justify-between items-center pt-1.5 border-t border-gray-200 text-[16px] sm:text-[18px] font-black text-gray-900">
               <span>Total</span>
               <span className={isRefundMode ? 'text-red-600' : 'text-emerald-600'}>KES {cartTotal.toFixed(2)}</span>
             </div>
             
-            {/* Action Button */}
             <button 
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing || (!isRefundMode && paymentMethod === 'Cash' && tendered < cartTotal)}
-              className={`w-full text-white py-3 rounded-xl font-bold text-[14px] shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#52c484] hover:bg-[#46ac73]'}`}
+              className={`w-full text-white py-2.5 rounded-xl font-bold text-[13px] sm:text-[14px] shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed ${isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#52c484] hover:bg-[#46ac73]'}`}
             >
               {processing ? 'Processing...' : isRefundMode ? 'Process Refund' : 'Complete Checkout'}
             </button>
@@ -483,7 +464,6 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* Printable Receipt Overlay (Remains functionally the same, styled for POS printers) */}
       {receipt && (
         <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-8 text-[#0f172a] font-sans text-xs">
           <div className="w-full max-w-[300px]">
