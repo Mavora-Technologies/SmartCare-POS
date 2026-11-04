@@ -57,7 +57,7 @@ export default function POSPage(): JSX.Element {
   const [cashierName, setCashierName] = useState<string>('Admin Cashier');
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('smartcare_user');
+    const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
     if (storedUser) {
       try {
         const userObj = JSON.parse(storedUser);
@@ -90,6 +90,13 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
+  // Safe robust mapping for missing names
+  const getMedicineName = (batch: Batch, safeMedicines: Medicine[]) => {
+    const medId = batch.medicineId || batch.medicine_id;
+    const med = safeMedicines.find(m => String(m.id) === String(medId));
+    return batch.medicineName || med?.medicineName || med?.name || `Unnamed Medicine`;
+  };
+
   const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
 
   const addToCart = (batch: Batch) => {
@@ -100,12 +107,12 @@ export default function POSPage(): JSX.Element {
     if (qty <= 0) return;
 
     const safeMeds = Array.isArray(medicines) ? medicines : [];
-    const medicine = safeMeds.find(m => m.id === medId);
-    const medName = batch.medicineName || medicine?.medicineName || medicine?.name || 'Pharmaceutical Item';
+    const medicine = safeMeds.find(m => String(m.id) === String(medId));
+    const medName = getMedicineName(batch, safeMeds);
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${medName}.jpg`;
+    const imgUrl = `/${encodeURIComponent(medName)}.jpg`; // Points to public directory
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -117,7 +124,7 @@ export default function POSPage(): JSX.Element {
     } else {
       setCart([...cart, {
         batchId: batch.id,
-        medicineId: medId as number,
+        medicineId: Number(medId),
         medicineName: medName,
         batchNumber: batchNum,
         quantity: 1,
@@ -218,9 +225,7 @@ export default function POSPage(): JSX.Element {
     if (qty <= 0) return false;
     if (!searchQuery) return true;
     
-    const medId = b.medicineId || b.medicine_id;
-    const med = safeMedicines.find(m => m.id === medId);
-    const medName = b.medicineName || med?.medicineName || med?.name || '';
+    const medName = getMedicineName(b, safeMedicines);
     const batchNum = b.batchNumber || b.batch_number || '';
     
     return medName.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -236,14 +241,14 @@ export default function POSPage(): JSX.Element {
         }
       `}</style>
 
-      {/* Main Layout Container */}
-      <div className="w-full h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
+      {/* Main Layout Container: Flows vertically on mobile, side-by-side locked height on desktop */}
+      <div className="w-full min-h-screen lg:h-[calc(100vh-4rem)] flex flex-col lg:flex-row bg-white lg:overflow-hidden print:hidden">
         
-        {/* Left Column: Search Bar & Product Cards Grid */}
-        <div className="flex-1 flex flex-col h-full overflow-hidden border-r border-gray-200">
+        {/* Left Column: Search Bar & Product Grid */}
+        <div className="flex-1 flex flex-col w-full border-r border-gray-200 lg:overflow-hidden order-1">
           
-          <div className="p-4 sm:p-5 bg-white border-b border-gray-200 flex-shrink-0">
-            <div className="relative w-full">
+          <div className="p-4 sm:p-5 bg-white border-b border-gray-100 flex-shrink-0 z-10 sticky top-0 lg:relative">
+            <div className="relative w-full max-w-2xl mx-auto lg:max-w-none lg:mx-0">
               <span className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-gray-400">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -254,35 +259,35 @@ export default function POSPage(): JSX.Element {
                 placeholder="Search products by name or SKU..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-3.5 bg-gray-50/80 border border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm"
+                className="w-full pl-11 pr-4 py-3 bg-gray-50/80 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all shadow-sm"
               />
             </div>
           </div>
 
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+          <div className="p-4 sm:p-5 flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 lg:overflow-y-auto bg-gray-50/30">
             {loading ? (
               <p className="col-span-full text-center text-gray-500 py-16 font-medium">Loading inventory catalog...</p>
             ) : availableBatches.length === 0 ? (
               <p className="col-span-full text-center text-gray-500 py-16 font-medium">No stock available matching your search.</p>
             ) : (
               availableBatches.map(batch => {
-                const medId = batch.medicineId || batch.medicine_id;
+                const medName = getMedicineName(batch, safeMedicines);
                 const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
-                const med = safeMedicines.find(m => m.id === medId);
-                const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
-                const imgSrc = `/${medName}.jpg`;
+                const medId = batch.medicineId || batch.medicine_id;
+                const med = safeMedicines.find(m => String(m.id) === String(medId));
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
+                const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
 
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
+                    className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-emerald-500 hover:shadow-lg transition-all flex flex-col group relative"
                   >
-                    <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors">
+                    <div className="h-24 sm:h-28 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden group-hover:bg-emerald-50/30 transition-colors">
                       <img 
                         src={imgSrc} 
                         alt={medName} 
-                        className="h-28 w-full object-cover rounded-lg p-1 transition-transform group-hover:scale-105" 
+                        className="h-full w-full object-cover transition-transform group-hover:scale-105" 
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           if (!target.src.includes('ui-avatars.com')) {
@@ -292,12 +297,12 @@ export default function POSPage(): JSX.Element {
                       />
                     </div>
                     
-                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base mb-1" title={medName}>{medName}</h3>
-                    <p className="text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
+                    <h3 className="font-bold text-gray-900 truncate text-[13px] sm:text-sm mb-1">{medName}</h3>
+                    <p className="text-[11px] font-bold text-red-500 mb-3">Stock: {qty}</p>
                     
-                    <div className="flex justify-between items-center mt-auto pt-2 border-t border-gray-100">
+                    <div className="flex justify-between items-center mt-auto">
                       <span className="text-xs sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
-                      <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                      <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                         +
                       </div>
                     </div>
@@ -309,57 +314,56 @@ export default function POSPage(): JSX.Element {
         </div>
 
         {/* Right Column: Current Order & Checkout Panel */}
-        <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col h-full bg-white shadow-xl flex-shrink-0 z-10">
+        <div className="w-full lg:w-[380px] xl:w-[420px] flex flex-col bg-white shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.05)] z-20 flex-shrink-0 lg:overflow-hidden order-2">
           
-          <div className="px-6 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <svg className="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="px-5 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0 sticky top-0 lg:relative z-10">
+            <div className="flex items-center gap-2.5">
+              <svg className="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              <h2 className="text-lg font-bold tracking-tight">Current Order</h2>
+              <h2 className="text-[17px] font-bold tracking-tight">Current Order</h2>
             </div>
-            <span className="px-3 py-1 bg-white/10 text-emerald-300 text-xs font-bold rounded-full">
+            <span className="px-2.5 py-0.5 bg-white/10 text-emerald-300 text-[11px] font-bold rounded-full uppercase tracking-wider">
               {cart.length} items
             </span>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-5 space-y-3">
+          <div className="flex-1 lg:overflow-y-auto p-4 space-y-3 min-h-[250px] lg:min-h-0 bg-gray-50/30">
             {cart.length === 0 ? (
-              <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center p-6">
-                <div className="w-20 h-20 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center mb-4 text-gray-300">
-                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="h-full flex flex-col items-center justify-center text-center p-6">
+                <div className="w-16 h-16 rounded-full bg-white border border-gray-100 flex items-center justify-center mb-4 text-gray-300 shadow-sm">
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
                 </div>
-                <p className="text-base font-bold text-gray-700">Cart is empty</p>
-                <p className="text-xs text-gray-400 mt-1">Select products to add them to the order</p>
+                <p className="text-[15px] font-bold text-gray-700">Cart is empty</p>
+                <p className="text-[13px] text-gray-400 mt-1">Select products to add them to the order</p>
               </div>
             ) : cart.map(item => (
-              <div key={item.batchId} className="flex gap-3 items-center p-3 bg-gray-50/60 border border-gray-100 rounded-2xl">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-white border border-gray-100 flex-shrink-0 p-1" 
+              <div key={item.batchId} className="flex gap-3 items-center p-3 bg-white border border-gray-100 rounded-xl shadow-sm">
+                <img src={item.imageUrl} alt={item.medicineName} className="w-10 h-10 rounded-lg object-cover bg-gray-50 border border-gray-100 flex-shrink-0" 
                   onError={(e) => { 
                     const target = e.target as HTMLImageElement;
                     if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
                   }}
                 />
                 <div className="flex-1 min-w-0 pr-1">
-                  <p className="font-bold text-gray-900 text-sm truncate">{item.medicineName}</p>
-                  <p className="text-xs text-gray-500">Batch: {item.batchNumber}</p>
-                  <p className="text-xs font-semibold text-[#366498] mt-0.5">KES {item.unitPrice.toFixed(2)}</p>
+                  <p className="font-bold text-gray-900 text-[13px] truncate">{item.medicineName}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">Batch: {item.batchNumber}</p>
                 </div>
                 
                 <div className="flex flex-col items-end gap-1">
-                  <span className="font-black text-gray-900 text-sm">KES {item.subtotal.toFixed(2)}</span>
-                  <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-0.5 shadow-sm">
-                    <button onClick={() => updateQuantity(item.batchId, -1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-100 rounded">-</button>
-                    <span className="text-xs font-bold px-1.5">{item.quantity}</span>
-                    <button onClick={() => updateQuantity(item.batchId, 1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-100 rounded">+</button>
+                  <span className="font-black text-gray-900 text-[13px]">KES {item.subtotal.toFixed(2)}</span>
+                  <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-0.5">
+                    <button onClick={() => updateQuantity(item.batchId, -1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded text-xs">-</button>
+                    <span className="text-[11px] font-bold px-2">{item.quantity}</span>
+                    <button onClick={() => updateQuantity(item.batchId, 1)} className="w-5 h-5 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded text-xs">+</button>
                   </div>
                 </div>
                 
                 <button 
                   onClick={() => removeFromCart(item.batchId)} 
-                  className="text-red-400 hover:text-red-600 hover:bg-red-50 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors ml-1"
+                  className="text-gray-400 hover:text-red-500 rounded-full w-6 h-6 flex items-center justify-center font-bold flex-shrink-0 transition-colors ml-1 text-lg"
                   title="Remove item"
                 >
                   ×
@@ -368,39 +372,39 @@ export default function POSPage(): JSX.Element {
             ))}
           </div>
 
-          <div className="p-5 bg-white border-t border-gray-200 flex-shrink-0 space-y-4">
+          <div className="p-4 sm:p-5 bg-white border-t border-gray-200 flex-shrink-0 space-y-4">
             <div>
-              <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Payment Method</label>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2.5">Payment Method</label>
               <div className="grid grid-cols-3 gap-2">
                 {(['Cash', 'M-Pesa', 'Card'] as const).map(method => (
                   <button
                     key={method}
                     type="button"
                     onClick={() => setPaymentMethod(method)}
-                    className={`py-2.5 text-xs font-bold rounded-xl border transition-all flex flex-col items-center gap-1 ${
+                    className={`py-2 text-[13px] font-bold rounded-xl border transition-all ${
                       paymentMethod === method 
-                        ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm ring-2 ring-emerald-500/20' 
+                        ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm' 
                         : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
                     }`}
                   >
-                    <span>{method}</span>
+                    {method}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-gray-100 text-sm">
+            <div className="space-y-1.5 pt-2 border-t border-gray-100 text-[13px]">
               <div className="flex justify-between text-gray-500 font-medium">
                 <span>Subtotal</span>
-                <span className="text-gray-900 font-semibold">KES {cartSubtotal.toFixed(2)}</span>
+                <span className="text-gray-900 font-bold">KES {cartSubtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-gray-500 font-medium">
                 <span>Tax (16%)</span>
-                <span className="text-gray-900 font-semibold">KES {cartTax.toFixed(2)}</span>
+                <span className="text-gray-900 font-bold">KES {cartTax.toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-3 border-t border-gray-200 text-xl font-black text-gray-900">
+            <div className="flex justify-between items-center pt-2.5 border-t border-gray-200 text-xl font-black text-gray-900">
               <span>Total</span>
               <span className="text-emerald-600">KES {cartTotal.toFixed(2)}</span>
             </div>
@@ -408,12 +412,12 @@ export default function POSPage(): JSX.Element {
             <button 
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing}
-              className="w-full bg-[#52c484] hover:bg-[#46ac73] text-white py-4 rounded-2xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-[#96e6a1] hover:bg-[#7bd988] text-white py-3.5 rounded-xl font-bold text-[15px] shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
               </svg>
-              {processing ? 'Processing Payment...' : 'Complete Checkout'}
+              {processing ? 'Processing...' : 'Complete Checkout'}
             </button>
           </div>
         </div>
