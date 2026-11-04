@@ -2,26 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-} from 'chart.js';
-import { Chart } from 'react-chartjs-2';
-
-// Register ChartJS components safely including Bar controller elements
-if (typeof window !== 'undefined') {
-  ChartJS.register(
-    CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler
-  );
-}
 
 interface Transaction {
   id: number;
@@ -58,10 +38,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
   const [timeRange, setTimeRange] = useState<'7D' | '30D' | '12M'>('7D');
-  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
@@ -114,7 +92,6 @@ export default function DashboardPage() {
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
         setIsOffline(true);
-        // Fallback live metrics structure
         setData({
           totalSales: 332800,
           transactionCount: 826,
@@ -139,85 +116,8 @@ export default function DashboardPage() {
     fetchDashboardData();
   }, [timeRange]);
 
-  // Mixed Chart Configuration: Emerald Line (Sales) + Blue Bars (Transactions)
-  const chartData: any = {
-    labels: data.trendData?.map(d => d.date) || [],
-    datasets: [
-      {
-        type: 'line' as const,
-        label: 'Gross Sales (KES)',
-        data: data.trendData?.map(d => d.sales) || [],
-        borderColor: '#10b981', // Emerald 500
-        backgroundColor: 'rgba(16, 185, 129, 0.15)',
-        borderWidth: 3,
-        tension: 0.4,
-        fill: true,
-        yAxisID: 'y',
-        pointRadius: 4,
-        pointBackgroundColor: '#10b981',
-      },
-      {
-        type: 'bar' as const,
-        label: 'Completed Orders / Transactions',
-        data: data.trendData?.map(d => d.transactions) || [],
-        backgroundColor: 'rgba(59, 130, 246, 0.8)', // Blue 500
-        borderColor: '#2563eb',
-        borderWidth: 1,
-        borderRadius: 6,
-        yAxisID: 'y1',
-      }
-    ]
-  };
-
-  const chartOptions: any = {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: {
-      mode: 'index',
-      intersect: false,
-    },
-    plugins: {
-      legend: { 
-        position: 'top',
-        labels: { font: { weight: 'bold', size: 12 }, usePointStyle: true }
-      },
-      tooltip: {
-        backgroundColor: 'rgba(17, 24, 39, 0.95)',
-        padding: 14,
-        titleFont: { size: 14, weight: 'bold' },
-        bodyFont: { size: 13 },
-        callbacks: {
-          label: function(context: any) {
-            let label = context.dataset.label || '';
-            if (label) label += ': ';
-            if (context.datasetIndex === 0) {
-              label += 'KES ' + context.parsed.y.toLocaleString();
-            } else {
-              label += context.parsed.y.toLocaleString();
-            }
-            return label;
-          }
-        }
-      }
-    },
-    scales: {
-      x: { grid: { display: false } },
-      y: {
-        type: 'linear',
-        display: true,
-        position: 'left',
-        title: { display: true, text: 'Sales Revenue (KES)', font: { weight: 'bold' } },
-        grid: { color: '#f3f4f6' }
-      },
-      y1: {
-        type: 'linear',
-        display: true,
-        position: 'right',
-        title: { display: true, text: 'Transaction Count', font: { weight: 'bold' } },
-        grid: { drawOnChartArea: false }
-      },
-    },
-  };
+  const trendList = data.trendData || [];
+  const maxSales = Math.max(...trendList.map(d => d.sales), 1000);
 
   return (
     <div className="w-full px-4 sm:px-6 py-6 space-y-6 bg-gray-50 min-h-screen pb-20 lg:pb-6 animate-fadeIn">
@@ -302,21 +202,62 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Main Graphical Mixed Chart Section (Bars & Line) */}
+      {/* Main Graphical Bar & Trend Analytics Section */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-gray-200 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-2">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Performance Trend ({timeRange})</h2>
-            <p className="text-xs text-gray-500">Gross sales revenue vs transaction volume over time.</p>
+            <p className="text-xs text-gray-500">Visual breakdown of gross sales revenue and order volume.</p>
+          </div>
+          <div className="flex items-center gap-4 text-xs font-bold">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded bg-emerald-500 inline-block"></span>
+              <span className="text-gray-700">Sales (KES)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded bg-blue-500 inline-block"></span>
+              <span className="text-gray-700">Transactions</span>
+            </div>
           </div>
         </div>
-        <div className="w-full h-[320px] sm:h-[400px]">
-          {!isMounted || loading ? (
-            <div className="w-full h-full flex items-center justify-center bg-gray-50/50 rounded-xl">
-              <span className="text-gray-400 font-medium animate-pulse">Syncing Analytics Data...</span>
+
+        <div className="w-full h-[320px] sm:h-[380px] flex items-end gap-2 sm:gap-3 px-2 pt-8 pb-4 border-b border-gray-100 overflow-x-auto">
+          {loading ? (
+            <div className="w-full h-full flex items-center justify-center">
+              <span className="text-gray-400 font-medium animate-pulse">Loading Analytics...</span>
+            </div>
+          ) : trendList.length === 0 ? (
+            <div className="w-full h-full flex items-center justify-center">
+              <span className="text-gray-400 font-medium">No trend data available for this range.</span>
             </div>
           ) : (
-            <Chart type='bar' data={chartData} options={chartOptions} />
+            trendList.map((item, idx) => {
+              const heightPercent = Math.max(Math.round((item.sales / maxSales) * 100), 12);
+              const txHeightPercent = Math.min(item.transactions * 1.5, 90);
+              return (
+                <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group min-w-[32px]">
+                  <div className="w-full flex items-end justify-center gap-1 h-[260px] relative">
+                    {/* Tooltip on Hover */}
+                    <div className="absolute -top-12 bg-gray-900 text-white text-[10px] px-2 py-1 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-20 pointer-events-none">
+                      <strong>{item.date}</strong>: KES {item.sales.toLocaleString()} ({item.transactions} txs)
+                    </div>
+                    {/* Sales Bar */}
+                    <div 
+                      style={{ height: `${heightPercent}%` }}
+                      className="w-1/2 bg-emerald-500 hover:bg-emerald-600 rounded-t transition-all shadow-sm"
+                      title={`Sales: KES ${item.sales.toLocaleString()}`}
+                    ></div>
+                    {/* Transactions Bar */}
+                    <div 
+                      style={{ height: `${txHeightPercent}%` }}
+                      className="w-1/2 bg-blue-500 hover:bg-blue-600 rounded-t transition-all shadow-sm"
+                      title={`Transactions: ${item.transactions}`}
+                    ></div>
+                  </div>
+                  <span className="text-[11px] font-bold text-gray-500 mt-2 truncate max-w-full">{item.date}</span>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
