@@ -31,6 +31,7 @@ interface CartItem {
   quantity: number;
   unitPrice: number;
   subtotal: number;
+  imageUrl: string;
 }
 
 interface ReceiptData {
@@ -90,6 +91,8 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
+  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
+
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
     const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
@@ -103,6 +106,7 @@ export default function POSPage(): JSX.Element {
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
+    const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -119,7 +123,8 @@ export default function POSPage(): JSX.Element {
         batchNumber: batchNum,
         quantity: 1,
         unitPrice: unitPrice,
-        subtotal: unitPrice
+        subtotal: unitPrice,
+        imageUrl: imgUrl
       }]);
     }
   };
@@ -232,28 +237,34 @@ export default function POSPage(): JSX.Element {
         }
       `}</style>
 
-      {/* Mobile Tab Switcher */}
-      <div className="flex lg:hidden bg-white border-b border-gray-200 p-2 gap-2 flex-shrink-0">
+      {/* Mobile Tab Toggle Bar (Visible only on smaller screens) */}
+      <div className="lg:hidden flex bg-white border-b border-gray-200 p-2 gap-2 flex-shrink-0 print:hidden">
         <button
           onClick={() => setMobileTab('products')}
-          className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${mobileTab === 'products' ? 'bg-[#366498] text-white shadow' : 'bg-gray-100 text-gray-600'}`}
+          className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
+            mobileTab === 'products' ? 'bg-[#366498] text-white shadow' : 'bg-gray-100 text-gray-700'
+          }`}
         >
-          Products Catalog ({availableBatches.length})
+          Browse Products ({availableBatches.length})
         </button>
         <button
           onClick={() => setMobileTab('cart')}
-          className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all relative ${mobileTab === 'cart' ? 'bg-[#0a2e1d] text-white shadow' : 'bg-gray-100 text-gray-600'}`}
+          className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+            mobileTab === 'cart' ? 'bg-[#0a2e1d] text-white shadow' : 'bg-gray-100 text-gray-700'
+          }`}
         >
-          Current Order ({cart.length})
+          <span>Current Order</span>
+          <span className="px-2 py-0.5 bg-white/20 rounded-full text-xs">{cart.length}</span>
         </button>
       </div>
 
       {/* Main Container */}
-      <div className="w-full h-[calc(100vh-8rem)] lg:h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
+      <div className="w-full h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
         
-        {/* Left Column: Products Grid */}
-        <div className={`flex-1 flex-col h-full overflow-hidden border-r border-gray-200 bg-white ${mobileTab === 'products' ? 'flex' : 'hidden lg:flex'}`}>
+        {/* Left Column: Products (Shown on desktop, or on mobile when 'products' tab is active) */}
+        <div className={`flex-1 flex flex-col h-full overflow-hidden border-r border-gray-200 ${mobileTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
           
+          {/* Search Bar */}
           <div className="p-4 sm:p-5 bg-white border-b border-gray-200 flex-shrink-0">
             <div className="relative w-full">
               <span className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-gray-400">
@@ -271,6 +282,7 @@ export default function POSPage(): JSX.Element {
             </div>
           </div>
 
+          {/* Product Cards Grid */}
           <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
             {loading ? (
               <p className="col-span-full text-center text-gray-500 py-16 font-medium">Loading inventory catalog...</p>
@@ -280,30 +292,37 @@ export default function POSPage(): JSX.Element {
               availableBatches.map(batch => {
                 const medId = batch.medicineId || batch.medicine_id;
                 const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
-                const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
+                const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col justify-between group relative overflow-hidden"
+                    className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
                   >
-                    <div>
-                      {/* Clean visual icon box representing medicine item */}
-                      <div className="h-16 w-full mb-3 flex items-center justify-center bg-blue-50/60 rounded-xl border border-blue-100/60 text-[#366498] font-black text-lg">
-                        💊
-                      </div>
-                      
-                      <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-1 line-clamp-2" title={medName}>{medName}</h3>
-                      <p className="text-xs text-gray-500 mb-1">Batch: {batchNum}</p>
-                      <p className="text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
+                    {/* Fixed proper aspect ratio for product images */}
+                    <div className="h-28 sm:h-36 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors flex-shrink-0">
+                      <img 
+                        src={imgSrc} 
+                        alt={medName} 
+                        className="h-full w-full object-cover rounded-lg transition-transform group-hover:scale-105" 
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          if (!target.src.includes('ui-avatars.com')) {
+                            target.src = getPlaceholderImage(medName);
+                          }
+                        }}
+                      />
                     </div>
                     
-                    <div className="flex justify-between items-center pt-3 border-t border-gray-100 mt-auto">
+                    <h3 className="font-bold text-gray-900 truncate text-xs sm:text-sm mb-1" title={medName}>{medName}</h3>
+                    <p className="text-[11px] sm:text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
+                    
+                    <div className="flex justify-between items-center mt-auto pt-2 border-t border-gray-100">
                       <span className="text-xs sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
-                      <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                         +
                       </div>
                     </div>
@@ -314,9 +333,10 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* Right Column: Current Order & Checkout Panel */}
-        <div className={`w-full lg:w-[420px] xl:w-[460px] flex-col h-full bg-white shadow-xl flex-shrink-0 z-10 ${mobileTab === 'cart' ? 'flex' : 'hidden lg:flex'}`}>
+        {/* Right Column: Current Order & Checkout Panel (Shown on desktop, or on mobile when 'cart' tab is active) */}
+        <div className={`w-full lg:w-[420px] xl:w-[460px] flex flex-col h-full bg-white shadow-xl flex-shrink-0 z-10 ${mobileTab === 'products' ? 'hidden lg:flex' : 'flex'}`}>
           
+          {/* Header */}
           <div className="px-6 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-3">
               <svg className="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -329,22 +349,26 @@ export default function POSPage(): JSX.Element {
             </span>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {/* Cart Items List */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-3">
             {cart.length === 0 ? (
-              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center p-6">
-                <div className="w-16 h-16 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center mb-3 text-gray-300">
-                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center p-6">
+                <div className="w-20 h-20 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center mb-4 text-gray-300">
+                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
                 </div>
-                <p className="text-sm font-bold text-gray-700">Cart is empty</p>
+                <p className="text-base font-bold text-gray-700">Cart is empty</p>
                 <p className="text-xs text-gray-400 mt-1">Select products to add them to the order</p>
               </div>
             ) : cart.map(item => (
               <div key={item.batchId} className="flex gap-3 items-center p-3 bg-gray-50/60 border border-gray-100 rounded-2xl">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#366498] flex items-center justify-center font-bold flex-shrink-0 text-sm">
-                  💊
-                </div>
+                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-white border border-gray-100 flex-shrink-0 p-1" 
+                  onError={(e) => { 
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
+                  }}
+                />
                 <div className="flex-1 min-w-0 pr-1">
                   <p className="font-bold text-gray-900 text-sm truncate">{item.medicineName}</p>
                   <p className="text-xs text-gray-500">Batch: {item.batchNumber}</p>
@@ -371,7 +395,8 @@ export default function POSPage(): JSX.Element {
             ))}
           </div>
 
-          <div className="p-5 bg-white border-t border-gray-200 flex-shrink-0 space-y-3">
+          {/* Checkout & Totals */}
+          <div className="p-5 bg-white border-t border-gray-200 flex-shrink-0 space-y-4">
             <div>
               <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Payment Method</label>
               <div className="grid grid-cols-3 gap-2">
@@ -380,7 +405,7 @@ export default function POSPage(): JSX.Element {
                     key={method}
                     type="button"
                     onClick={() => setPaymentMethod(method)}
-                    className={`py-2 text-xs font-bold rounded-xl border transition-all flex flex-col items-center gap-1 ${
+                    className={`py-2.5 text-xs font-bold rounded-xl border transition-all flex flex-col items-center gap-1 ${
                       paymentMethod === method 
                         ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm ring-2 ring-emerald-500/20' 
                         : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
@@ -392,7 +417,7 @@ export default function POSPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-2 border-t border-gray-100 text-sm">
+            <div className="space-y-2 pt-2 border-t border-gray-100 text-sm">
               <div className="flex justify-between text-gray-500 font-medium">
                 <span>Subtotal</span>
                 <span className="text-gray-900 font-semibold">KES {cartSubtotal.toFixed(2)}</span>
@@ -403,7 +428,7 @@ export default function POSPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-2 border-t border-gray-200 text-xl font-black text-gray-900">
+            <div className="flex justify-between items-center pt-3 border-t border-gray-200 text-xl font-black text-gray-900">
               <span>Total</span>
               <span className="text-emerald-600">KES {cartTotal.toFixed(2)}</span>
             </div>
@@ -411,7 +436,7 @@ export default function POSPage(): JSX.Element {
             <button 
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing}
-              className="w-full bg-[#52c484] hover:bg-[#46ac73] text-white py-3.5 rounded-2xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-[#52c484] hover:bg-[#46ac73] text-white py-4 rounded-2xl font-bold text-base shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
@@ -422,7 +447,7 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* Printable Receipt Modal */}
+      {/* Printable Receipt Modal / Overlay */}
       {receipt && (
         <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-12 text-[#0f172a] font-sans">
           <div className="w-full max-w-[700px] px-8">
