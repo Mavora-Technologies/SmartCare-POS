@@ -31,10 +31,11 @@ export default function ShiftsPage() {
   const [reconciliationNotes, setReconciliationNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Dynamic Current Logged-in User State
-  const [currentUser, setCurrentUser] = useState<{ id: number | string; name: string }>({ 
+  // Dynamic Current Logged-in User State with Role tracking
+  const [currentUser, setCurrentUser] = useState<{ id: number | string; name: string; role: string }>({ 
     id: 0, 
-    name: 'Loading...' 
+    name: 'Loading...',
+    role: 'staff'
   });
 
   const fetchShifts = async () => {
@@ -54,7 +55,7 @@ export default function ShiftsPage() {
   };
 
   useEffect(() => {
-    // Dynamically load user details from local storage
+    // Dynamically load user details and role from local storage
     const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
     if (storedUser) {
       try {
@@ -67,7 +68,8 @@ export default function ShiftsPage() {
         
         setCurrentUser({
           id: userObj.id || 0,
-          name: fullName
+          name: fullName,
+          role: (userObj.role || 'staff').toLowerCase()
         });
       } catch (e) {
         console.error('Failed to parse user data:', e);
@@ -117,7 +119,7 @@ export default function ShiftsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-tenant-id': '1' },
         body: JSON.stringify({ 
-          userId: currentUser.id,
+          userId: currentUser.id, // Captures the ID of the person (admin or self) actually closing it
           actualCash: parseFloat(actualCash),
           notes: reconciliationNotes
         }),
@@ -146,7 +148,6 @@ export default function ShiftsPage() {
 
   return (
     <div className="w-full space-y-6 sm:space-y-8 animate-fadeIn">
-      {/* Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 bg-white p-6 sm:p-8 lg:p-10 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Cashier Shifts</h1>
@@ -166,7 +167,6 @@ export default function ShiftsPage() {
         </div>
       )}
 
-      {/* Main Content Area */}
       <div className="bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-gray-500 font-medium animate-pulse">Syncing shift data...</div>
@@ -218,7 +218,8 @@ export default function ShiftsPage() {
                       ) : '-'}
                     </td>
                     <td className="px-6 py-5 text-right">
-                      {shift.status === 'active' && String(currentUser.id) === String(shift.userId) && (
+                      {/* Check if the user owns the shift OR is an administrator */}
+                      {shift.status === 'active' && (String(currentUser.id) === String(shift.userId) || currentUser.role.includes('admin')) && (
                         <button 
                           onClick={() => { setActiveShift(shift); setEndModalOpen(true); }}
                           className="inline-flex items-center justify-center px-4 py-2 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 hover:border-[#366498] rounded-xl text-xs font-bold transition-all shadow-sm"
@@ -235,7 +236,6 @@ export default function ShiftsPage() {
         )}
       </div>
 
-      {/* Start Shift Modal */}
       {isStartModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
@@ -264,7 +264,6 @@ export default function ShiftsPage() {
         </div>
       )}
 
-      {/* End Shift Modal & Reconciliation */}
       {isEndModalOpen && activeShift && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
