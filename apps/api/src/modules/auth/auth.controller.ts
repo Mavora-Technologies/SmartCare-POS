@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
-// Change './auth.schema' to './users.schema' if your file is named users.schema.ts
-import { users } from './auth.schema'; 
+import { users } from './auth.schema'; // Update path if your schema file name differs
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 
@@ -34,10 +33,10 @@ export async function login(req: Request, res: Response) {
     }
 
     return res.status(200).json({
-      token: 'mock-jwt-session-token', // Replace with jsonwebtoken sign() in production
+      token: 'mock-jwt-session-token', 
       user: {
         id: user[0].id,
-        name: `${user[0].firstName} ${user[0].lastName}`, // Combines your modular schema fields
+        name: `${user[0].firstName} ${user[0].lastName}`, // Combines your schema's firstName and lastName
         role: user[0].role,
         tenantId: user[0].tenantId
       }
@@ -72,14 +71,14 @@ export async function register(req: Request, res: Response) {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // Insert new user matching your local schema
+    // Insert new user matching your schema fields
     const newUser = await db.insert(users).values({
       firstName,
       lastName,
       email,
       passwordHash,
       role: role || 'cashier',
-      tenantId: tenantId || 1 // Fallback to 1 for testing
+      tenantId: tenantId || 1 
     }).returning();
 
     return res.status(201).json({
