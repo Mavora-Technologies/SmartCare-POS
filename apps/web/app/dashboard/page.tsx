@@ -8,7 +8,6 @@ import {
   LinearScale,
   PointElement,
   LineElement,
-  BarElement,
   Title,
   Tooltip,
   Legend,
@@ -19,7 +18,7 @@ import { Line } from 'react-chartjs-2';
 // Register ChartJS components safely
 if (typeof window !== 'undefined') {
   ChartJS.register(
-    CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler
+    CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler
   );
 }
 
@@ -89,7 +88,6 @@ export default function DashboardPage() {
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
         setIsOffline(true);
-        // Fallback mock data on failure so the UI doesn't break
         setData({
           totalSales: 332800,
           transactionCount: 826,
@@ -114,12 +112,11 @@ export default function DashboardPage() {
     fetchDashboardData();
   }, [timeRange]);
 
-  // Chart Configurations
+  // Chart Configurations using clean line datasets to avoid controller registration errors
   const chartData: any = {
     labels: data.trendData?.map(d => d.date) || [],
     datasets: [
       {
-        type: 'line',
         label: 'Gross Sales (KES)',
         data: data.trendData?.map(d => d.sales) || [],
         borderColor: '#10b981',
@@ -130,11 +127,13 @@ export default function DashboardPage() {
         yAxisID: 'y',
       },
       {
-        type: 'bar',
-        label: 'Transactions',
+        label: 'Transactions Count',
         data: data.trendData?.map(d => d.transactions) || [],
-        backgroundColor: '#3b82f6',
-        borderRadius: 4,
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+        borderWidth: 2,
+        tension: 0.4,
+        fill: false,
         yAxisID: 'y1',
       }
     ]
