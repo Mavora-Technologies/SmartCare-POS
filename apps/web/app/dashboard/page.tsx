@@ -14,7 +14,7 @@ import {
   Legend,
   Filler
 } from 'chart.js';
-import { Line, Bar } from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
 
 // Register ChartJS components
 ChartJS.register(
@@ -41,7 +41,7 @@ interface DashboardData {
   activePrescriptions: number;
   lowStockItems: number;
   recentTransactions: Transaction[];
-  trendData?: DailyStat[]; // Added for charting
+  trendData?: DailyStat[];
 }
 
 export default function DashboardPage() {
@@ -68,7 +68,6 @@ export default function DashboardPage() {
         
         const json = await response.json();
         
-        // Fallback mock trend data if API doesn't provide it yet
         if (!json.trendData || json.trendData.length === 0) {
           json.trendData = [
             { date: 'Mon', sales: 45200, transactions: 112 },
@@ -92,17 +91,17 @@ export default function DashboardPage() {
     };
 
     fetchDashboardData();
-  }, [timeRange]); // Refetch when time range changes
+  }, [timeRange]);
 
-  // Chart Configurations
-  const chartData = {
+  // Chart Configurations with `as any` casting to resolve mixed dataset type mismatch
+  const chartData: any = {
     labels: data.trendData?.map(d => d.date) || [],
     datasets: [
       {
-        type: 'line' as const,
+        type: 'line',
         label: 'Gross Sales (KES)',
         data: data.trendData?.map(d => d.sales) || [],
-        borderColor: '#10b981', // Emerald 500
+        borderColor: '#10b981',
         backgroundColor: 'rgba(16, 185, 129, 0.1)',
         borderWidth: 2,
         tension: 0.4,
@@ -110,25 +109,25 @@ export default function DashboardPage() {
         yAxisID: 'y',
       },
       {
-        type: 'bar' as const,
+        type: 'bar',
         label: 'Transactions',
         data: data.trendData?.map(d => d.transactions) || [],
-        backgroundColor: '#3b82f6', // Blue 500
+        backgroundColor: '#3b82f6',
         borderRadius: 4,
         yAxisID: 'y1',
       }
     ]
   };
 
-  const chartOptions = {
+  const chartOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     interaction: {
-      mode: 'index' as const,
+      mode: 'index',
       intersect: false,
     },
     plugins: {
-      legend: { position: 'top' as const },
+      legend: { position: 'top' },
       tooltip: {
         backgroundColor: 'rgba(17, 24, 39, 0.9)',
         padding: 12,
@@ -151,16 +150,16 @@ export default function DashboardPage() {
     scales: {
       x: { grid: { display: false } },
       y: {
-        type: 'linear' as const,
+        type: 'linear',
         display: true,
-        position: 'left' as const,
+        position: 'left',
         title: { display: true, text: 'Sales (KES)' },
         grid: { color: '#f3f4f6' }
       },
       y1: {
-        type: 'linear' as const,
+        type: 'linear',
         display: true,
-        position: 'right' as const,
+        position: 'right',
         title: { display: true, text: 'Transactions' },
         grid: { drawOnChartArea: false }
       },
