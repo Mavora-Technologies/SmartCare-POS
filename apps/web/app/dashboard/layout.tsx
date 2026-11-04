@@ -17,7 +17,7 @@ export default function DashboardLayout({
   const [userName, setUserName] = useState<string>('Loading...');
   const [userRole, setUserRole] = useState<string>('Staff');
   const [userInitials, setUserInitials] = useState<string>('--');
-  const [branchName, setBranchName] = useState<string>('Main Branch');
+  const [branchName, setBranchName] = useState<string>('Loading...');
 
   useEffect(() => {
     const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
@@ -39,14 +39,15 @@ export default function DashboardLayout({
         const initials = `${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase();
         setUserInitials(initials || 'U');
         
-        // Set Branch (fallbacks to Main if missing from user context)
-        setBranchName(userObj.branchName || userObj.branch || 'Main (Nairobi)');
+        // Set Branch dynamically with a neutral fallback
+        setBranchName(userObj.branchName || userObj.branch || 'Unassigned Branch');
       } catch (e) {
         console.error('Failed to parse user data:', e);
       }
     } else {
-      setUserName('Guest User');
-      setUserInitials('GU');
+      setUserName('Unknown User');
+      setUserInitials('??');
+      setBranchName('Unassigned Branch');
     }
   }, []);
 
