@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
-import { users } from './auth.schema'; // Update path if your schema file name differs
+import { users } from './auth.schema'; 
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 
@@ -36,7 +36,7 @@ export async function login(req: Request, res: Response) {
       token: 'mock-jwt-session-token', 
       user: {
         id: user[0].id,
-        name: `${user[0].firstName} ${user[0].lastName}`, // Combines your schema's firstName and lastName
+        name: `${user[0].firstName} ${user[0].lastName}`, // Combines schema's firstName and lastName
         role: user[0].role,
         tenantId: user[0].tenantId
       }
@@ -49,10 +49,19 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, email, password, role, tenantId } = req.body;
+    const { firstName, lastName, name, email, password, role, tenantId } = req.body;
+    
+    // Fallback logic to split a single 'name' string if provided, or use separate fields
+    let fName = firstName;
+    let lName = lastName;
+    if (!fName && name) {
+      const parts = name.trim().split(' ');
+      fName = parts[0] || 'User';
+      lName = parts.slice(1).join(' ') || '';
+    }
 
-    if (!firstName || !lastName || !email || !password) {
-      return res.status(400).json({ error: 'All fields are required.' });
+    if (!fName || !email || !password) {
+      return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
 
     if (!passwordRegex.test(password)) {
@@ -71,10 +80,10 @@ export async function register(req: Request, res: Response) {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // Insert new user matching your schema fields
+    // Insert new user matching your database schema table
     const newUser = await db.insert(users).values({
-      firstName,
-      lastName,
+      firstName: fName,
+      lastName: lName || '',
       email,
       passwordHash,
       role: role || 'cashier',
@@ -85,7 +94,7 @@ export async function register(req: Request, res: Response) {
       message: 'Account created successfully',
       user: {
         id: newUser[0].id,
-        name: `${newUser[0].firstName} ${newUser[0].lastName}`,
+        name: `${newUser[0].firstName} ${newUser[0].lastName}`.trim(),
         email: newUser[0].email,
         role: newUser[0].role
       }
