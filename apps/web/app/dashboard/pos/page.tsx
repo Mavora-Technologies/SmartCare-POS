@@ -55,7 +55,6 @@ export default function POSPage(): JSX.Element {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [cashierName, setCashierName] = useState<string>('Admin Cashier');
-  const [mobileTab, setMobileTab] = useState<'products' | 'cart'>('products');
 
   useEffect(() => {
     const storedUser = localStorage.getItem('smartcare_user');
@@ -106,7 +105,7 @@ export default function POSPage(): JSX.Element {
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
+    const imgUrl = `/${medName}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -237,32 +236,11 @@ export default function POSPage(): JSX.Element {
         }
       `}</style>
 
-      {/* Mobile Tab Toggle Bar */}
-      <div className="lg:hidden flex bg-white border-b border-gray-200 p-2 gap-2 flex-shrink-0 print:hidden">
-        <button
-          onClick={() => setMobileTab('products')}
-          className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all ${
-            mobileTab === 'products' ? 'bg-[#366498] text-white shadow' : 'bg-gray-100 text-gray-700'
-          }`}
-        >
-          Browse Products ({availableBatches.length})
-        </button>
-        <button
-          onClick={() => setMobileTab('cart')}
-          className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
-            mobileTab === 'cart' ? 'bg-[#0a2e1d] text-white shadow' : 'bg-gray-100 text-gray-700'
-          }`}
-        >
-          <span>Current Order</span>
-          <span className="px-2 py-0.5 bg-white/20 rounded-full text-xs">{cart.length}</span>
-        </button>
-      </div>
-
-      {/* Main Container */}
-      <div className="w-full h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
+      {/* Main Layout Container */}
+      <div className="w-full h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
         
-        {/* Left Column: Products */}
-        <div className={`flex-1 flex flex-col h-full overflow-hidden border-r border-gray-200 ${mobileTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
+        {/* Left Column: Search Bar & Product Cards Grid */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden border-r border-gray-200">
           
           <div className="p-4 sm:p-5 bg-white border-b border-gray-200 flex-shrink-0">
             <div className="relative w-full">
@@ -292,19 +270,19 @@ export default function POSPage(): JSX.Element {
                 const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
-                const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
+                const imgSrc = `/${medName}.jpg`;
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
+                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
                   >
-                    <div className="h-28 sm:h-36 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors flex-shrink-0">
+                    <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors">
                       <img 
                         src={imgSrc} 
                         alt={medName} 
-                        className="h-full w-full object-cover rounded-lg transition-transform group-hover:scale-105" 
+                        className="h-28 w-full object-cover rounded-lg p-1 transition-transform group-hover:scale-105" 
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           if (!target.src.includes('ui-avatars.com')) {
@@ -314,13 +292,12 @@ export default function POSPage(): JSX.Element {
                       />
                     </div>
                     
-                    <h3 className="font-bold text-gray-900 truncate text-xs sm:text-sm mb-1" title={medName}>{medName}</h3>
-                    <p className="text-[11px] sm:text-xs font-semibold text-red-500 mb-1">Stock: {qty}</p>
-                    <p className="text-xs sm:text-sm font-black text-gray-900 mb-3">KES {itemPrice.toFixed(2)}</p>
+                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base mb-1" title={medName}>{medName}</h3>
+                    <p className="text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
                     
                     <div className="flex justify-between items-center mt-auto pt-2 border-t border-gray-100">
-                      <span className="text-[11px] text-gray-400 font-medium truncate">Batch: {batch.batchNumber || batch.batch_number || 'N/A'}</span>
-                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors flex-shrink-0">
+                      <span className="text-xs sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
+                      <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                         +
                       </div>
                     </div>
@@ -332,7 +309,7 @@ export default function POSPage(): JSX.Element {
         </div>
 
         {/* Right Column: Current Order & Checkout Panel */}
-        <div className={`w-full lg:w-[420px] xl:w-[460px] flex flex-col h-full bg-white shadow-xl flex-shrink-0 z-10 ${mobileTab === 'products' ? 'hidden lg:flex' : 'flex'}`}>
+        <div className="w-full lg:w-[420px] xl:w-[460px] flex flex-col h-full bg-white shadow-xl flex-shrink-0 z-10">
           
           <div className="px-6 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-3">
@@ -442,7 +419,7 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* Printable Receipt */}
+      {/* Printable Receipt Overlay */}
       {receipt && (
         <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-12 text-[#0f172a] font-sans">
           <div className="w-full max-w-[700px] px-8">
