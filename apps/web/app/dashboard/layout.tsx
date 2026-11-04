@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -12,6 +12,43 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Dynamic state for User & Branch
+  const [userName, setUserName] = useState<string>('Loading...');
+  const [userRole, setUserRole] = useState<string>('Staff');
+  const [userInitials, setUserInitials] = useState<string>('--');
+  const [branchName, setBranchName] = useState<string>('Main Branch');
+
+  useEffect(() => {
+    const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+    if (storedUser) {
+      try {
+        const userObj = JSON.parse(storedUser);
+        
+        // Construct full name from firstName and lastName schema
+        const fName = userObj.firstName || userObj.name?.split(' ')[0] || 'Unknown';
+        const lName = userObj.lastName || userObj.name?.split(' ').slice(1).join(' ') || '';
+        const fullName = userObj.firstName && userObj.lastName 
+          ? `${userObj.firstName} ${userObj.lastName}` 
+          : (userObj.name || 'Unknown User');
+        
+        setUserName(fullName);
+        setUserRole(userObj.role || 'Administrator');
+        
+        // Extract Initials dynamically
+        const initials = `${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase();
+        setUserInitials(initials || 'U');
+        
+        // Set Branch (fallbacks to Main if missing from user context)
+        setBranchName(userObj.branchName || userObj.branch || 'Main (Nairobi)');
+      } catch (e) {
+        console.error('Failed to parse user data:', e);
+      }
+    } else {
+      setUserName('Guest User');
+      setUserInitials('GU');
+    }
+  }, []);
 
   const navItems = [
     { name: 'Dashboard', href: '/dashboard' },
@@ -34,6 +71,10 @@ export default function DashboardLayout({
   ];
 
   const handleSignOut = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('smartcare_user');
+      localStorage.removeItem('smartcare_token');
+    }
     router.push('/login');
   };
 
@@ -123,16 +164,16 @@ export default function DashboardLayout({
           
           <div className="flex items-center gap-3 sm:gap-6">
             <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Branch: Main (Nairobi)
+              Branch: {branchName}
             </span>
 
             <div className="flex items-center gap-3 pl-2 sm:pl-4 border-l border-gray-200">
               <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold text-white shadow-sm flex-shrink-0">
-                MC
+                {userInitials}
               </div>
               <div className="hidden sm:block text-left">
-                <p className="text-sm font-bold text-gray-900 leading-tight">Mary Chemtai</p>
-                <p className="text-xs text-gray-500 font-medium">Administrator</p>
+                <p className="text-sm font-bold text-gray-900 leading-tight">{userName}</p>
+                <p className="text-xs text-gray-500 font-medium capitalize">{userRole}</p>
               </div>
             </div>
           </div>
