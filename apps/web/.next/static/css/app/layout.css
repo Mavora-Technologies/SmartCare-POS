@@ -502,6 +502,39 @@ video {
 [hidden]:where(:not([hidden="until-found"])) {
   display: none;
 }
+.container {
+  width: 100%;
+}
+@media (min-width: 640px) {
+
+  .container {
+    max-width: 640px;
+  }
+}
+@media (min-width: 768px) {
+
+  .container {
+    max-width: 768px;
+  }
+}
+@media (min-width: 1024px) {
+
+  .container {
+    max-width: 1024px;
+  }
+}
+@media (min-width: 1280px) {
+
+  .container {
+    max-width: 1280px;
+  }
+}
+@media (min-width: 1536px) {
+
+  .container {
+    max-width: 1536px;
+  }
+}
 .pointer-events-none {
   pointer-events: none;
 }
@@ -622,6 +655,12 @@ video {
 .mt-auto {
   margin-top: auto;
 }
+.mb-12 {
+  margin-bottom: 3rem;
+}
+.ml-1 {
+  margin-left: 0.25rem;
+}
 .block {
   display: block;
 }
@@ -691,6 +730,12 @@ video {
 .h-full {
   height: 100%;
 }
+.h-28 {
+  height: 7rem;
+}
+.h-\[calc\(100vh-5rem\)\] {
+  height: calc(100vh - 5rem);
+}
 .max-h-60 {
   max-height: 15rem;
 }
@@ -702,6 +747,9 @@ video {
 }
 .max-h-\[70vh\] {
   max-height: 70vh;
+}
+.max-h-\[320px\] {
+  max-height: 320px;
 }
 .min-h-\[100dvh\] {
   min-height: 100dvh;
@@ -717,6 +765,9 @@ video {
 }
 .min-h-screen {
   min-height: 100vh;
+}
+.min-h-\[220px\] {
+  min-height: 220px;
 }
 .w-10 {
   width: 2.5rem;
@@ -995,6 +1046,11 @@ video {
   --tw-space-y-reverse: 0;
   margin-top: calc(2rem * calc(1 - var(--tw-space-y-reverse)));
   margin-bottom: calc(2rem * var(--tw-space-y-reverse));
+}
+.space-y-2 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.5rem * var(--tw-space-y-reverse));
 }
 .divide-y > :not([hidden]) ~ :not([hidden]) {
   --tw-divide-y-reverse: 0;
@@ -1591,6 +1647,10 @@ video {
   padding-top: 2rem;
   padding-bottom: 2rem;
 }
+.py-16 {
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
 .pb-2 {
   padding-bottom: 0.5rem;
 }
@@ -1650,6 +1710,9 @@ video {
 }
 .pt-7 {
   padding-top: 1.75rem;
+}
+.pr-1 {
+  padding-right: 0.25rem;
 }
 .text-left {
   text-align: left;
@@ -2555,6 +2618,10 @@ body {
     width: fit-content;
   }
 
+  .sm\:w-80 {
+    width: 20rem;
+  }
+
   .sm\:flex-none {
     flex: none;
   }
@@ -2814,6 +2881,10 @@ body {
     width: auto;
   }
 
+  .lg\:w-\[400px\] {
+    width: 400px;
+  }
+
   .lg\:translate-x-0 {
     --tw-translate-x: 0px;
     transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
@@ -2952,6 +3023,10 @@ body {
 
   .xl\:w-\[420px\] {
     width: 420px;
+  }
+
+  .xl\:w-\[440px\] {
+    width: 440px;
   }
 
   .xl\:grid-cols-2 {

@@ -40,6 +40,7 @@ interface ReceiptData {
   total: number;
   method: string;
   date: string;
+  cashierName: string;
 }
 
 export default function POSPage(): JSX.Element {
@@ -51,8 +52,20 @@ export default function POSPage(): JSX.Element {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mpesa' | 'card'>('cash');
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [cashierName, setCashierName] = useState<string>('Admin Cashier');
 
   useEffect(() => {
+    // Retrieve logged-in user info if stored in localStorage
+    const storedUser = localStorage.getItem('smartcare_user');
+    if (storedUser) {
+      try {
+        const userObj = JSON.parse(storedUser);
+        if (userObj.name) setCashierName(userObj.name);
+      } catch (e) {
+        // Fallback default
+      }
+    }
+
     const fetchData = async () => {
       try {
         const [medRes, batchRes] = await Promise.all([
@@ -86,7 +99,7 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
-  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=100`;
+  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0e7ff&color=4f46e5&size=200`;
 
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
@@ -153,6 +166,7 @@ export default function POSPage(): JSX.Element {
       receiptNumber: receiptNum,
       totalAmount: cartTotal,
       paymentMethod: paymentMethod,
+      cashierName: cashierName,
       items: cart.map(item => ({
         medicineId: item.medicineId,
         batchId: item.batchId,
@@ -185,7 +199,8 @@ export default function POSPage(): JSX.Element {
         items: [...cart],
         total: cartTotal,
         method: paymentMethod,
-        date: `${now.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })}`
+        date: `${now.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })}`,
+        cashierName: cashierName
       });
       
       setCart([]);
@@ -234,27 +249,32 @@ export default function POSPage(): JSX.Element {
         }
       `}</style>
 
-      <div className="w-full h-full min-h-[calc(100vh-5rem)] flex flex-col lg:flex-row gap-6 print:hidden">
-        {/* Products Section */}
-        <div className="flex-1 flex flex-col bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+      {/* Main Layout: Edge-to-edge, row layout on laptop/desktop */}
+      <div className="w-full h-[calc(100vh-5rem)] flex flex-col lg:flex-row gap-6 p-4 sm:p-6 overflow-hidden print:hidden">
+        
+        {/* Products Section (Left / Main Area) */}
+        <div className="flex-1 flex flex-col bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Available Batches for Sale</h2>
-            <div className="w-full sm:w-72">
+            <div>
+              <h2 className="text-xl font-black text-gray-900 tracking-tight">Available Batches for Sale</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Click any medicine card to add it to the active cart</p>
+            </div>
+            <div className="w-full sm:w-80">
               <input
                 type="text"
                 placeholder="Search medicine or batch..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none shadow-sm transition-all"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none shadow-sm transition-all"
               />
             </div>
           </div>
           
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 sm:gap-5">
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
             {loading ? (
-              <p className="col-span-full text-center text-gray-500 py-12 font-medium">Loading inventory...</p>
+              <p className="col-span-full text-center text-gray-500 py-16 font-medium">Loading inventory catalog...</p>
             ) : availableBatches.length === 0 ? (
-              <p className="col-span-full text-center text-gray-500 py-12 font-medium">No stock available matching your search.</p>
+              <p className="col-span-full text-center text-gray-500 py-16 font-medium">No stock available matching your search.</p>
             ) : (
               availableBatches.map(batch => {
                 const medId = batch.medicineId || batch.medicine_id;
@@ -269,13 +289,14 @@ export default function POSPage(): JSX.Element {
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-lg transition-all bg-white flex flex-col group relative overflow-hidden"
+                    className="border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all bg-white flex flex-col group relative overflow-hidden"
                   >
+                    {/* Fixed image container preventing squishing */}
                     <div className="h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/30 transition-colors">
                       <img 
                         src={imgSrc} 
                         alt={medName} 
-                        className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105" 
+                        className="h-28 w-full object-cover rounded-lg p-1 transition-transform group-hover:scale-105" 
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           if (!target.src.includes('ui-avatars.com')) {
@@ -298,39 +319,39 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* Cart Section */}
-        <div className="w-full lg:w-96 xl:w-[420px] flex flex-col bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 flex-shrink-0">
+        {/* Cart & Checkout Section (Right Side on Laptops/Desktops) */}
+        <div className="w-full lg:w-[400px] xl:w-[440px] flex flex-col bg-white rounded-3xl shadow-sm border border-gray-100 flex-shrink-0 overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-            <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">Current Sale</h2>
+            <h2 className="text-xl font-black text-gray-900 tracking-tight">Current Sale</h2>
             <span className="px-3 py-1 bg-[#366498]/10 text-[#366498] text-xs font-bold rounded-full">
               {cart.length} items
             </span>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 max-h-[400px] lg:max-h-none">
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 max-h-[320px] lg:max-h-none">
             {cart.length === 0 ? (
-              <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center">
+              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center">
                 <span className="text-4xl mb-2 opacity-40">🛒</span>
                 <p className="text-sm font-semibold text-gray-400">Cart is empty</p>
                 <p className="text-xs text-gray-400 mt-1">Select items from inventory to begin checkout</p>
               </div>
             ) : cart.map(item => (
-              <div key={item.batchId} className="flex gap-4 items-center pb-4 border-b border-gray-100 last:border-0">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-14 h-14 rounded-xl object-contain bg-gray-50 border border-gray-100 flex-shrink-0 p-1.5 shadow-sm" 
+              <div key={item.batchId} className="flex gap-3 items-center pb-4 border-b border-gray-100 last:border-0">
+                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-gray-50 border border-gray-100 flex-shrink-0 p-1 shadow-sm" 
                   onError={(e) => { 
                     const target = e.target as HTMLImageElement;
                     if (!target.src.includes('ui-avatars.com')) target.src = getPlaceholderImage(item.medicineName); 
                   }}
                 />
-                <div className="flex-1 min-w-0 pr-2">
+                <div className="flex-1 min-w-0 pr-1">
                   <p className="font-bold text-gray-900 text-sm truncate leading-tight">{item.medicineName}</p>
-                  <p className="text-xs text-gray-500 mt-1">Batch: {item.batchNumber}</p>
-                  <p className="text-xs font-semibold text-[#366498] mt-0.5">KES {item.unitPrice.toFixed(2)} each</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Batch: {item.batchNumber}</p>
+                  <p className="text-xs font-semibold text-[#366498] mt-0.5">KES {item.unitPrice.toFixed(2)}</p>
                 </div>
                 
-                <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-col items-end gap-1.5">
                   <span className="font-black text-gray-900 text-sm">KES {item.subtotal.toFixed(2)}</span>
-                  <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
+                  <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
                     <button onClick={() => updateQuantity(item.batchId, -1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">-</button>
                     <span className="text-xs font-bold px-1.5">{item.quantity}</span>
                     <button onClick={() => updateQuantity(item.batchId, 1)} className="w-6 h-6 flex items-center justify-center font-bold text-gray-600 hover:bg-gray-200 rounded">+</button>
@@ -339,7 +360,7 @@ export default function POSPage(): JSX.Element {
                 
                 <button 
                   onClick={() => removeFromCart(item.batchId)} 
-                  className="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors"
+                  className="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 rounded-full w-7 h-7 flex items-center justify-center font-bold flex-shrink-0 transition-colors ml-1"
                   title="Remove item"
                 >
                   ×
@@ -348,9 +369,9 @@ export default function POSPage(): JSX.Element {
             ))}
           </div>
 
-          <div className="p-5 sm:p-6 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl lg:rounded-b-3xl">
-            <div className="mb-5">
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2.5">Payment Method</label>
+          <div className="p-5 sm:p-6 border-t border-gray-100 bg-gray-50/50 mt-auto">
+            <div className="mb-4">
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Payment Method</label>
               <div className="grid grid-cols-3 gap-2">
                 {(['cash', 'mpesa', 'card'] as const).map(method => (
                   <button
@@ -369,7 +390,7 @@ export default function POSPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="flex justify-between items-center mb-5 pt-3 border-t border-gray-200/60 text-lg sm:text-xl font-black text-gray-900">
+            <div className="flex justify-between items-center mb-4 pt-3 border-t border-gray-200/60 text-lg sm:text-xl font-black text-gray-900">
               <span>Total Amount:</span>
               <span className="text-[#366498]">KES {cartTotal.toFixed(2)}</span>
             </div>
@@ -385,18 +406,22 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
+      {/* Printable Receipt Modal / Overlay */}
       {receipt && (
-        <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-16 text-[#0f172a] font-sans">
+        <div className="hidden print:flex fixed inset-0 bg-white z-[9999] justify-center pt-12 text-[#0f172a] font-sans">
           <div className="w-full max-w-[700px] px-8">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-black tracking-[0.2em] mb-3 uppercase">SMARTCARE</h1>
+            <div className="text-center mb-6">
+              <h1 className="text-2xl font-black tracking-[0.2em] mb-2 uppercase">SMARTCARE PHARMACY</h1>
               <p className="text-[#475569] text-sm font-medium">123 Business Avenue, Nairobi</p>
               <p className="text-[#475569] text-sm font-medium mt-1">Tel: +254 795 707 823</p>
             </div>
 
-            <div className="flex justify-between items-center py-4 border-y border-[#cbd5e1] border-dashed text-sm font-semibold mb-8">
+            <div className="flex justify-between items-center py-3 border-y border-[#cbd5e1] border-dashed text-xs font-semibold mb-6">
               <div className="text-[#475569]">
-                Order: <span className="text-[#0f172a]">{receipt.receiptNumber}</span>
+                Order: <span className="text-[#0f172a] font-bold">{receipt.receiptNumber}</span>
+              </div>
+              <div className="text-[#475569]">
+                Served By: <span className="text-[#0f172a] font-bold uppercase">{receipt.cashierName}</span>
               </div>
               <div className="text-[#475569]">{receipt.date}</div>
             </div>
@@ -405,49 +430,49 @@ export default function POSPage(): JSX.Element {
               <span>ITEM</span>
               <span>AMOUNT</span>
             </div>
-            <div className="border-b border-[#e2e8f0] mb-5"></div>
+            <div className="border-b border-[#e2e8f0] mb-4"></div>
 
-            <div className="space-y-6 mb-8">
+            <div className="space-y-4 mb-6">
               {receipt.items.map((item, index) => (
                 <div key={index} className="flex justify-between items-start">
                   <div>
                     <p className="font-bold text-[15px]">{item.medicineName}</p>
-                    <p className="text-[#64748b] text-sm mt-1">
-                      {item.quantity} x KES {item.unitPrice.toLocaleString('en-KE', { minimumFractionDigits: 0 })}
+                    <p className="text-[#64748b] text-xs mt-0.5">
+                      {item.quantity} x KES {item.unitPrice.toLocaleString('en-KE', { minimumFractionDigits: 0 })} (Batch: {item.batchNumber})
                     </p>
                   </div>
                   <div className="font-bold text-[15px]">
-                    {item.subtotal.toLocaleString('en-KE', { minimumFractionDigits: 0 })}
+                    KES {item.subtotal.toLocaleString('en-KE', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="border-t border-[#cbd5e1] border-dashed pt-5 pb-5 space-y-3">
-              <div className="flex justify-between text-[15px] text-[#475569] font-medium">
+            <div className="border-t border-[#cbd5e1] border-dashed pt-4 pb-4 space-y-2">
+              <div className="flex justify-between text-sm text-[#475569] font-medium">
                 <span>Subtotal</span>
-                <span>{(receipt.total / 1.16).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>KES {(receipt.total / 1.16).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
-              <div className="flex justify-between text-[15px] text-[#475569] font-medium">
-                <span>Tax (16%)</span>
-                <span>{(receipt.total - (receipt.total / 1.16)).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <div className="flex justify-between text-sm text-[#475569] font-medium">
+                <span>Tax (16% VAT)</span>
+                <span>KES {(receipt.total - (receipt.total / 1.16)).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
 
-            <div className="border-t border-[#cbd5e1] border-dashed py-6 mb-4">
+            <div className="border-t border-[#cbd5e1] border-dashed py-5 mb-4">
               <div className="flex justify-between items-center">
-                <span className="font-black text-2xl tracking-wide">TOTAL</span>
-                <span className="font-black text-2xl tracking-wide">KES {receipt.total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="font-black text-xl tracking-wide">TOTAL</span>
+                <span className="font-black text-xl tracking-wide">KES {receipt.total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
 
-            <div className="flex justify-between items-center text-sm pt-2 mb-16">
+            <div className="flex justify-between items-center text-sm pt-2 mb-12">
               <span className="font-bold text-[#64748b] tracking-wider uppercase">PAID VIA:</span>
               <span className="font-bold text-[#0f172a] tracking-wider uppercase">{receipt.method}</span>
             </div>
 
-            <div className="text-center font-bold text-[#0f172a] text-sm">
-              Thank you for your business!
+            <div className="text-center font-bold text-[#0f172a] text-sm pt-4 border-t border-gray-100">
+              Thank you for your business! Please come again.
             </div>
           </div>
         </div>
