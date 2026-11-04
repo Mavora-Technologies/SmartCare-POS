@@ -12,6 +12,7 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(true);
 
   // Dynamic state for User & Branch
   const [userName, setUserName] = useState<string>('Loading...');
@@ -25,7 +26,6 @@ export default function DashboardLayout({
       try {
         const userObj = JSON.parse(storedUser);
         
-        // Construct full name from firstName and lastName schema
         const fName = userObj.firstName || userObj.name?.split(' ')[0] || 'Unknown';
         const lName = userObj.lastName || userObj.name?.split(' ').slice(1).join(' ') || '';
         const fullName = userObj.firstName && userObj.lastName 
@@ -35,11 +35,9 @@ export default function DashboardLayout({
         setUserName(fullName);
         setUserRole(userObj.role || 'Administrator');
         
-        // Extract Initials dynamically
         const initials = `${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase();
         setUserInitials(initials || 'U');
         
-        // Set Branch dynamically with a neutral fallback
         setBranchName(userObj.branchName || userObj.branch || 'Unassigned Branch');
       } catch (e) {
         console.error('Failed to parse user data:', e);
@@ -55,7 +53,16 @@ export default function DashboardLayout({
     { name: 'Dashboard', href: '/dashboard' },
     { name: 'POS', href: '/dashboard/pos' },
     { name: 'Medicines', href: '/dashboard/medicines' },
-    { name: 'Inventory', href: '/dashboard/inventory' },
+    { 
+      name: 'Inventory', 
+      href: '/dashboard/inventory',
+      subItems: [
+        { name: 'Batch Tracking', href: '/dashboard/inventory' },
+        { name: 'Receive Stock', href: '/dashboard/inventory/new' },
+        { name: 'Stock Movements', href: '/dashboard/inventory/movements' },
+        { name: 'Expiry Alerts', href: '/dashboard/inventory/expiry' },
+      ]
+    },
     { name: 'Prescriptions', href: '/dashboard/prescriptions' },
     { name: 'Purchasing', href: '/dashboard/purchasing' },
     { name: 'Insurance', href: '/dashboard/insurance' },
@@ -117,20 +124,52 @@ export default function DashboardLayout({
         <nav className="flex-1 px-4 py-4 space-y-1.5 overflow-y-auto custom-scrollbar">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(`${item.href}/`));
-            
+            const isInventory = item.name === 'Inventory';
+
             return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`block px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-gray-300 hover:bg-gray-800 hover:text-white'
-                }`}
-              >
-                {item.name}
-              </Link>
+              <div key={item.name}>
+                <Link
+                  href={item.href}
+                  onClick={() => {
+                    if (isInventory) {
+                      setInventoryOpen(!inventoryOpen);
+                    } else {
+                      setMobileMenuOpen(false);
+                    }
+                  }}
+                  className={`flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
+                    isActive || (isInventory && pathname?.startsWith('/dashboard/inventory'))
+                      ? 'bg-blue-600 text-white shadow-md'
+                      : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                  }`}
+                >
+                  <span>{item.name}</span>
+                  {item.subItems && (
+                    <span className="text-xs">{inventoryOpen ? '▼' : '▶'}</span>
+                  )}
+                </Link>
+
+                {/* Nested Inventory Sub-menu */}
+                {isInventory && item.subItems && (
+                  <div className="pl-6 py-1 space-y-1 border-l border-gray-800 ml-4 mt-1">
+                    {item.subItems.map((sub) => {
+                      const isSubActive = pathname === sub.href;
+                      return (
+                        <Link
+                          key={sub.name}
+                          href={sub.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`block px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                            isSubActive ? 'bg-blue-500/20 text-blue-400' : 'text-gray-400 hover:text-white hover:bg-gray-800/50'
+                          }`}
+                        >
+                          • {sub.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
@@ -159,7 +198,7 @@ export default function DashboardLayout({
             </button>
 
             <h2 className="text-base sm:text-lg font-bold text-gray-800 capitalize truncate">
-              {pathname === '/dashboard' ? 'Executive Overview' : pathname?.split('/')[2]?.replace('-', ' ')}
+              {pathname === '/dashboard' ? 'Executive Overview' : pathname?.split('/').pop()?.replace('-', ' ')}
             </h2>
           </div>
           
