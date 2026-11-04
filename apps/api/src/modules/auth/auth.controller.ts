@@ -36,7 +36,7 @@ export async function login(req: Request, res: Response) {
       token: 'mock-jwt-session-token', 
       user: {
         id: user[0].id,
-        name: `${user[0].firstName} ${user[0].lastName}`, // Combines schema's firstName and lastName
+        name: `${user[0].firstName} ${user[0].lastName}`,
         role: user[0].role,
         tenantId: user[0].tenantId
       }
@@ -49,19 +49,10 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, name, email, password, role, tenantId } = req.body;
-    
-    // Fallback logic to split a single 'name' string if provided, or use separate fields
-    let fName = firstName;
-    let lName = lastName;
-    if (!fName && name) {
-      const parts = name.trim().split(' ');
-      fName = parts[0] || 'User';
-      lName = parts.slice(1).join(' ') || '';
-    }
+    const { firstName, lastName, email, password, role, tenantId } = req.body;
 
-    if (!fName || !email || !password) {
-      return res.status(400).json({ error: 'Name, email, and password are required.' });
+    if (!firstName || !lastName || !email || !password) {
+      return res.status(400).json({ error: 'All fields are required.' });
     }
 
     if (!passwordRegex.test(password)) {
@@ -70,20 +61,17 @@ export async function register(req: Request, res: Response) {
       });
     }
 
-    // Check if user already exists
     const existingUser = await db.select().from(users).where(eq(users.email, email)).limit(1);
     if (existingUser.length > 0) {
       return res.status(409).json({ error: 'Email is already registered.' });
     }
 
-    // Hash the password securely
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // Insert new user matching your database schema table
     const newUser = await db.insert(users).values({
-      firstName: fName,
-      lastName: lName || '',
+      firstName,
+      lastName,
       email,
       passwordHash,
       role: role || 'cashier',
@@ -94,7 +82,7 @@ export async function register(req: Request, res: Response) {
       message: 'Account created successfully',
       user: {
         id: newUser[0].id,
-        name: `${newUser[0].firstName} ${newUser[0].lastName}`.trim(),
+        name: `${newUser[0].firstName} ${newUser[0].lastName}`,
         email: newUser[0].email,
         role: newUser[0].role
       }
