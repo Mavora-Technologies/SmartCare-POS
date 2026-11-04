@@ -661,6 +661,12 @@ video {
 .ml-1 {
   margin-left: 0.25rem;
 }
+.line-clamp-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .block {
   display: block;
 }
@@ -1297,6 +1303,9 @@ video {
   --tw-border-opacity: 1;
   border-color: rgb(16 185 129 / var(--tw-border-opacity, 1));
 }
+.border-blue-100\/60 {
+  border-color: rgb(219 234 254 / 0.6);
+}
 .bg-\[\#071321\] {
   --tw-bg-opacity: 1;
   background-color: rgb(7 19 33 / var(--tw-bg-opacity, 1));
@@ -1479,6 +1488,9 @@ video {
 }
 .bg-gray-50\/60 {
   background-color: rgb(249 250 251 / 0.6);
+}
+.bg-blue-50\/60 {
+  background-color: rgb(239 246 255 / 0.6);
 }
 .bg-gradient-to-b {
   background-image: linear-gradient(to bottom, var(--tw-gradient-stops));

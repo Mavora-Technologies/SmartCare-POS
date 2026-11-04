@@ -31,7 +31,6 @@ interface CartItem {
   quantity: number;
   unitPrice: number;
   subtotal: number;
-  imageUrl: string;
 }
 
 interface ReceiptData {
@@ -91,8 +90,6 @@ export default function POSPage(): JSX.Element {
     fetchData();
   }, []);
 
-  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e0f2fe&color=0369a1&size=200&bold=true`;
-
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
     const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
@@ -106,7 +103,6 @@ export default function POSPage(): JSX.Element {
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 250).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = getPlaceholderImage(medName);
 
     if (existing) {
       if (existing.quantity >= qty) return;
@@ -123,8 +119,7 @@ export default function POSPage(): JSX.Element {
         batchNumber: batchNum,
         quantity: 1,
         unitPrice: unitPrice,
-        subtotal: unitPrice,
-        imageUrl: imgUrl
+        subtotal: unitPrice
       }]);
     }
   };
@@ -256,7 +251,7 @@ export default function POSPage(): JSX.Element {
       {/* Main Container */}
       <div className="w-full h-[calc(100vh-8rem)] lg:h-[calc(100vh-5rem)] flex flex-col lg:flex-row bg-gray-50/50 overflow-hidden print:hidden">
         
-        {/* Left Column: Products (Visible on desktop/tablet, or mobile when 'products' tab selected) */}
+        {/* Left Column: Products Grid */}
         <div className={`flex-1 flex-col h-full overflow-hidden border-r border-gray-200 bg-white ${mobileTab === 'products' ? 'flex' : 'hidden lg:flex'}`}>
           
           <div className="p-4 sm:p-5 bg-white border-b border-gray-200 flex-shrink-0">
@@ -285,30 +280,30 @@ export default function POSPage(): JSX.Element {
               availableBatches.map(batch => {
                 const medId = batch.medicineId || batch.medicine_id;
                 const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
+                const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
                 const med = safeMedicines.find(m => m.id === medId);
                 const medName = batch.medicineName || med?.medicineName || med?.name || 'Pharmaceutical Item';
-                const imgSrc = getPlaceholderImage(medName);
                 const itemPrice = parseFloat((batch.sellingPrice ?? med?.price ?? 250).toString());
 
                 return (
                   <div key={batch.id} 
                     onClick={() => addToCart(batch)}
-                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col group relative overflow-hidden"
+                    className="bg-white border border-gray-200/80 rounded-2xl p-4 cursor-pointer hover:border-[#366498] hover:shadow-xl transition-all flex flex-col justify-between group relative overflow-hidden"
                   >
-                    <div className="h-28 sm:h-32 w-full mb-3 flex items-center justify-center bg-gray-50 rounded-xl overflow-hidden border border-gray-100 group-hover:bg-blue-50/20 transition-colors">
-                      <img 
-                        src={imgSrc} 
-                        alt={medName} 
-                        className="h-full w-full object-cover rounded-lg p-2 transition-transform group-hover:scale-105" 
-                      />
+                    <div>
+                      {/* Clean visual icon box representing medicine item */}
+                      <div className="h-16 w-full mb-3 flex items-center justify-center bg-blue-50/60 rounded-xl border border-blue-100/60 text-[#366498] font-black text-lg">
+                        💊
+                      </div>
+                      
+                      <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-1 line-clamp-2" title={medName}>{medName}</h3>
+                      <p className="text-xs text-gray-500 mb-1">Batch: {batchNum}</p>
+                      <p className="text-xs font-semibold text-red-500 mb-3">Stock: {qty}</p>
                     </div>
                     
-                    <h3 className="font-bold text-gray-900 truncate text-sm sm:text-base mb-1" title={medName}>{medName}</h3>
-                    <p className="text-xs font-semibold text-red-500 mb-2">Stock: {qty}</p>
-                    
-                    <div className="flex justify-between items-center mt-auto pt-2 border-t border-gray-100">
+                    <div className="flex justify-between items-center pt-3 border-t border-gray-100 mt-auto">
                       <span className="text-xs sm:text-sm font-black text-gray-900">KES {itemPrice.toFixed(2)}</span>
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                      <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                         +
                       </div>
                     </div>
@@ -319,7 +314,7 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* Right Column: Current Order & Checkout Panel (Visible on desktop/tablet, or mobile when 'cart' tab selected) */}
+        {/* Right Column: Current Order & Checkout Panel */}
         <div className={`w-full lg:w-[420px] xl:w-[460px] flex-col h-full bg-white shadow-xl flex-shrink-0 z-10 ${mobileTab === 'cart' ? 'flex' : 'hidden lg:flex'}`}>
           
           <div className="px-6 py-4 bg-[#0a2e1d] text-white flex items-center justify-between flex-shrink-0">
@@ -347,7 +342,9 @@ export default function POSPage(): JSX.Element {
               </div>
             ) : cart.map(item => (
               <div key={item.batchId} className="flex gap-3 items-center p-3 bg-gray-50/60 border border-gray-100 rounded-2xl">
-                <img src={item.imageUrl} alt={item.medicineName} className="w-12 h-12 rounded-xl object-cover bg-white border border-gray-100 flex-shrink-0 p-1" />
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#366498] flex items-center justify-center font-bold flex-shrink-0 text-sm">
+                  💊
+                </div>
                 <div className="flex-1 min-w-0 pr-1">
                   <p className="font-bold text-gray-900 text-sm truncate">{item.medicineName}</p>
                   <p className="text-xs text-gray-500">Batch: {item.batchNumber}</p>
