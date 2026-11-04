@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 interface Shift {
   id: number;
-  userId: number;
+  userId: number | string;
   userName: string;
   startTime: string;
   endTime: string | null;
@@ -31,8 +31,11 @@ export default function ShiftsPage() {
   const [reconciliationNotes, setReconciliationNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Mock Current Logged-in User
-  const currentUser = { id: 1, name: 'Mary Chemtai' };
+  // Dynamic Current Logged-in User State
+  const [currentUser, setCurrentUser] = useState<{ id: number | string; name: string }>({ 
+    id: 0, 
+    name: 'Loading...' 
+  });
 
   const fetchShifts = async () => {
     try {
@@ -51,6 +54,26 @@ export default function ShiftsPage() {
   };
 
   useEffect(() => {
+    // Dynamically load user details from local storage
+    const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+    if (storedUser) {
+      try {
+        const userObj = JSON.parse(storedUser);
+        const fName = userObj.firstName || userObj.name?.split(' ')[0] || 'Unknown';
+        const lName = userObj.lastName || userObj.name?.split(' ').slice(1).join(' ') || '';
+        const fullName = userObj.firstName && userObj.lastName 
+          ? `${userObj.firstName} ${userObj.lastName}` 
+          : (userObj.name || 'Unknown User');
+        
+        setCurrentUser({
+          id: userObj.id || 0,
+          name: fullName
+        });
+      } catch (e) {
+        console.error('Failed to parse user data:', e);
+      }
+    }
+    
     fetchShifts();
   }, []);
 
@@ -195,7 +218,7 @@ export default function ShiftsPage() {
                       ) : '-'}
                     </td>
                     <td className="px-6 py-5 text-right">
-                      {shift.status === 'active' && currentUser.id === shift.userId && (
+                      {shift.status === 'active' && String(currentUser.id) === String(shift.userId) && (
                         <button 
                           onClick={() => { setActiveShift(shift); setEndModalOpen(true); }}
                           className="inline-flex items-center justify-center px-4 py-2 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 hover:border-[#366498] rounded-xl text-xs font-bold transition-all shadow-sm"
