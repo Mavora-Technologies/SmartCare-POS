@@ -96,17 +96,18 @@ export default function InventoryPage() {
   });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto animate-fadeIn">
+    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen">
+      
       {/* Header Section */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Inventory & Batches</h1>
-          <p className="text-gray-500 text-sm mt-1">Batch tracking, stock receiving, movement records, expiry alerts, and quarantine controls.</p>
+          <p className="text-gray-500 text-xs sm:text-sm mt-1">Batch tracking, stock receiving, movement records, expiry alerts, and quarantine controls.</p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <Link 
             href="/dashboard/inventory/new"
-            className="flex-1 sm:flex-none bg-[#366498] hover:bg-[#23456b] text-white px-5 py-3 rounded-xl shadow-md font-bold text-sm transition-all flex items-center justify-center gap-2"
+            className="w-full sm:w-auto bg-[#366498] hover:bg-[#23456b] text-white px-6 py-3 rounded-xl shadow-md font-bold text-sm transition-all flex items-center justify-center gap-2 flex-shrink-0"
           >
             <span>📦</span> Receive Stock (New Batch)
           </Link>
@@ -114,34 +115,34 @@ export default function InventoryPage() {
       </div>
 
       {errorMsg && (
-        <div className="p-4 bg-amber-50 border-l-4 border-amber-500 text-amber-800 rounded-xl text-sm font-semibold shadow-sm">
+        <div className="p-4 bg-amber-50 border-l-4 border-amber-500 text-amber-800 rounded-xl text-sm font-semibold shadow-sm w-full">
           ⚠️ Note: Operating with resilient inventory caching. ({errorMsg})
         </div>
       )}
 
       {/* Control Bar: Search & Quick Metrics */}
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-        <div className="relative w-full sm:w-96">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
+        <div className="relative w-full md:w-96">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by medicine name, batch #, or SKU..."
-            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50"
+            className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50"
           />
         </div>
-        <div className="flex items-center gap-2 text-xs font-bold text-gray-500 flex-wrap">
-          <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">Active Batches: {batches.length}</span>
-          <span className="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200">Low Stock: {batches.filter(b => (b.currentQuantity ?? 0) < 10).length}</span>
-          <span className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">Quarantined: {batches.filter(b => b.isQuarantined).length}</span>
+        <div className="flex items-center gap-2 text-xs font-bold text-gray-600 flex-wrap">
+          <span className="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 shadow-sm">Active Batches: {batches.length}</span>
+          <span className="px-3.5 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 shadow-sm">Low Stock: {batches.filter(b => (b.currentQuantity ?? 0) < 10).length}</span>
+          <span className="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 shadow-sm">Quarantined: {batches.filter(b => b.isQuarantined).length}</span>
         </div>
       </div>
 
-      {/* Main Inventory Table */}
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-100 text-left">
+      {/* Main Inventory Table Section */}
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[850px] divide-y divide-gray-100 text-left">
             <thead className="bg-gray-50/80">
               <tr>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Medicine & SKU</th>
@@ -187,7 +188,7 @@ export default function InventoryPage() {
                       </td>
                       <td className="px-6 py-4 font-medium text-gray-600">
                         <div>{expiry ? expiry.toLocaleDateString() : '-'}</div>
-                        {isExpired && <span className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">EXPIRED</span>}
+                        {isExpired && <span className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded mt-1 inline-block">EXPIRED</span>}
                       </td>
                       <td className="px-6 py-4">
                         <p className="text-xs text-gray-500">Cost: KES {cost.toLocaleString()}</p>
@@ -214,13 +215,13 @@ export default function InventoryPage() {
                       <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
                         <button
                           onClick={() => { setSelectedBatch(batch); setAdjustQty(String(batch.currentQuantity ?? 0)); setIsModalOpen(true); }}
-                          className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition-all"
+                          className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm"
                         >
                           Adjust Count
                         </button>
                         <button
                           onClick={() => toggleQuarantine(batch.id, batch.isQuarantined)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                          className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
                             batch.isQuarantined ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                           }`}
                         >
@@ -239,14 +240,14 @@ export default function InventoryPage() {
       {/* Stocktaking Adjustment Modal */}
       {isModalOpen && selectedBatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden p-6 sm:p-8 space-y-6">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <h3 className="text-lg font-black text-gray-900">Stocktaking & Adjustment</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-700 font-bold">✕</button>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-700 font-bold p-1">✕</button>
             </div>
-            <form onSubmit={handleStockAdjustment} className="p-6 space-y-5">
+            <form onSubmit={handleStockAdjustment} className="space-y-5">
               <div>
-                <p className="text-sm font-bold text-gray-800">{selectedBatch.medicineName}</p>
+                <p className="text-sm font-bold text-gray-900">{selectedBatch.medicineName}</p>
                 <p className="text-xs text-gray-500 font-mono mt-0.5">Batch: {selectedBatch.batchNumber}</p>
               </div>
               <div>
@@ -257,12 +258,12 @@ export default function InventoryPage() {
                   required
                   value={adjustQty}
                   onChange={(e) => setAdjustQty(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none"
+                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50"
                 />
               </div>
-              <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl">Cancel</button>
-                <button type="submit" className="px-5 py-2.5 bg-[#366498] text-white text-sm font-bold rounded-xl shadow-md hover:bg-blue-800">Save Adjustment</button>
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
+                <button type="submit" className="px-6 py-2.5 bg-[#366498] text-white text-sm font-bold rounded-xl shadow-md hover:bg-blue-800 transition-all">Save Adjustment</button>
               </div>
             </form>
           </div>
