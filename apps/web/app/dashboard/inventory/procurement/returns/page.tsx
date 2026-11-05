@@ -39,33 +39,26 @@ export default function SupplierReturnsPage() {
 
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Supplier Returns</h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-1">Manage return logistics for damaged, expired, or incorrectly supplied stock.</p>
         </div>
-        <button className="w-full sm:w-auto px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+        <Link 
+          href="/dashboard/inventory/procurement/returns/new"
+          className="w-full sm:w-auto px-6 py-3.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+        >
           <span>📦</span> Initiate Return
-        </button>
+        </Link>
       </div>
 
-      {/* Control Bar */}
       <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
         <div className="relative w-full md:w-96">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by ref, supplier, or medicine..."
-            className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50"
-          />
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search by ref, supplier, or medicine..." className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50" />
         </div>
       </div>
 
-      {/* Table Section */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1000px] divide-y divide-gray-100 text-left">
@@ -77,18 +70,13 @@ export default function SupplierReturnsPage() {
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Quantity</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Reason</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading returns...</td>
-                </tr>
+                <tr><td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading returns...</td></tr>
               ) : filteredReturns.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center text-gray-500 font-medium">No return records found.</td>
-                </tr>
+                <tr><td colSpan={6} className="px-6 py-16 text-center text-gray-500 font-medium">No return records found.</td></tr>
               ) : (
                 filteredReturns.map((ret) => {
                   let statusBadge = "bg-gray-100 text-gray-800";
@@ -116,18 +104,13 @@ export default function SupplierReturnsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className="text-[10px] font-black tracking-wider uppercase text-gray-600 bg-gray-100 px-2 py-1 rounded-md border border-gray-200">
-                          {ret.reason.replace('_', ' ')}
+                          {ret.reason.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 inline-flex text-[10px] font-black tracking-wider uppercase rounded-full ${statusBadge}`}>
                           {ret.status.replace('_', ' ')}
                         </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm">
-                          {ret.status === 'PENDING_APPROVAL' ? 'Review' : 'View Details'}
-                        </button>
                       </td>
                     </tr>
                   );

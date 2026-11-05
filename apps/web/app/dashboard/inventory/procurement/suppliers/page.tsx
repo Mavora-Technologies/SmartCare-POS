@@ -22,7 +22,6 @@ export default function ApprovedSuppliersPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    // Simulating fetching approved suppliers from the backend
     setTimeout(() => {
       setSuppliers([
         { id: 1, code: 'SUP-001', companyName: 'Cosmos Pharmaceuticals', contactPerson: 'David Ochieng', phone: '+254 712 345 678', email: 'sales@cosmos.co.ke', kraPin: 'P012345678X', paymentTerms: 'Net 30', isActive: true, approvalStatus: 'APPROVED' },
@@ -41,33 +40,26 @@ export default function ApprovedSuppliersPage() {
 
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Approved Suppliers</h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-1">Manage pharmaceutical vendors, contact details, and procurement compliance status.</p>
         </div>
-        <button className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+        <Link 
+          href="/dashboard/inventory/procurement/suppliers/new"
+          className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+        >
           <span>+</span> Register New Supplier
-        </button>
+        </Link>
       </div>
 
-      {/* Control Bar */}
       <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
         <div className="relative w-full md:w-96">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by supplier name, code, or contact..."
-            className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50"
-          />
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search by supplier name, code, or contact..." className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50" />
         </div>
       </div>
 
-      {/* Table Section */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1000px] divide-y divide-gray-100 text-left">
@@ -78,18 +70,13 @@ export default function ApprovedSuppliersPage() {
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">KRA PIN</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Payment Terms</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading suppliers...</td>
-                </tr>
+                <tr><td colSpan={5} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading suppliers...</td></tr>
               ) : filteredSuppliers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center text-gray-500 font-medium">No suppliers found.</td>
-                </tr>
+                <tr><td colSpan={5} className="px-6 py-16 text-center text-gray-500 font-medium">No suppliers found.</td></tr>
               ) : (
                 filteredSuppliers.map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-gray-50/50 transition-colors">
@@ -111,11 +98,6 @@ export default function ApprovedSuppliersPage() {
                       }`}>
                         {supplier.approvalStatus}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm">
-                        View / Edit
-                      </button>
                     </td>
                   </tr>
                 ))
