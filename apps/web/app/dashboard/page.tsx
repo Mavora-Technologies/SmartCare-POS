@@ -49,7 +49,11 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       setIsOffline(false);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') : null;
+      
+      // FIX: Check for both token keys (since login page uses 'token')
+      const token = typeof window !== 'undefined' 
+        ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') 
+        : null;
       
       const fetchOptions: RequestInit = { 
         headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` },
@@ -81,7 +85,7 @@ export default function DashboardPage() {
         safeFetch(`https://smartcare-flame-seven.vercel.app/api/dashboard/kpis?range=${timeRange}`),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/sales/recent'),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/sales'),
-        safeFetch('https://smartcare-flame-seven.vercel.app/api/payments'), // Fetching payments ledger directly for real-time sync
+        safeFetch('https://smartcare-flame-seven.vercel.app/api/payments'),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/prescriptions'),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches')
       ]);
