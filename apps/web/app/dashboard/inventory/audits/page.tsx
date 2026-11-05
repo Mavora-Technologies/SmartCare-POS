@@ -44,9 +44,14 @@ export default function PhysicalAuditsPage() {
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Physical Audits & Reconciliation</h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-1">Manage pharmacy stocktaking, capture physical counts, and reconcile inventory variances.</p>
         </div>
-        <button className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+        
+        {/* FIXED: Converted button to Link to route to the new audit page */}
+        <Link 
+          href="/dashboard/inventory/audits/new"
+          className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+        >
           <span>📝</span> Start New Audit Session
-        </button>
+        </Link>
       </div>
 
       {/* Control Bar */}
