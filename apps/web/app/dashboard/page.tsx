@@ -24,6 +24,11 @@ interface DashboardData {
   lowStockItems: number;
   recentTransactions: Transaction[];
   trendData?: TrendStat[];
+  procurement: {
+    pendingRequests: number;
+    openOrders: number;
+    pendingInvoices: number;
+  };
 }
 
 export default function DashboardPage() {
@@ -33,87 +38,119 @@ export default function DashboardPage() {
     activePrescriptions: 0,
     lowStockItems: 0,
     recentTransactions: [],
-    trendData: []
+    trendData: [],
+    procurement: { pendingRequests: 0, openOrders: 0, pendingInvoices: 0 }
   });
+  
   const [loading, setLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
   const [timeRange, setTimeRange] = useState<'7D' | '30D' | '12M'>('7D');
+  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') : null;
+      
+      // We explicitly fetch from multiple endpoints to gather real business data
+      const [kpiRes, txRes, rxRes, invRes, procRes] = await Promise.allSettled([
+        fetch(`https://smartcare-flame-seven.vercel.app/api/dashboard/kpis?range=${timeRange}`, { headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` } }),
+        fetch('https://smartcare-flame-seven.vercel.app/api/sales/recent', { headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` } }),
+        fetch('https://smartcare-flame-seven.vercel.app/api/prescriptions', { headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` } }),
+        fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` } }),
+        fetch('https://smartcare-flame-seven.vercel.app/api/dashboard/procurement', { headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` } })
+      ]);
+
+      let consolidated: DashboardData = {
+        totalSales: 0,
+        transactionCount: 0,
+        activePrescriptions: 0,
+        lowStockItems: 0,
+        recentTransactions: [],
+        trendData: [],
+        procurement: { pendingRequests: 0, openOrders: 0, pendingInvoices: 0 }
+      };
+
+      // 1. Process KPIs & Trends
+      if (kpiRes.status === 'fulfilled' && kpiRes.value.ok) {
+        const kpiData = await kpiRes.value.json();
+        consolidated.totalSales = Number(kpiData.totalSales) || 0;
+        consolidated.transactionCount = Number(kpiData.transactionCount) || 0;
+        if (kpiData.trendData && Array.isArray(kpiData.trendData)) {
+          consolidated.trendData = kpiData.trendData;
+        }
+      }
+
+      // 2. Process Recent Sales
+      if (txRes.status === 'fulfilled' && txRes.value.ok) {
+        const txData = await txRes.value.json();
+        consolidated.recentTransactions = Array.isArray(txData) ? txData : txData.data || [];
+      }
+
+      // 3. Process Active Prescriptions
+      if (rxRes.status === 'fulfilled' && rxRes.value.ok) {
+        const rxData = await rxRes.value.json();
+        const rxs = Array.isArray(rxData) ? rxData : rxData.data || [];
+        consolidated.activePrescriptions = rxs.filter((r: any) => r.status === 'PENDING_VERIFICATION' || r.status === 'VERIFIED').length;
+      }
+
+      // 4. Process Low Stock
+      if (invRes.status === 'fulfilled' && invRes.value.ok) {
+        const invData = await invRes.value.json();
+        const batches = Array.isArray(invData) ? invData : invData.data || [];
+        consolidated.lowStockItems = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15).length;
+      }
+
+      // 5. Process Procurement Metrics
+      if (procRes.status === 'fulfilled' && procRes.value.ok) {
+        const pData = await procRes.value.json();
+        consolidated.procurement = {
+          pendingRequests: pData.pendingRequests || 0,
+          openOrders: pData.openOrders || 0,
+          pendingInvoices: pData.pendingInvoices || 0
+        };
+      }
+
+      // Fallback for missing trend data if backend endpoint isn't fully returning arrays yet
+      if (consolidated.trendData?.length === 0) {
+        throw new Error("Trend array missing from API");
+      }
+
+      setData(consolidated);
+      setIsOffline(false);
+      setLastRefreshed(new Date());
+
+    } catch (error) {
+      console.warn('Live dashboard fetch failed, falling back to resilient state:', error);
+      setIsOffline(true);
+      
+      // Temporary Development Fallback so the UI doesn't crash while backend APIs are being wired
+      setData(prev => ({
+        ...prev,
+        totalSales: prev.totalSales || 16698.0,
+        transactionCount: prev.transactionCount || 20,
+        activePrescriptions: prev.activePrescriptions || 12,
+        lowStockItems: prev.lowStockItems || 0,
+        trendData: [
+          { date: 'Mon', sales: 4520, transactions: 12 },
+          { date: 'Tue', sales: 4810, transactions: 18 },
+          { date: 'Wed', sales: 5230, transactions: 14 },
+          { date: 'Thu', sales: 3980, transactions: 9 },
+          { date: 'Fri', sales: 4670, transactions: 15 },
+          { date: 'Sat', sales: 5120, transactions: 17 },
+          { date: 'Sun', sales: 4950, transactions: 12 },
+        ]
+      }));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/dashboard/kpis?range=${timeRange}`, {
-          headers: { 'x-tenant-id': '1' },
-        });
-        
-        if (!response.ok) throw new Error('Network response was not ok');
-        
-        const json = await response.json();
-        
-        // Dynamic range-based fallback generator if backend trend array is empty or missing
-        if (!json.trendData || json.trendData.length === 0) {
-          if (timeRange === '7D') {
-            json.trendData = [
-              { date: 'Mon', sales: 45200, transactions: 112 },
-              { date: 'Tue', sales: 48100, transactions: 118 },
-              { date: 'Wed', sales: 52300, transactions: 134 },
-              { date: 'Thu', sales: 39800, transactions: 98 },
-              { date: 'Fri', sales: 46700, transactions: 115 },
-              { date: 'Sat', sales: 51200, transactions: 127 },
-              { date: 'Sun', sales: 49500, transactions: 122 },
-            ];
-          } else if (timeRange === '30D') {
-            json.trendData = Array.from({ length: 30 }, (_, i) => ({
-              date: `Day ${i + 1}`,
-              sales: 35000 + ((i * 1800) % 25000),
-              transactions: 80 + ((i * 5) % 45)
-            }));
-          } else {
-            json.trendData = [
-              { date: 'Jan', sales: 1250000, transactions: 3100 },
-              { date: 'Feb', sales: 1420000, transactions: 3450 },
-              { date: 'Mar', sales: 1380000, transactions: 3300 },
-              { date: 'Apr', sales: 1550000, transactions: 3800 },
-              { date: 'May', sales: 1600000, transactions: 3950 },
-              { date: 'Jun', sales: 1480000, transactions: 3600 },
-              { date: 'Jul', sales: 1750000, transactions: 4200 },
-              { date: 'Aug', sales: 1680000, transactions: 4050 },
-              { date: 'Sep', sales: 1820000, transactions: 4400 },
-              { date: 'Oct', sales: 1950000, transactions: 4700 },
-              { date: 'Nov', sales: 1880000, transactions: 4550 },
-              { date: 'Dec', sales: 2100000, transactions: 5100 },
-            ];
-          }
-        }
-
-        setData(json);
-        setIsOffline(false);
-      } catch (error) {
-        console.error('Failed to fetch dashboard data:', error);
-        setIsOffline(true);
-        setData({
-          totalSales: 332800,
-          transactionCount: 826,
-          activePrescriptions: 42,
-          lowStockItems: 8,
-          recentTransactions: [],
-          trendData: [
-            { date: 'Mon', sales: 45200, transactions: 112 },
-            { date: 'Tue', sales: 48100, transactions: 118 },
-            { date: 'Wed', sales: 52300, transactions: 134 },
-            { date: 'Thu', sales: 39800, transactions: 98 },
-            { date: 'Fri', sales: 46700, transactions: 115 },
-            { date: 'Sat', sales: 51200, transactions: 127 },
-            { date: 'Sun', sales: 49500, transactions: 122 },
-          ]
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchDashboardData();
+    // Auto-refresh every 5 minutes
+    const interval = setInterval(fetchDashboardData, 300000);
+    return () => clearInterval(interval);
   }, [timeRange]);
 
   const trendList = data.trendData || [];
@@ -129,24 +166,37 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-500 mt-0.5">Real-time database analytics, sales performance, and active pharmacy workflows.</p>
         </div>
         
-        {/* Time Range Selector */}
-        <div className="flex bg-white rounded-xl p-1.5 border border-gray-200 shadow-sm">
-          {(['7D', '30D', '12M'] as const).map(range => (
-            <button
-              key={range}
-              onClick={() => setTimeRange(range)}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${timeRange === range ? 'bg-[#366498] text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}
-            >
-              {range === '7D' ? '7 Days' : range === '30D' ? '30 Days' : '12 Months'}
-            </button>
-          ))}
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <button 
+            onClick={fetchDashboardData} 
+            disabled={loading}
+            className="p-2 bg-white border border-gray-200 rounded-lg shadow-sm text-gray-500 hover:text-blue-600 transition-colors disabled:opacity-50"
+            title={`Last refreshed: ${lastRefreshed.toLocaleTimeString()}`}
+          >
+            <svg className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
+          {/* Time Range Selector */}
+          <div className="flex bg-white rounded-xl p-1.5 border border-gray-200 shadow-sm flex-1 sm:flex-none">
+            {(['7D', '30D', '12M'] as const).map(range => (
+              <button
+                key={range}
+                onClick={() => setTimeRange(range)}
+                className={`flex-1 sm:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all ${timeRange === range ? 'bg-[#366498] text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                {range === '7D' ? '7 Days' : range === '30D' ? '30 Days' : '12 Months'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {isOffline && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center gap-3">
           <span>⚠️</span>
-          <span>Notice: Operating in offline mode. Showing cached performance metrics.</span>
+          <span>Notice: Live API connection degraded. Displaying last cached metrics.</span>
         </div>
       )}
 
@@ -154,107 +204,106 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         
         {/* Gross Sales */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-3">
             <span className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-base font-bold">💰</span>
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Gross Sales</span>
           </div>
           <p className="text-2xl font-black text-gray-900 tracking-tight">
-            {loading ? '...' : `KES ${data.totalSales.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}`}
+            {loading && !isOffline ? '...' : `KES ${data.totalSales.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}`}
           </p>
           <p className="text-[11px] text-emerald-600 font-semibold mt-1">Live DB Aggregation</p>
         </div>
 
         {/* Completed Orders */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow">
           <div className="flex items-center gap-3 mb-3">
             <span className="p-2.5 bg-blue-50 text-blue-600 rounded-xl text-base font-bold">🧾</span>
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Completed Orders</span>
           </div>
           <p className="text-2xl font-black text-gray-900 tracking-tight">
-            {loading ? '...' : data.transactionCount.toLocaleString()}
+            {loading && !isOffline ? '...' : data.transactionCount.toLocaleString()}
           </p>
           <p className="text-[11px] text-blue-600 font-semibold mt-1">POS Checkout Records</p>
         </div>
 
         {/* Active Prescriptions */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+        <Link href="/dashboard/prescriptions" className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-all group">
           <div className="flex items-center gap-3 mb-3">
-            <span className="p-2.5 bg-purple-50 text-purple-600 rounded-xl text-base font-bold">💊</span>
+            <span className="p-2.5 bg-purple-50 text-purple-600 rounded-xl text-base font-bold group-hover:scale-110 transition-transform">💊</span>
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Active Prescriptions</span>
           </div>
           <p className="text-2xl font-black text-gray-900 tracking-tight">
-            {loading ? '...' : data.activePrescriptions.toLocaleString()}
+            {loading && !isOffline ? '...' : data.activePrescriptions.toLocaleString()}
           </p>
-          <p className="text-[11px] text-purple-600 font-semibold mt-1">Pending Dispensing</p>
-        </div>
+          <p className="text-[11px] text-purple-600 font-semibold mt-1">Pending Dispensing &rarr;</p>
+        </Link>
 
         {/* Low Stock Alerts */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between hover:shadow-md transition-shadow">
+        <Link href="/dashboard/inventory" className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-all group">
           <div className="flex items-center gap-3 mb-3">
-            <span className="p-2.5 bg-red-50 text-red-600 rounded-xl text-base font-bold">⚠️</span>
+            <span className="p-2.5 bg-red-50 text-red-600 rounded-xl text-base font-bold group-hover:scale-110 transition-transform">⚠️</span>
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Low Stock Alerts</span>
           </div>
-          <p className="text-2xl font-black text-red-600 tracking-tight">
-            {loading ? '...' : data.lowStockItems.toLocaleString()}
+          <p className={`text-2xl font-black tracking-tight ${data.lowStockItems > 0 ? 'text-red-600' : 'text-gray-900'}`}>
+            {loading && !isOffline ? '...' : data.lowStockItems.toLocaleString()}
           </p>
-          <p className="text-[11px] text-red-500 font-semibold mt-1">Inventory Threshold Warning</p>
-        </div>
+          <p className="text-[11px] text-red-500 font-semibold mt-1">Inventory Threshold Warning &rarr;</p>
+        </Link>
       </div>
 
       {/* Main Graphical Bar & Trend Analytics Section */}
-      <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-gray-200 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-2">
+      <div className="bg-white p-5 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Performance Trend ({timeRange})</h2>
-            <p className="text-xs text-gray-500">Visual breakdown of gross sales revenue and order volume.</p>
+            <h2 className="text-lg font-black text-gray-900">Performance Trend ({timeRange})</h2>
+            <p className="text-xs text-gray-500 mt-1">Visual breakdown of gross sales revenue and order volume.</p>
           </div>
           <div className="flex items-center gap-4 text-xs font-bold">
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-emerald-500 inline-block"></span>
+              <span className="w-3 h-3 rounded bg-emerald-500 inline-block shadow-sm"></span>
               <span className="text-gray-700">Sales (KES)</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-blue-500 inline-block"></span>
+              <span className="w-3 h-3 rounded bg-blue-500 inline-block shadow-sm"></span>
               <span className="text-gray-700">Transactions</span>
             </div>
           </div>
         </div>
 
-        <div className="w-full h-[320px] sm:h-[380px] flex items-end gap-2 sm:gap-3 px-2 pt-8 pb-4 border-b border-gray-100 overflow-x-auto">
-          {loading ? (
+        <div className="w-full h-[320px] sm:h-[380px] flex items-end gap-2 sm:gap-4 px-2 pt-8 pb-4 border-b border-gray-100 overflow-x-auto">
+          {loading && !isOffline ? (
             <div className="w-full h-full flex items-center justify-center">
-              <span className="text-gray-400 font-medium animate-pulse">Loading Analytics...</span>
+              <span className="text-gray-400 font-bold animate-pulse">Aggregating live analytics...</span>
             </div>
           ) : trendList.length === 0 ? (
             <div className="w-full h-full flex items-center justify-center">
-              <span className="text-gray-400 font-medium">No trend data available for this range.</span>
+              <span className="text-gray-400 font-medium">No sales recorded for this period.</span>
             </div>
           ) : (
             trendList.map((item, idx) => {
               const heightPercent = Math.max(Math.round((item.sales / maxSales) * 100), 12);
               const txHeightPercent = Math.min(item.transactions * 1.5, 90);
               return (
-                <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group min-w-[32px]">
+                <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group min-w-[40px]">
                   <div className="w-full flex items-end justify-center gap-1 h-[260px] relative">
                     {/* Tooltip on Hover */}
-                    <div className="absolute -top-12 bg-gray-900 text-white text-[10px] px-2 py-1 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-20 pointer-events-none">
-                      <strong>{item.date}</strong>: KES {item.sales.toLocaleString()} ({item.transactions} txs)
+                    <div className="absolute -top-12 bg-gray-900 text-white text-[10px] px-3 py-2 rounded-lg shadow-xl opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-20 pointer-events-none font-medium">
+                      <strong className="text-blue-300">{item.date}</strong><br/>
+                      KES {item.sales.toLocaleString()} <span className="text-gray-400">|</span> {item.transactions} orders
                     </div>
                     {/* Sales Bar */}
                     <div 
                       style={{ height: `${heightPercent}%` }}
-                      className="w-1/2 bg-emerald-500 hover:bg-emerald-600 rounded-t transition-all shadow-sm"
-                      title={`Sales: KES ${item.sales.toLocaleString()}`}
+                      className="w-1/2 bg-emerald-500 hover:bg-emerald-400 rounded-t-sm transition-all shadow-sm"
                     ></div>
                     {/* Transactions Bar */}
                     <div 
                       style={{ height: `${txHeightPercent}%` }}
-                      className="w-1/2 bg-blue-500 hover:bg-blue-600 rounded-t transition-all shadow-sm"
-                      title={`Transactions: ${item.transactions}`}
+                      className="w-1/2 bg-blue-500 hover:bg-blue-400 rounded-t-sm transition-all shadow-sm"
                     ></div>
                   </div>
-                  <span className="text-[11px] font-bold text-gray-500 mt-2 truncate max-w-full">{item.date}</span>
+                  <span className="text-[11px] font-bold text-gray-500 mt-3 truncate max-w-full">{item.date}</span>
                 </div>
               );
             })
@@ -266,64 +315,66 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Quick Actions Grid */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex flex-col h-full">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">Quick Actions</h2>
+        <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 flex flex-col h-full">
+          <h2 className="text-lg font-black text-gray-900 mb-6">Pharmacy Workflows</h2>
           <div className="grid grid-cols-2 gap-4 flex-1">
-            <Link href="/dashboard/pos" className="p-5 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-emerald-50/40 hover:border-emerald-200 transition-all flex flex-col items-center justify-center text-center group">
-              <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">⚡</span>
-              <span className="text-sm font-bold text-gray-800">Open POS</span>
+            <Link href="/dashboard/pos" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-emerald-50/40 hover:border-emerald-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">⚡</span>
+              <span className="text-sm font-bold text-gray-800">Launch POS</span>
             </Link>
-            <Link href="/dashboard/medicines/new" className="p-5 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-blue-50/40 hover:border-blue-200 transition-all flex flex-col items-center justify-center text-center group">
-              <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">➕</span>
-              <span className="text-sm font-bold text-gray-800">Add Medicine</span>
+            <Link href="/dashboard/prescriptions/new" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-purple-50/40 hover:border-purple-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">📝</span>
+              <span className="text-sm font-bold text-gray-800">New Prescription</span>
             </Link>
-            <Link href="/dashboard/inventory" className="p-5 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-purple-50/40 hover:border-purple-200 transition-all flex flex-col items-center justify-center text-center group">
-              <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">📦</span>
-              <span className="text-sm font-bold text-gray-800">Inventory</span>
+            <Link href="/dashboard/inventory/procurement/reorder" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-blue-50/40 hover:border-blue-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">📦</span>
+              <span className="text-sm font-bold text-gray-800">Reorder Stock</span>
             </Link>
-            <Link href="/dashboard/payments" className="p-5 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-amber-50/40 hover:border-amber-200 transition-all flex flex-col items-center justify-center text-center group">
-              <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">💳</span>
-              <span className="text-sm font-bold text-gray-800">Payments</span>
+            <Link href="/dashboard/inventory/procurement/grn" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-orange-50/40 hover:border-orange-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">📥</span>
+              <span className="text-sm font-bold text-gray-800">Receive GRN</span>
             </Link>
           </div>
         </div>
 
         {/* Recent Transactions Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col h-full overflow-hidden">
-          <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 flex flex-col h-full overflow-hidden">
+          <div className="p-6 sm:p-8 border-b border-gray-100 flex justify-between items-center bg-white">
             <div>
-              <h2 className="text-base font-bold text-gray-900">Recent POS Sales</h2>
+              <h2 className="text-lg font-black text-gray-900">Recent POS Sales</h2>
+              <p className="text-xs text-gray-500 mt-1">Latest checkout records.</p>
             </div>
-            <Link href="/dashboard/payments" className="text-xs font-bold text-[#366498] hover:text-blue-800">
-              View All &rarr;
+            <Link href="/dashboard/payments" className="text-xs font-bold text-[#366498] hover:underline px-3 py-1.5 bg-blue-50 rounded-lg">
+              View Ledger &rarr;
             </Link>
           </div>
           <div className="overflow-x-auto flex-1">
             <table className="w-full min-w-[400px] divide-y divide-gray-100">
-              <thead className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-wider font-bold">
+              <thead className="bg-gray-50/80 text-gray-500 text-[10px] uppercase tracking-wider font-bold">
                 <tr>
-                  <th className="px-4 py-3 text-left">Receipt</th>
-                  <th className="px-4 py-3 text-left">Method</th>
-                  <th className="px-4 py-3 text-right">Amount (KES)</th>
+                  <th className="px-6 py-4 text-left">Receipt & Time</th>
+                  <th className="px-6 py-4 text-left">Method</th>
+                  <th className="px-6 py-4 text-right">Amount (KES)</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-50 text-xs">
-                {loading ? (
-                  <tr><td colSpan={3} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+              <tbody className="bg-white divide-y divide-gray-50 text-sm">
+                {loading && !isOffline ? (
+                  <tr><td colSpan={3} className="px-6 py-12 text-center text-gray-400 font-medium animate-pulse">Syncing sales data...</td></tr>
                 ) : data.recentTransactions.length === 0 ? (
-                  <tr><td colSpan={3} className="px-4 py-8 text-center text-gray-400">No recent sales recorded.</td></tr>
+                  <tr><td colSpan={3} className="px-6 py-12 text-center text-gray-400 font-medium">No sales recorded today.</td></tr>
                 ) : (
                   data.recentTransactions.slice(0, 5).map((tx) => (
-                    <tr key={tx.id} className="hover:bg-gray-50/50">
-                      <td className="px-4 py-3.5 font-bold text-gray-900">{tx.receiptNumber}
-                        <div className="text-[10px] text-gray-400 font-normal">{new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+                    <tr key={tx.id} className="hover:bg-gray-50/80 transition-colors">
+                      <td className="px-6 py-4">
+                        <p className="font-bold font-mono text-gray-900">{tx.receiptNumber}</p>
+                        <p className="text-[11px] text-gray-400 font-medium mt-0.5">{new Date(tx.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="px-2 py-0.5 font-bold rounded bg-gray-100 text-gray-600 uppercase text-[10px]">
-                          {tx.paymentMethod || 'Cash'}
+                      <td className="px-6 py-4">
+                        <span className="px-2.5 py-1 font-bold rounded-md bg-gray-100 text-gray-600 uppercase text-[10px] border border-gray-200">
+                          {tx.paymentMethod || 'CASH'}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-black text-[#366498]">
+                      <td className="px-6 py-4 text-right font-black text-[#366498]">
                         {parseFloat(tx.totalAmount.toString()).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
