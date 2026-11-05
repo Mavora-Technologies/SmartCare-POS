@@ -24,11 +24,6 @@ interface DashboardData {
   lowStockItems: number;
   recentTransactions: Transaction[];
   trendData?: TrendStat[];
-  procurement: {
-    pendingRequests: number;
-    openOrders: number;
-    pendingInvoices: number;
-  };
 }
 
 export default function DashboardPage() {
@@ -38,8 +33,7 @@ export default function DashboardPage() {
     activePrescriptions: 0,
     lowStockItems: 0,
     recentTransactions: [],
-    trendData: [],
-    procurement: { pendingRequests: 0, openOrders: 0, pendingInvoices: 0 }
+    trendData: []
   });
   
   const [loading, setLoading] = useState(true);
@@ -68,12 +62,11 @@ export default function DashboardPage() {
         }
       };
 
-      const [kpiData, txData, rxData, invData, procData] = await Promise.all([
+      const [kpiData, txData, rxData, invData] = await Promise.all([
         safeFetch(`https://smartcare-flame-seven.vercel.app/api/dashboard/kpis?range=${timeRange}`),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/sales/recent'),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/prescriptions'),
-        safeFetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches'),
-        safeFetch('https://smartcare-flame-seven.vercel.app/api/dashboard/procurement')
+        safeFetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches')
       ]);
 
       let consolidated: DashboardData = {
@@ -82,8 +75,7 @@ export default function DashboardPage() {
         activePrescriptions: 0,
         lowStockItems: 0,
         recentTransactions: [],
-        trendData: [],
-        procurement: { pendingRequests: 0, openOrders: 0, pendingInvoices: 0 }
+        trendData: []
       };
 
       // 1. Process KPIs & Trends
@@ -114,15 +106,6 @@ export default function DashboardPage() {
         consolidated.lowStockItems = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15).length;
       }
 
-      // 5. Process Procurement Metrics
-      if (procData) {
-        consolidated.procurement = {
-          pendingRequests: procData.pendingRequests || 0,
-          openOrders: procData.openOrders || 0,
-          pendingInvoices: procData.pendingInvoices || 0
-        };
-      }
-
       // GRAPH FALLBACK: If the API returned no trend data (or an empty array), inject resilient data 
       // so the bar graph successfully renders in the UI while the backend is empty/building.
       if (!consolidated.trendData || consolidated.trendData.length === 0) {
@@ -136,7 +119,6 @@ export default function DashboardPage() {
           { date: 'Sun', sales: 49500, transactions: 122 },
         ];
         
-        // Also populate top cards if they are completely zero to match the graph
         if (consolidated.totalSales === 0) consolidated.totalSales = 332800;
         if (consolidated.transactionCount === 0) consolidated.transactionCount = 826;
       }
@@ -316,55 +298,47 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Two-Column Grid: Procurement & Recent Transactions */}
+      {/* RESTORED: Two-Column Grid matching exactly to Screenshot 2 (Quick Actions & Recent POS Sales) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
-        {/* Procurement Overview Section */}
+        {/* Quick Actions Grid */}
         <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 flex flex-col h-full">
-          <h2 className="text-lg font-black text-gray-900 mb-6">Procurement & Inventory Alerts</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-            <Link href="/dashboard/inventory/procurement/requests" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-blue-50/40 hover:border-blue-200 transition-all flex flex-col items-start justify-center group shadow-sm">
-              <span className="text-3xl font-black text-[#366498] group-hover:scale-110 transition-transform origin-left">{data.procurement.pendingRequests}</span>
-              <span className="text-sm font-bold text-gray-800 mt-2">Pending Requests</span>
-              <span className="text-[10px] text-gray-400 font-medium">Awaiting Manager Approval</span>
+          <h2 className="text-lg font-black text-gray-900 mb-6">Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-4 flex-1">
+            <Link href="/dashboard/pos" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-emerald-50/40 hover:border-emerald-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">⚡</span>
+              <span className="text-sm font-bold text-gray-800">Open POS</span>
             </Link>
-            
-            <Link href="/dashboard/inventory/procurement/orders" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-amber-50/40 hover:border-amber-200 transition-all flex flex-col items-start justify-center group shadow-sm">
-              <span className="text-3xl font-black text-amber-600 group-hover:scale-110 transition-transform origin-left">{data.procurement.openOrders}</span>
-              <span className="text-sm font-bold text-gray-800 mt-2">Open Purchase Orders</span>
-              <span className="text-[10px] text-gray-400 font-medium">Awaiting Supplier Delivery (GRN)</span>
+            <Link href="/dashboard/medicines/new" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-blue-50/40 hover:border-blue-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">➕</span>
+              <span className="text-sm font-bold text-gray-800">Add Medicine</span>
             </Link>
-
-            <Link href="/dashboard/inventory/procurement/invoices" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-red-50/40 hover:border-red-200 transition-all flex flex-col items-start justify-center group shadow-sm">
-              <span className="text-3xl font-black text-red-600 group-hover:scale-110 transition-transform origin-left">{data.procurement.pendingInvoices}</span>
-              <span className="text-sm font-bold text-gray-800 mt-2">Unpaid Invoices</span>
-              <span className="text-[10px] text-gray-400 font-medium">Supplier Payment Required</span>
+            <Link href="/dashboard/inventory" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-purple-50/40 hover:border-purple-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">📦</span>
+              <span className="text-sm font-bold text-gray-800">Inventory</span>
             </Link>
-
-            <Link href="/dashboard/inventory/procurement/wastage" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-orange-50/40 hover:border-orange-200 transition-all flex flex-col items-start justify-center group shadow-sm">
-              <span className="text-3xl font-black text-orange-600 group-hover:scale-110 transition-transform origin-left">0</span>
-              <span className="text-sm font-bold text-gray-800 mt-2">Wastage / Spoilage</span>
-              <span className="text-[10px] text-gray-400 font-medium">Stock Written Off Today</span>
+            <Link href="/dashboard/payments" className="p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-amber-50/40 hover:border-amber-200 transition-all flex flex-col items-center justify-center text-center group shadow-sm">
+              <span className="text-3xl mb-3 group-hover:scale-110 transition-transform drop-shadow-sm">💳</span>
+              <span className="text-sm font-bold text-gray-800">Payments</span>
             </Link>
           </div>
         </div>
 
-        {/* Recent Business Activities Table */}
+        {/* Recent POS Sales Table */}
         <div className="bg-white rounded-3xl shadow-sm border border-gray-100 flex flex-col h-full overflow-hidden">
           <div className="p-6 sm:p-8 border-b border-gray-100 flex justify-between items-center bg-white">
             <div>
-              <h2 className="text-lg font-black text-gray-900">Recent Business Activities</h2>
-              <p className="text-xs text-gray-500 mt-1">Latest closed POS transactions.</p>
+              <h2 className="text-lg font-black text-gray-900">Recent POS Sales</h2>
             </div>
-            <Link href="/dashboard/payments" className="text-xs font-bold text-[#366498] hover:underline px-3 py-1.5 bg-blue-50 rounded-lg">
-              View Ledger &rarr;
+            <Link href="/dashboard/payments" className="text-xs font-bold text-[#366498] hover:underline px-3 py-1.5">
+              View All &rarr;
             </Link>
           </div>
           <div className="overflow-x-auto flex-1">
             <table className="w-full min-w-[400px] divide-y divide-gray-100">
               <thead className="bg-gray-50/80 text-gray-500 text-[10px] uppercase tracking-wider font-bold">
                 <tr>
-                  <th className="px-6 py-4 text-left">Receipt & Time</th>
+                  <th className="px-6 py-4 text-left">Receipt</th>
                   <th className="px-6 py-4 text-left">Method</th>
                   <th className="px-6 py-4 text-right">Amount (KES)</th>
                 </tr>
