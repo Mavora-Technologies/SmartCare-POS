@@ -77,10 +77,18 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }: SidebarPr
 
   const handleSignOut = () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('smartcare_user');
+      // 1. Clear LocalStorage
+      localStorage.removeItem('token');
       localStorage.removeItem('smartcare_token');
+      localStorage.removeItem('smartcare_user');
+      
+      // 2. Clear Edge Middleware Cookies by explicitly expiring them
+      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      document.cookie = 'smartcare_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
     }
-    router.push('/login');
+    
+    // 3. Force redirect to login (use replace to prevent back-button navigation to protected routes)
+    router.replace('/login');
   };
 
   return (
