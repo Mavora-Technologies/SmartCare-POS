@@ -1,8 +1,9 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
   "/login/page": "app/login/page.js",
-  "/dashboard/inventory/procurement/invoices/page": "app/dashboard/inventory/procurement/invoices/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
   "/dashboard/payments/page": "app/dashboard/payments/page.js",
-  "/dashboard/inventory/procurement/grn/page": "app/dashboard/inventory/procurement/grn/page.js"
+  "/dashboard/purchasing/page": "app/dashboard/purchasing/page.js",
+  "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js",
+  "/dashboard/inventory/page": "app/dashboard/inventory/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/dashboard/pos/page": "app/dashboard/pos/page.js"
 }

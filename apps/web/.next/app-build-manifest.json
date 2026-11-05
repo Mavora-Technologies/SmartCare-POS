@@ -86,10 +86,15 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/payments/page.js"
     ],
-    "/_not-found/page": [
+    "/dashboard/prescriptions/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/_not-found/page.js"
+      "static/chunks/app/dashboard/prescriptions/page.js"
+    ],
+    "/dashboard/purchasing/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/purchasing/page.js"
     ]
   }
 }
