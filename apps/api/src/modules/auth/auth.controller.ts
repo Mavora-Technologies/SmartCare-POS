@@ -48,12 +48,12 @@ export async function login(req: Request, res: Response) {
       return res.status(401).json({ error: 'Invalid credentials (incorrect password)' });
     }
 
-    // Generate real signed JWT
+    // Generate real signed JWT (using default branchId 1 since branch column is absent on users table)
     const token = jwt.sign(
       { 
         userId: user.id, 
         tenantId: user.tenantId, 
-        branchId: user.branchId || 1, 
+        branchId: 1, 
         role: user.role 
       },
       JWT_SECRET,
@@ -73,7 +73,7 @@ export async function login(req: Request, res: Response) {
         lastName,
         role: user.role,
         tenantId: user.tenantId,
-        branchId: user.branchId || 1
+        branchId: 1
       }
     });
   } catch (error: any) {
@@ -84,7 +84,7 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, name, email, password, role, tenantId, branchId } = req.body;
+    const { firstName, lastName, name, email, password, role, tenantId } = req.body;
 
     const resolvedName = name || (firstName && lastName ? `${firstName} ${lastName}` : firstName || 'New User');
     const resolvedEmail = email ? email.trim().toLowerCase() : '';
@@ -101,13 +101,13 @@ export async function register(req: Request, res: Response) {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
+    // Exclude branchId since the live database table does not contain it
     const newUserRecords = await db.insert(users).values({
       name: resolvedName,
       email: resolvedEmail,
       passwordHash,
       role: role || 'cashier',
-      tenantId: tenantId ? Number(tenantId) : 1,
-      branchId: branchId ? Number(branchId) : 1
+      tenantId: tenantId ? Number(tenantId) : 1
     }).returning();
 
     const newUser = newUserRecords[0];
@@ -123,7 +123,7 @@ export async function register(req: Request, res: Response) {
         email: newUser.email,
         role: newUser.role,
         tenantId: newUser.tenantId,
-        branchId: newUser.branchId
+        branchId: 1
       }
     });
   } catch (error: any) {
