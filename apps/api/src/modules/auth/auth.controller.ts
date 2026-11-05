@@ -48,7 +48,7 @@ export async function login(req: Request, res: Response) {
     const token = jwt.sign(
       { 
         userId: user.id, 
-        tenantId: user.tenantId, 
+        tenantId: 1, 
         branchId: 1, 
         role: user.role 
       },
@@ -64,7 +64,7 @@ export async function login(req: Request, res: Response) {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
-        tenantId: user.tenantId,
+        tenantId: 1,
         branchId: 1
       }
     });
@@ -76,7 +76,7 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, email, password, role, tenantId } = req.body;
+    const { firstName, lastName, email, password, role } = req.body;
 
     if (!firstName || !lastName || !email || !password) {
       return res.status(400).json({ error: 'All fields are required.' });
@@ -98,8 +98,6 @@ export async function register(req: Request, res: Response) {
       email: resolvedEmail,
       passwordHash,
       role: role || 'cashier',
-      tenantId: tenantId ? Number(tenantId) : 1,
-      isActive: true
     }).returning();
 
     const newUser = newUserRecords[0];
@@ -113,7 +111,7 @@ export async function register(req: Request, res: Response) {
         lastName: newUser.lastName,
         email: newUser.email,
         role: newUser.role,
-        tenantId: newUser.tenantId,
+        tenantId: 1,
         branchId: 1
       }
     });
