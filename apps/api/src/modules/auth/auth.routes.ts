@@ -1,43 +1,42 @@
 import { Router, Request, Response } from 'express';
 import { login, register } from './auth.controller';
+import jwt from 'jsonwebtoken';
 
 const router = Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
-// Fallback GET route
 router.get('/', async (req: Request, res: Response) => {
-  try {
-    return res.json([]);
-  } catch (error) {
-    console.error('Database error:', error);
-    return res.json([]);
-  }
+  return res.json([]);
 });
 
-// Secure Login POST route 
 router.post('/login', async (req: Request, res: Response) => {
-  try {
-    await Promise.resolve(login(req, res));
-  } catch (error: any) {
-    console.error('Login controller execution error:', error);
-    if (!res.headersSent) {
-      return res.status(500).json({ 
-        error: error.message || 'Internal Server Error during authentication' 
-      });
-    }
-  }
+  return login(req, res);
 });
 
-// Secure Register POST route
 router.post('/register', async (req: Request, res: Response) => {
+  return register(req, res);
+});
+
+// Authenticated user profile verification route for frontend session validation
+router.get('/me', async (req: Request, res: Response) => {
   try {
-    await Promise.resolve(register(req, res));
-  } catch (error: any) {
-    console.error('Register controller execution error:', error);
-    if (!res.headersSent) {
-      return res.status(500).json({ 
-        error: error.message || 'Internal Server Error during registration' 
-      });
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Missing or malformed authorization token' });
     }
+
+    const token = authHeader.split(' ')[1];
+    const decoded: any = jwt.verify(token, JWT_SECRET);
+
+    return res.status(200).json({
+      id: decoded.userId,
+      role: decoded.role,
+      tenantId: decoded.tenantId,
+      branchId: decoded.branchId,
+      name: 'Authenticated User'
+    });
+  } catch (error) {
+    return res.status(401).json({ error: 'Invalid or expired session token' });
   }
 });
 

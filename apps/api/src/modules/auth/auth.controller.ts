@@ -3,8 +3,9 @@ import { db } from '../../config/db';
 import { users } from './auth.schema'; 
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 
-const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
 export async function login(req: Request, res: Response) {
   try {
@@ -14,54 +15,85 @@ export async function login(req: Request, res: Response) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
     
-    if (!passwordRegex.test(password)) {
-      return res.status(400).json({ 
-        error: 'Security Policy Violation: Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.' 
-      });
-    }
+    const normalizedEmail = email.trim().toLowerCase();
     
-    const user = await db.select().from(users).where(eq(users.email, email)).limit(1);
-    
-    if (user.length === 0) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+    // Diagnostic check for database connection
+    if (!db) {
+      console.error('CRITICAL: Database instance (db) is undefined.');
+      return res.status(500).json({ error: 'Database connection configuration error on server.' });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user[0].passwordHash);
+    let userRecords;
+    try {
+      userRecords = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    } catch (dbError: any) {
+      console.error('Database Query Execution Error during login:', dbError.message, dbError.stack);
+      return res.status(500).json({ error: `Database error: ${dbError.message}` });
+    }
+    
+    if (!userRecords || userRecords.length === 0) {
+      return res.status(401).json({ error: 'Invalid credentials (user not found)' });
+    }
+
+    const user = userRecords[0];
+    
+    if (!user.passwordHash) {
+      console.error(`User record for ${normalizedEmail} has no passwordHash column value.`);
+      return res.status(401).json({ error: 'Account configuration error.' });
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     
     if (!isPasswordValid) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'Invalid credentials (incorrect password)' });
     }
 
+    // Generate real signed JWT
+    const token = jwt.sign(
+      { 
+        userId: user.id, 
+        tenantId: user.tenantId, 
+        branchId: user.branchId || 1, 
+        role: user.role 
+      },
+      JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+
+    const nameParts = (user.name || 'User').split(' ');
+    const firstName = nameParts[0] || '';
+    const lastName = nameParts.slice(1).join(' ') || '';
+
     return res.status(200).json({
-      token: 'mock-jwt-session-token', 
+      token, 
       user: {
-        id: user[0].id,
-        name: `${user[0].firstName} ${user[0].lastName}`,
-        role: user[0].role,
-        tenantId: user[0].tenantId
+        id: user.id,
+        name: user.name,
+        firstName,
+        lastName,
+        role: user.role,
+        tenantId: user.tenantId,
+        branchId: user.branchId || 1
       }
     });
-  } catch (error) {
-    console.error('Login error:', error);
-    return res.status(500).json({ error: 'Internal Server Error' });
+  } catch (error: any) {
+    console.error('Unhandled Login controller exception:', error.message, error.stack);
+    return res.status(500).json({ error: `Internal Server Error: ${error.message}` });
   }
 }
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, email, password, role, tenantId } = req.body;
+    const { firstName, lastName, name, email, password, role, tenantId, branchId } = req.body;
 
-    if (!firstName || !lastName || !email || !password) {
-      return res.status(400).json({ error: 'All fields are required.' });
+    const resolvedName = name || (firstName && lastName ? `${firstName} ${lastName}` : firstName || 'New User');
+    const resolvedEmail = email ? email.trim().toLowerCase() : '';
+
+    if (!resolvedEmail || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
     }
 
-    if (!passwordRegex.test(password)) {
-      return res.status(400).json({ 
-        error: 'Security Policy Violation: Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.' 
-      });
-    }
-
-    const existingUser = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const existingUser = await db.select().from(users).where(eq(users.email, resolvedEmail)).limit(1);
     if (existingUser.length > 0) {
       return res.status(409).json({ error: 'Email is already registered.' });
     }
@@ -69,26 +101,33 @@ export async function register(req: Request, res: Response) {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    const newUser = await db.insert(users).values({
-      firstName,
-      lastName,
-      email,
+    const newUserRecords = await db.insert(users).values({
+      name: resolvedName,
+      email: resolvedEmail,
       passwordHash,
       role: role || 'cashier',
-      tenantId: tenantId || 1 
+      tenantId: tenantId ? Number(tenantId) : 1,
+      branchId: branchId ? Number(branchId) : 1
     }).returning();
+
+    const newUser = newUserRecords[0];
+    const nameParts = newUser.name.split(' ');
 
     return res.status(201).json({
       message: 'Account created successfully',
       user: {
-        id: newUser[0].id,
-        name: `${newUser[0].firstName} ${newUser[0].lastName}`,
-        email: newUser[0].email,
-        role: newUser[0].role
+        id: newUser.id,
+        name: newUser.name,
+        firstName: nameParts[0],
+        lastName: nameParts.slice(1).join(' '),
+        email: newUser.email,
+        role: newUser.role,
+        tenantId: newUser.tenantId,
+        branchId: newUser.branchId
       }
     });
-  } catch (error) {
-    console.error('Registration error:', error);
-    return res.status(500).json({ error: 'Internal Server Error' });
+  } catch (error: any) {
+    console.error('Registration error:', error.message, error.stack);
+    return res.status(500).json({ error: `Internal Server Error during registration: ${error.message}` });
   }
 }

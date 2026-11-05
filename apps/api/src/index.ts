@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import * as dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
 
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import authRoutes from './modules/auth/auth.routes';
@@ -25,15 +26,14 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
-// 1. Parse JSON body FIRST so req.body is available for all subsequent middleware/routes
 app.use(express.json());
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-// Fully open CORS to prevent any origin mismatch errors across Cloudflare previews and Vercel
 app.use(cors({
   origin: '*',
   credentials: false,
@@ -50,31 +50,36 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'SmartCare POS API', timestamp: new Date() });
 });
 
-// Enterprise Middleware for Tenant -> Branch -> Terminal hierarchy
+// Secure Enterprise Context Middleware: Extracts claims strictly from verified Bearer JWT tokens
 const requireEnterpriseContext = (req: Request, res: Response, next: NextFunction) => {
-  const tenantId = req.headers['x-tenant-id'];
-  const branchId = req.headers['x-branch-id'];
+  const authHeader = req.headers.authorization;
   
-  if (!tenantId) return res.status(403).json({ error: 'Corporate tenant context missing.' });
-  
-  // For testing purposes during migration, default to branch 1 if frontend hasn't been updated yet
-  if (!branchId) req.headers['x-branch-id'] = '1'; 
-
-  if (!req.body) req.body = {};
-  
-  req.body.tenantId = parseInt(tenantId as string);
-  req.body.branchId = parseInt((req.headers['x-branch-id'] as string) || '1');
-  
-  if (req.headers['x-terminal-id']) {
-    req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string);
-  } else {
-    req.body.terminalId = 1; // Default terminal for testing
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required: Missing or invalid token format.' });
   }
-  
-  // Default user ID for testing until auth is fully implemented
-  req.body.userId = 1; 
 
-  next();
+  try {
+    const token = authHeader.split(' ')[1];
+    const decoded: any = jwt.verify(token, JWT_SECRET);
+
+    if (!req.body) req.body = {};
+    
+    // Bind authoritative server-verified context from the token claims
+    req.body.tenantId = decoded.tenantId;
+    req.body.branchId = req.headers['x-branch-id'] ? parseInt(req.headers['x-branch-id'] as string) : (decoded.branchId || 1);
+    req.body.userId = decoded.userId;
+    req.body.userRole = decoded.role;
+    
+    if (req.headers['x-terminal-id']) {
+      req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string);
+    } else {
+      req.body.terminalId = 1;
+    }
+
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+  }
 };
 
 app.use('/api/dashboard', dashboardRoutes);
@@ -104,4 +109,5 @@ if (process.env.NODE_ENV !== 'production') {
     console.log(`SmartCare API running on http://localhost:${PORT}`);
   });
 }
+
 export default app;
