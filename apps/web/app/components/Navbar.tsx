@@ -52,7 +52,7 @@ export default function Navbar() {
           <a href="#contact" className="hover:text-[#366498] transition-colors">Contact</a>
         </nav>
 
-        {/* Action Buttons */}
+        {/* Action Buttons -> Both now route to /login */}
         <div className="flex items-center gap-4">
           <Link 
             href="/login" 
@@ -61,7 +61,7 @@ export default function Navbar() {
             Sign In
           </Link>
           <Link 
-            href="/register" 
+            href="/login" 
             className="px-5 py-2.5 text-sm font-bold text-white bg-[#0052FF] hover:bg-[#0043ce] rounded-xl shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 flex-shrink-0 active:scale-95"
           >
             Get Started Free
