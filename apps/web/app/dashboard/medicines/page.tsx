@@ -215,7 +215,9 @@ export default function MedicinesPage() {
                 const sku = med.sku || 'N/A';
                 const category = med.category || med.categoryName || med.category_name || 'Uncategorized';
                 
-                const imgSrc = `/${encodeURIComponent(name)}.jpg`;
+                // FIXED: Sanitizes spaces out of names so it maps directly to "VentolinInhaler.jpg" etc.
+                const sanitizedName = name.replace(/\s+/g, '');
+                const imgSrc = `/${sanitizedName}.jpg`;
 
                 return (
                   <tr key={med.id} className={`hover:bg-gray-50 transition-colors ${viewMode === 'ARCHIVED' ? 'opacity-75 grayscale-[50%]' : ''}`}>
