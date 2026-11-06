@@ -59,21 +59,21 @@ export default function Navbar() {
             {/* Dropdown Card */}
             <div className="absolute top-[50px] -left-4 w-[340px] bg-white rounded-2xl shadow-[0_15px_40px_-10px_rgba(0,0,0,0.1)] border border-gray-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 translate-y-2 group-hover:translate-y-0 z-50 p-3 flex flex-col">
               
-              <Link href="#retail" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+              <Link href="/solutions/retail" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
                 <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Retail Pharmacies</h4>
                 <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
                   High-speed POS checkout, split payments & multi-branch inventory sync.
                 </p>
               </Link>
               
-              <Link href="#wholesale" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+              <Link href="/solutions/wholesale" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
                 <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Wholesale & Distributors</h4>
                 <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
                   Multi-tier pricing matrices, automated purchase orders & batch expiration tracking.
                 </p>
               </Link>
 
-              <Link href="#clinical" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+              <Link href="/solutions/clinical" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
                 <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Clinical Dispensaries</h4>
                 <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
                   Prescription verification, cashier shift reconciliation & compliance reporting.
