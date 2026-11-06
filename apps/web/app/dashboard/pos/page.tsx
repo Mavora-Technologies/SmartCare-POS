@@ -131,7 +131,8 @@ export default function POSPage(): JSX.Element {
     const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 0).toString());
 
     const existing = cart.find(item => item.batchId === batch.id);
-    const imgUrl = `/${encodeURIComponent(medName)}.jpg`;
+    const sanitizedName = medName.replace(/\s+/g, '');
+    const imgUrl = `/${sanitizedName}.jpg`;
 
     if (existing) {
       if (existing.quantity >= qty && !isRefundMode) {
@@ -357,7 +358,8 @@ export default function POSPage(): JSX.Element {
                   const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
                   const itemPrice = parseFloat((batch.sellingPrice ?? 250).toString());
                   const isOutOfStock = qty <= 0;
-                  const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
+                  const sanitizedName = medName.replace(/\s+/g, '');
+                  const imgSrc = `/${sanitizedName}.jpg`;
 
                   return (
                     <button
