@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('admin@smartcare.co.ke');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -39,10 +40,20 @@ export default function LoginPage() {
         throw new Error(data.error || 'Authentication failed');
       }
 
+      // 1. Save to LocalStorage for Client-Side Retrieval
       localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      localStorage.setItem('smartcare_token', data.token);
+      localStorage.setItem('smartcare_user', JSON.stringify(data.user));
 
-      router.push('/dashboard');
+      // 2. VERY IMPORTANT: Securely Bake the Cookie for Cloudflare Edge Middleware!
+      const isSecure = window.location.protocol === 'https:' ? 'Secure;' : '';
+      document.cookie = `token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
+      document.cookie = `smartcare_token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
+
+      // 3. Navigate securely to the dashboard (or back to the page the user originally tried to access)
+      const redirectTo = searchParams?.get('redirect_to') || '/dashboard';
+      router.push(redirectTo);
+      
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -143,7 +154,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Registration Link Added Here */}
           <div className="text-center mt-6 text-sm text-gray-600 font-medium">
             Don't have an account?{' '}
             <Link href="/register" className="text-[#366498] font-bold hover:underline transition-colors">
