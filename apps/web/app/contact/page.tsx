@@ -79,7 +79,7 @@ export default function ContactPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[13px] font-bold text-[#071321]">Full Name *</label>
-                    <input type="text" placeholder="e.g. Amina Mohammed" className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#0052FF] focus:border-[#0052FF] outline-none transition-all placeholder:text-gray-400" required />
+                    <input type="text" placeholder="e.g. Sammy Cheptei" className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#0052FF] focus:border-[#0052FF] outline-none transition-all placeholder:text-gray-400" required />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[13px] font-bold text-[#071321]">Pharmacy / Business Name *</label>
