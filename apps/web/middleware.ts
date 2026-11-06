@@ -12,13 +12,13 @@ export function middleware(request: NextRequest) {
   // STATE A & C: Unauthenticated user trying to access a protected route
   if (isProtected && !token) {
     const loginUrl = new URL('/login', request.url);
-    // Optionally capture the intended destination to redirect back after login
     loginUrl.searchParams.set('redirect_to', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // STATE E: Authenticated user accidentally navigating to login/register
-  if (isAuthPage && token) {
+  // STATE E: Only redirect away from login to dashboard if a token strictly exists 
+  // (Note: DashboardLayout client-side verification will instantly boot them if the token is fake)
+  if (isAuthPage && token && token.length > 10) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
