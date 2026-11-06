@@ -42,7 +42,6 @@ export default function Navbar() {
 
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center space-x-7 text-sm font-bold text-gray-700">
-          {/* UPDATED: Points to the new Features page */}
           <Link href="/features" className="hover:text-[#366498] transition-colors py-4">Features</Link>
           
           {/* SOLUTIONS DROPDOWN MENU */}
@@ -84,8 +83,8 @@ export default function Navbar() {
             </div>
           </div>
 
-          {/* UPDATED: Absolute paths to ensure cross-page routing works */}
-          <Link href="/#features" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
+          {/* UPDATED: Hardware absolute route */}
+          <Link href="/hardware" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
           <Link href="/#pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
           <Link href="/#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
           <Link href="/#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
