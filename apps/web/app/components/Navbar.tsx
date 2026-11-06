@@ -42,17 +42,54 @@ export default function Navbar() {
 
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center space-x-7 text-sm font-bold text-gray-700">
-          <a href="#features" className="hover:text-[#366498] transition-colors">Features</a>
-          <a href="#solutions" className="hover:text-[#366498] transition-colors flex items-center gap-1">
-            Solutions <span>▾</span>
-          </a>
-          <a href="#features" className="hover:text-[#366498] transition-colors">Hardware & POS</a>
-          <a href="#pricing" className="hover:text-[#366498] transition-colors">Pricing</a>
-          <a href="#about" className="hover:text-[#366498] transition-colors">About Us</a>
-          <a href="#contact" className="hover:text-[#366498] transition-colors">Contact</a>
+          <Link href="#features" className="hover:text-[#366498] transition-colors py-4">Features</Link>
+          
+          {/* SOLUTIONS DROPDOWN MENU */}
+          <div className="relative group">
+            <button className="hover:text-[#366498] transition-colors flex items-center gap-1.5 py-4 outline-none">
+              Solutions 
+              <svg 
+                className="w-3 h-3 text-[#366498] transition-transform duration-200 group-hover:rotate-180" 
+                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {/* Dropdown Card */}
+            <div className="absolute top-[50px] -left-4 w-[340px] bg-white rounded-2xl shadow-[0_15px_40px_-10px_rgba(0,0,0,0.1)] border border-gray-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 translate-y-2 group-hover:translate-y-0 z-50 p-3 flex flex-col">
+              
+              <Link href="#retail" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+                <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Retail Pharmacies</h4>
+                <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
+                  High-speed POS checkout, split payments & multi-branch inventory sync.
+                </p>
+              </Link>
+              
+              <Link href="#wholesale" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+                <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Wholesale & Distributors</h4>
+                <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
+                  Multi-tier pricing matrices, automated purchase orders & batch expiration tracking.
+                </p>
+              </Link>
+
+              <Link href="#clinical" className="p-4 hover:bg-slate-50 rounded-xl transition-colors block text-left">
+                <h4 className="text-[13px] font-bold text-[#071321] mb-1.5">Clinical Dispensaries</h4>
+                <p className="text-[11.5px] font-medium text-[#2d7f8d] leading-snug">
+                  Prescription verification, cashier shift reconciliation & compliance reporting.
+                </p>
+              </Link>
+              
+            </div>
+          </div>
+
+          <Link href="#features" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
+          <Link href="#pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
+          <Link href="#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
+          <Link href="#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
         </nav>
 
-        {/* Action Buttons: Sign In -> /login, Get Started Free -> /register */}
+        {/* Action Buttons */}
         <div className="flex items-center gap-4">
           <Link 
             href="/login" 
