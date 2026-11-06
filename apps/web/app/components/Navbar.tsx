@@ -17,7 +17,7 @@ export default function Navbar() {
             +254 795 707 823
           </a>
           <span className="hidden sm:inline text-slate-600">|</span>
-          <a href="#contact" className="hidden sm:inline hover:text-white transition-colors">
+          <a href="/#contact" className="hidden sm:inline hover:text-white transition-colors">
             Contact Sales Desk
           </a>
         </div>
@@ -42,7 +42,8 @@ export default function Navbar() {
 
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center space-x-7 text-sm font-bold text-gray-700">
-          <Link href="#features" className="hover:text-[#366498] transition-colors py-4">Features</Link>
+          {/* UPDATED: Points to the new Features page */}
+          <Link href="/features" className="hover:text-[#366498] transition-colors py-4">Features</Link>
           
           {/* SOLUTIONS DROPDOWN MENU */}
           <div className="relative group">
@@ -83,10 +84,11 @@ export default function Navbar() {
             </div>
           </div>
 
-          <Link href="#features" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
-          <Link href="#pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
-          <Link href="#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
-          <Link href="#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
+          {/* UPDATED: Absolute paths to ensure cross-page routing works */}
+          <Link href="/#features" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
+          <Link href="/#pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
+          <Link href="/#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
+          <Link href="/#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
         </nav>
 
         {/* Action Buttons */}
