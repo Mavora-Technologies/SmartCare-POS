@@ -83,9 +83,8 @@ export default function Navbar() {
             </div>
           </div>
 
-          {/* UPDATED: Hardware absolute route */}
           <Link href="/hardware" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
-          <Link href="/#pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
+          <Link href="/pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
           <Link href="/#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
           <Link href="/#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
         </nav>
