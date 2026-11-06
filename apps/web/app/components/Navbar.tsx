@@ -17,9 +17,9 @@ export default function Navbar() {
             +254 795 707 823
           </a>
           <span className="hidden sm:inline text-slate-600">|</span>
-          <a href="/#contact" className="hidden sm:inline hover:text-white transition-colors">
+          <Link href="/contact" className="hidden sm:inline hover:text-white transition-colors">
             Contact Sales Desk
-          </a>
+          </Link>
         </div>
       </div>
 
@@ -86,7 +86,8 @@ export default function Navbar() {
           <Link href="/hardware" className="hover:text-[#366498] transition-colors py-4">Hardware & POS</Link>
           <Link href="/pricing" className="hover:text-[#366498] transition-colors py-4">Pricing</Link>
           <Link href="/#about" className="hover:text-[#366498] transition-colors py-4">About Us</Link>
-          <Link href="/#contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
+          {/* UPDATED: Absolute contact route */}
+          <Link href="/contact" className="hover:text-[#366498] transition-colors py-4">Contact</Link>
         </nav>
 
         {/* Action Buttons */}
