@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { login, register } from './auth.controller';
+import { login, register, forgotPassword, logout } from './auth.controller';
 import jwt from 'jsonwebtoken';
 
 const router = Router();
@@ -15,6 +15,14 @@ router.post('/login', async (req: Request, res: Response) => {
 
 router.post('/register', async (req: Request, res: Response) => {
   return register(req, res);
+});
+
+router.post('/forgot-password', async (req: Request, res: Response) => {
+  return forgotPassword(req, res);
+});
+
+router.post('/logout', async (req: Request, res: Response) => {
+  return logout(req, res);
 });
 
 // Authenticated user profile verification route for frontend session validation

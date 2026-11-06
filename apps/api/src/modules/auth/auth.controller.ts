@@ -6,6 +6,20 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+// Helper to set secure cookies for Cloudflare Edge Middleware
+const setAuthCookies = (res: Response, token: string) => {
+  const cookieOptions = {
+    httpOnly: false, // Must be false so the Next.js client-side can read it for fetch headers
+    secure: IS_PRODUCTION,
+    sameSite: (IS_PRODUCTION ? 'none' : 'lax') as 'none' | 'lax',
+    maxAge: 12 * 60 * 60 * 1000, // 12 hours
+  };
+  
+  res.cookie('token', token, cookieOptions);
+  res.cookie('smartcare_token', token, cookieOptions);
+};
 
 export async function login(req: Request, res: Response) {
   try {
@@ -56,6 +70,9 @@ export async function login(req: Request, res: Response) {
       { expiresIn: '12h' }
     );
 
+    // Write secure cookies directly to the browser
+    setAuthCookies(res, token);
+
     return res.status(200).json({
       token, 
       user: {
@@ -102,8 +119,19 @@ export async function register(req: Request, res: Response) {
 
     const newUser = newUserRecords[0];
 
+    // Auto-login after registration
+    const token = jwt.sign(
+      { userId: newUser.id, tenantId: 1, branchId: 1, role: newUser.role },
+      JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+    
+    // Write secure cookies
+    setAuthCookies(res, token);
+
     return res.status(201).json({
       message: 'Account created successfully',
+      token,
       user: {
         id: newUser.id,
         name: `${newUser.firstName} ${newUser.lastName}`,
@@ -119,4 +147,43 @@ export async function register(req: Request, res: Response) {
     console.error('Registration exception:', error.message);
     return res.status(500).json({ error: `Internal Server Error: ${error.message}` });
   }
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Verify if user exists in Drizzle DB
+    const userRecords = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    
+    if (userRecords && userRecords.length > 0) {
+       console.log(`[AUTH] Password reset requested for valid user: ${normalizedEmail}`);
+       // TODO: Connect external mailer here (SendGrid/Resend) to deliver the reset link
+    }
+
+    // Always return 200 to prevent email enumeration attacks
+    return res.status(200).json({
+      message: 'If an account matches that email, a password reset link has been sent.'
+    });
+  } catch (error: any) {
+    console.error('Forgot password exception:', error.message);
+    return res.status(500).json({ error: `Internal Server Error: ${error.message}` });
+  }
+}
+
+export async function logout(req: Request, res: Response) {
+  // Clear the cookies from the server side
+  res.clearCookie('token', { path: '/' });
+  res.clearCookie('smartcare_token', { path: '/' });
+  
+  return res.status(200).json({
+    success: true,
+    message: 'Logged out successfully'
+  });
 }

@@ -1,4 +1,3 @@
-//apps/web/app/dashboard/register/page.tsx
 'use client';
 
 import { useState } from 'react';
@@ -11,7 +10,8 @@ export default function RegisterPage() {
     firstName: '',
     lastName: '',
     email: '',
-    password: ''
+    password: '',
+    confirmPassword: ''
   });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -27,8 +27,18 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
+    if (!formData.email.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
     if (formData.password.length < 8) {
       setError('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match.');
       return;
     }
 
@@ -38,7 +48,12 @@ export default function RegisterPage() {
       const response = await fetch(`${API_URL}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          email: formData.email,
+          password: formData.password
+        }),
       });
 
       const data = await response.json();
@@ -138,17 +153,36 @@ export default function RegisterPage() {
               <label className="block text-xs font-bold text-gray-700 mb-1.5">Password</label>
               <input 
                 type="password" name="password" required value={formData.password} onChange={handleChange}
-                className="w-full px-4 py-3 bg-[#8BCBF0]/15 border border-[#8BCBF0]/40 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                placeholder="At least 8 characters with symbols"
+                className="w-full px-4 py-3 bg-[#8BCBF0]/15 border border-[#8BCBF0]/40 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm tracking-widest" 
+                placeholder="••••••••••••"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">Confirm Password</label>
+              <input 
+                type="password" name="confirmPassword" required value={formData.confirmPassword} onChange={handleChange}
+                className="w-full px-4 py-3 bg-[#8BCBF0]/15 border border-[#8BCBF0]/40 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm tracking-widest" 
+                placeholder="••••••••••••"
               />
             </div>
 
             <button 
               type="submit" 
               disabled={loading || success}
-              className="w-full bg-[#366498] hover:bg-[#2a4d75] text-white py-3.5 rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50 mt-2"
+              className="w-full bg-[#366498] hover:bg-[#2a4d75] text-white py-3.5 rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50 mt-2 flex justify-center items-center gap-2"
             >
-              {loading ? 'Creating Account...' : 'Register Account →'}
+              {loading ? (
+                <>
+                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Creating Account...
+                </>
+              ) : (
+                'Register Account →'
+              )}
             </button>
           </form>
 
