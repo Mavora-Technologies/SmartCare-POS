@@ -42,7 +42,7 @@ interface ReceiptData {
   subtotal: number;
   taxableBase: number;
   tax: number; // 16% VAT
-  cateringLevy: number; // 2% Levy (adapted from screenshot)
+  cateringLevy: number; // 2% Levy
   method: string;
   amountTendered?: number;
   change?: number;
@@ -112,6 +112,8 @@ export default function POSPage(): JSX.Element {
     const med = safeMedicines.find(m => String(m.id) === String(medId));
     return batch.medicineName || med?.medicineName || med?.name || `Unnamed Product`;
   };
+
+  const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
 
   const addToCart = (batch: Batch) => {
     const medId = batch.medicineId || batch.medicine_id || 1;
@@ -189,11 +191,10 @@ export default function POSPage(): JSX.Element {
     }).filter(Boolean) as CartItem[]);
   };
 
-  // Mavora Style Tax Calculations
+  // Tax Calculations
   const rawSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const cartSubtotal = isRefundMode ? -Math.abs(rawSubtotal) : rawSubtotal;
   
-  // Tax breakdown matching Mavora Coffee House receipt format
   const taxRate = 0.16;
   const levyRate = 0.02;
   const combinedRate = taxRate + levyRate;
@@ -201,7 +202,7 @@ export default function POSPage(): JSX.Element {
   const taxableBaseNet = cartSubtotal / (1 + combinedRate);
   const cartTax = taxableBaseNet * taxRate;
   const cartLevy = taxableBaseNet * levyRate;
-  const cartTotal = cartSubtotal; // Subtotal already includes taxes in typical POS setups
+  const cartTotal = cartSubtotal; 
   
   const tendered = parseFloat(amountTendered) || 0;
   const changeDue = paymentMethod === 'Cash' && tendered > cartTotal && !isRefundMode ? tendered - cartTotal : 0;
@@ -356,6 +357,7 @@ export default function POSPage(): JSX.Element {
                   const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
                   const itemPrice = parseFloat((batch.sellingPrice ?? 250).toString());
                   const isOutOfStock = qty <= 0;
+                  const imgSrc = `/${encodeURIComponent(medName)}.jpg`;
 
                   return (
                     <button
@@ -369,7 +371,17 @@ export default function POSPage(): JSX.Element {
                       }`}
                     >
                       <div className="aspect-[4/3] w-full bg-slate-50 relative overflow-hidden flex items-center justify-center shrink-0">
-                        <ImageIcon className="h-10 w-10 text-slate-200" />
+                        <img 
+                          src={imgSrc} 
+                          alt={medName} 
+                          className="object-cover w-full h-full bg-white transition-transform duration-500 group-hover:scale-105"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            if (!target.src.includes('ui-avatars.com')) {
+                              target.src = getPlaceholderImage(medName);
+                            }
+                          }}
+                        />
                         {isOutOfStock && !isRefundMode && (
                           <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] flex items-center justify-center z-10">
                             <span className="bg-red-600 text-white text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-widest shadow-sm">Out of Stock</span>
@@ -489,13 +501,12 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* RECEIPT MODAL (Matches Mavora Coffee House Reference exactly) */}
+      {/* RECEIPT MODAL */}
       {receipt && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
           
           <div className="bg-slate-100 border border-slate-300 rounded-3xl p-6 shadow-2xl w-full max-w-sm flex flex-col relative print:border-none print:shadow-none print:p-0 print:bg-white print:max-w-none print:w-auto">
             
-            {/* Toggles & Close Button (Hidden on print) */}
             <div className="flex justify-between items-center mb-6 print:hidden">
               <div className="flex bg-slate-200 p-1 rounded-lg">
                 <button onClick={() => setPaperSize('80mm')} className={`text-[10px] font-bold px-3 py-1.5 rounded-md transition-colors ${paperSize === '80mm' ? 'bg-[#1b2a4a] text-white' : 'text-slate-500'}`}>80mm Roll</button>
@@ -504,7 +515,6 @@ export default function POSPage(): JSX.Element {
               <button onClick={() => setReceipt(null)} className="text-slate-400 hover:text-slate-700 bg-white rounded-full p-1.5 shadow-sm border border-slate-200"><X className="h-5 w-5" /></button>
             </div>
 
-            {/* The Actual Receipt Content */}
             <div id="print-receipt-container" className="bg-white rounded-sm border border-slate-200 p-4 font-mono text-[11px] leading-tight text-black mx-auto overflow-hidden shadow-inner print:border-none print:shadow-none print:p-0" style={{ width: paperSize }}>
               
               <div className="text-center space-y-1 mb-4">
@@ -578,7 +588,6 @@ export default function POSPage(): JSX.Element {
               </div>
             </div>
 
-            {/* Print Controls (Hidden on print) */}
             <div className="flex gap-3 mt-6 print:hidden">
               <button onClick={() => window.print()} className="flex-1 py-3 bg-[#1b2a4a] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors">
                 <Printer className="h-4 w-4" /> Print ({paperSize})
