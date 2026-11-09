@@ -79,30 +79,24 @@ export default function DashboardPage() {
         ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') 
         : null;
       
-      const fetchOptions: RequestInit = { 
-        headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` },
-        cache: 'no-store',
-        next: { revalidate: 0 } 
-      };
-
+      // FIXED: Added AbortController timeout to prevent infinite "Syncing..." hangs
       const safeFetch = async (url: string) => {
         try {
-          const res = await fetch(url, fetchOptions);
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000); // 8-second timeout
+          
+          const res = await fetch(url, { 
+            headers: { 'x-tenant-id': '1', 'Authorization': `Bearer ${token}` },
+            cache: 'no-store',
+            signal: controller.signal 
+          });
+          
+          clearTimeout(timeoutId);
           if (!res.ok) return null;
           return await res.json();
         } catch {
-          return null;
+          return null; // Gracefully handle network failures
         }
-      };
-
-      const extractArray = (res: any) => {
-        if (!res) return [];
-        if (Array.isArray(res)) return res;
-        if (Array.isArray(res.data)) return res.data;
-        if (Array.isArray(res.sales)) return res.sales;
-        if (Array.isArray(res.transactions)) return res.transactions;
-        if (Array.isArray(res.payments)) return res.payments;
-        return [];
       };
 
       const rangeQuery = timeRange === 'This Week' ? '7D' : timeRange === 'This Month' ? '30D' : '12M';
@@ -115,6 +109,13 @@ export default function DashboardPage() {
         safeFetch('https://smartcare-flame-seven.vercel.app/api/prescriptions'),
         safeFetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches')
       ]);
+
+      const extractArray = (res: any) => {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res.data)) return res.data;
+        return [];
+      };
 
       let consolidated: DashboardData = {
         totalSales: 0,
@@ -130,7 +131,6 @@ export default function DashboardPage() {
         topSelling: []
       };
 
-      // 1. Map KPI data directly from backend (No fallbacks)
       if (kpiData) {
         consolidated.totalSales = Number(kpiData.totalSales) || 0;
         consolidated.prevTotalSales = Number(kpiData.prevTotalSales) || 0;
@@ -138,20 +138,17 @@ export default function DashboardPage() {
         consolidated.activePrescriptions = Number(kpiData.activePrescriptions) || 0;
         consolidated.totalPrescriptions = Number(kpiData.totalPrescriptions) || 1;
         consolidated.lowStockItems = Number(kpiData.lowStockItems) || 0;
-        consolidated.totalStockItems = Number(kpiData.totalStockItems) || 1;
         
-        if (kpiData.trendData && Array.isArray(kpiData.trendData)) {
-          consolidated.trendData = kpiData.trendData;
-        }
-        if (kpiData.topSelling && Array.isArray(kpiData.topSelling)) {
-          consolidated.topSelling = kpiData.topSelling;
-        }
+        if (kpiData.trendData && Array.isArray(kpiData.trendData)) consolidated.trendData = kpiData.trendData;
+        if (kpiData.topSelling && Array.isArray(kpiData.topSelling)) consolidated.topSelling = kpiData.topSelling;
+        if (kpiData.stockAlerts && Array.isArray(kpiData.stockAlerts)) consolidated.stockAlerts = kpiData.stockAlerts;
       }
 
-      // 2. Map Recent Transactions
       let salesRaw = extractArray(payData);
       if (salesRaw.length === 0) salesRaw = extractArray(txRecent);
       if (salesRaw.length === 0) salesRaw = extractArray(txAll);
+      if (kpiData?.recentTransactions) salesRaw = kpiData.recentTransactions;
+      
       salesRaw = salesRaw.sort((a: any, b: any) => new Date(b.createdAt || b.created_at || 0).getTime() - new Date(a.createdAt || a.created_at || 0).getTime());
 
       if (salesRaw.length > 0) {
@@ -170,21 +167,17 @@ export default function DashboardPage() {
         }
       }
 
-      // 3. Fallback metrics calculation ONLY if backend didn't provide them
-      if (consolidated.activePrescriptions === 0 && Array.isArray(rxData)) {
+      if (consolidated.activePrescriptions === 0) {
         const rxs = extractArray(rxData);
-        consolidated.activePrescriptions = rxs.filter((r: any) => 
-          r.status === 'PENDING_VERIFICATION' || r.status === 'VERIFIED' || r.status === 'PENDING'
-        ).length;
+        consolidated.activePrescriptions = rxs.filter((r: any) => ['PENDING_VERIFICATION', 'VERIFIED', 'PENDING'].includes(r.status)).length;
         consolidated.totalPrescriptions = rxs.length || 1;
       }
 
-      if (consolidated.lowStockItems === 0 && Array.isArray(invData)) {
+      if (consolidated.lowStockItems === 0 && consolidated.stockAlerts.length === 0) {
         const batches = extractArray(invData);
-        const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15);
+        const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 20);
         consolidated.lowStockItems = lowBatches.length;
         consolidated.totalStockItems = batches.length || 1;
-        
         consolidated.stockAlerts = lowBatches.slice(0, 5).map((b: any) => ({
           id: b.id,
           medicineName: b.medicineName || b.name || `Batch #${b.batchNumber || b.id}`,
@@ -204,7 +197,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchDashboardData();
-    const interval = setInterval(fetchDashboardData, 15000); 
+    const interval = setInterval(fetchDashboardData, 30000); 
     const handleFocus = () => fetchDashboardData();
     window.addEventListener('focus', handleFocus);
     
@@ -215,14 +208,12 @@ export default function DashboardPage() {
   }, [timeRange]);
 
   const trendList = data.trendData || [];
-  const maxSales = Math.max(...trendList.map(d => Number(d.sales)), 100); // Floor max at 100 to prevent divide by zero
+  const maxSales = Math.max(...trendList.map(d => Number(d.sales) || 0), 100); 
 
-  // Live Metric Formulas
   const rxFillRate = Math.min(100, Math.round(((data.totalPrescriptions - data.activePrescriptions) / (data.totalPrescriptions || 1)) * 100));
   const stockHealthRate = Math.max(0, Math.round(((data.totalStockItems - data.lowStockItems) / (data.totalStockItems || 1)) * 100));
-  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 1)) * 100)); 
+  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100)); 
 
-  // Genuine Trend Comparisons
   const salesTrendPct = data.prevTotalSales > 0 ? ((data.totalSales - data.prevTotalSales) / data.prevTotalSales) * 100 : 0;
   const salesTrendStr = data.totalSales === 0 && data.prevTotalSales === 0 ? 'No Data' : `${salesTrendPct >= 0 ? '↑ +' : '↓ '}${salesTrendPct.toFixed(1)}%`;
 
@@ -274,13 +265,12 @@ export default function DashboardPage() {
   return (
     <div className="w-full bg-[#f4f7f6] min-h-screen p-4 sm:p-6 lg:p-8 font-sans">
       
-      {/* Top Navigation / Header Area */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Welcome Back, {userName}!</h1>
           <p className="text-sm text-gray-500 mt-1">Here's what's happening at your pharmacy today.</p>
         </div>
-        
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2 bg-white px-4 py-2.5 rounded-xl shadow-sm border border-gray-100">
             <Calendar className="w-4 h-4 text-gray-400" />
@@ -290,11 +280,9 @@ export default function DashboardPage() {
               {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
             </span>
           </div>
-          
-          <div className="flex items-center gap-2 bg-white px-4 py-2.5 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors">
+          <div className="flex items-center gap-2 bg-white px-4 py-2.5 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:bg-gray-50">
             <span className="text-xs font-bold text-gray-700 flex flex-col">
-              <span>Main Branch</span>
-              <span className="text-[10px] text-gray-400 font-normal">Nairobi</span>
+              <span>Main Branch</span><span className="text-[10px] text-gray-400 font-normal">Nairobi</span>
             </span>
             <ChevronDown className="w-4 h-4 text-gray-400 ml-2" />
           </div>
@@ -303,32 +291,25 @@ export default function DashboardPage() {
 
       {isOffline && (
         <div className="mb-6 bg-red-50 border border-red-100 text-red-600 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3">
-          <AlertTriangle className="w-4 h-4" />
-          Live connection degraded. Displaying cached metrics.
+          <AlertTriangle className="w-4 h-4" /> Live connection degraded. Displaying cached metrics.
         </div>
       )}
 
-      {/* Circular Progress Gauges & Revenue Area Chart */}
+      {/* Circular Gauges */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
         <CircleGauge title="Rx Fill Rate" percentage={rxFillRate} colorClass="text-blue-500" strokeClass="text-blue-500" trend={salesTrendStr} />
         <CircleGauge title="Stock Health" percentage={stockHealthRate} colorClass="text-amber-500" strokeClass="text-amber-500" trend={salesTrendStr} />
         <CircleGauge title="OTC Ratio" percentage={otcRate} colorClass="text-pink-500" strokeClass="text-pink-500" trend={salesTrendStr} />
         
-        {/* Total Revenue SVG Area Chart */}
+        {/* Total Revenue SVG Chart */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col">
           <div className="flex justify-between items-start mb-2 relative z-10">
             <div>
               <h3 className="text-[12px] font-black text-[#071321]">Total Revenue</h3>
               <p className="text-2xl font-black text-gray-900 mt-1">KES {loading ? '...' : data.totalSales.toLocaleString()}</p>
             </div>
-            <select 
-              value={timeRange}
-              onChange={(e: any) => setTimeRange(e.target.value)}
-              className="text-[10px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-2 py-1 outline-none cursor-pointer"
-            >
-              <option value="This Week">This Week</option>
-              <option value="This Month">This Month</option>
-              <option value="This Year">This Year</option>
+            <select value={timeRange} onChange={(e: any) => setTimeRange(e.target.value)} className="text-[10px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-2 py-1 outline-none cursor-pointer">
+              <option value="This Week">This Week</option><option value="This Month">This Month</option><option value="This Year">This Year</option>
             </select>
           </div>
           
@@ -336,7 +317,7 @@ export default function DashboardPage() {
             {loading ? (
               <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold animate-pulse">Syncing...</div>
             ) : trendList.length <= 1 ? (
-              <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold">Not enough data to chart</div>
+              <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold">No data to chart</div>
             ) : (
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
                 <path d={generateAreaPath()} fill="url(#gradient)" className="transition-all duration-1000 ease-out" />
@@ -349,26 +330,20 @@ export default function DashboardPage() {
                 </defs>
               </svg>
             )}
-            
-            {/* Grid lines background */}
             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
-              {[1,2,3,4].map(i => (
-                <div key={i} className="w-full border-t border-gray-100 opacity-50"></div>
-              ))}
+              {[1,2,3,4].map(i => <div key={i} className="w-full border-t border-gray-100 opacity-50"></div>)}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Middle Section: Bar Chart & Quick Actions */}
+      {/* Bar Chart & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        
-        {/* Sales Overview Chart (Bar Chart) */}
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-base font-bold text-gray-900">Sales Overview</h2>
             <div className="flex items-center gap-4 text-xs font-bold">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Sales (KES)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Sales</span>
               <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#cbd5e1]"></span>Bills</span>
             </div>
           </div>
@@ -385,7 +360,7 @@ export default function DashboardPage() {
             {loading ? (
               <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10 animate-pulse">Loading...</div>
             ) : trendList.length === 0 ? (
-              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10">No sales data recorded for this period.</div>
+              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10">No sales recorded.</div>
             ) : (
               trendList.map((item, idx) => {
                 const salesH = Math.max(Math.round((Number(item.sales) / maxSales) * 100), 1);
@@ -434,7 +409,7 @@ export default function DashboardPage() {
       {/* Bottom Section: Tables Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* Top Selling Medicines */}
+        {/* Top Selling */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col">
           <div className="flex justify-between items-center mb-5">
             <h2 className="text-sm font-bold text-gray-900">Top Selling Medicines</h2>
@@ -444,7 +419,6 @@ export default function DashboardPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase">
-                  <th className="pb-3 font-medium w-8">#</th>
                   <th className="pb-3 font-medium">Medicine</th>
                   <th className="pb-3 font-medium text-center">Sold</th>
                   <th className="pb-3 font-medium text-right">Revenue</th>
@@ -452,19 +426,13 @@ export default function DashboardPage() {
               </thead>
               <tbody className="text-xs font-semibold">
                 {loading ? (
-                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                 ) : data.topSelling.length === 0 ? (
-                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 font-medium">No sales recorded yet.</td></tr>
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400">No sales recorded.</td></tr>
                 ) : (
                   data.topSelling.map((med, idx) => (
                     <tr key={med.id || idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
-                      <td className="py-3 text-gray-500">{idx + 1}</td>
-                      <td className="py-3 text-gray-900 flex items-center gap-2">
-                        <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden shrink-0">
-                          {med.img ? <img src={med.img} alt={med.name} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-blue-100 text-blue-500 flex items-center justify-center text-[10px]">{med.name.charAt(0)}</div>}
-                        </div>
-                        <span className="truncate max-w-[100px] sm:max-w-[120px]">{med.name}</span>
-                      </td>
+                      <td className="py-3 text-gray-900 truncate max-w-[150px]">{med.name}</td>
                       <td className="py-3 text-center text-gray-600">{med.sold}</td>
                       <td className="py-3 text-right text-gray-900 font-bold">KES {Number(med.rev).toLocaleString()}</td>
                     </tr>
@@ -494,11 +462,11 @@ export default function DashboardPage() {
                 {loading ? (
                   <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                 ) : data.stockAlerts.length === 0 ? (
-                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 font-medium">Inventory optimal.</td></tr>
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400">Inventory optimal.</td></tr>
                 ) : (
                   data.stockAlerts.map((alert) => (
                     <tr key={alert.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
-                      <td className="py-3 text-gray-900 truncate max-w-[120px]">{alert.medicineName}</td>
+                      <td className="py-3 text-gray-900 truncate max-w-[150px]">{alert.medicineName}</td>
                       <td className="py-3 text-center text-gray-600">{alert.currentQuantity}</td>
                       <td className="py-3 text-right">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${alert.status === 'Out of Stock' ? 'bg-red-50 text-red-600' : 'bg-orange-50 text-orange-600'}`}>
@@ -514,40 +482,38 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Sales */}
-        <div className="flex flex-col gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex-1 flex flex-col">
-            <div className="flex justify-between items-center mb-5">
-              <h2 className="text-sm font-bold text-gray-900">Recent Sales</h2>
-              <Link href="/dashboard/payments" className="text-xs font-bold text-[#10b981] hover:underline">View All</Link>
-            </div>
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase">
-                    <th className="pb-3 font-medium">Receipt</th>
-                    <th className="pb-3 font-medium text-center">Type</th>
-                    <th className="pb-3 font-medium text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="text-xs font-semibold">
-                  {loading ? (
-                    <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
-                  ) : data.recentTransactions.length === 0 ? (
-                    <tr><td colSpan={3} className="py-4 text-center text-gray-400 font-medium">No recent sales.</td></tr>
-                  ) : (
-                    data.recentTransactions.slice(0, 5).map((tx) => (
-                      <tr key={tx.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
-                        <td className="py-3 text-gray-500 font-mono text-[11px] truncate max-w-[80px]">{tx.receiptNumber}</td>
-                        <td className="py-3 text-center">
-                          <span className="text-[9px] font-black uppercase tracking-wider bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{tx.paymentMethod}</span>
-                        </td>
-                        <td className="py-3 text-right text-gray-900 font-bold">KES {parseFloat(tx.totalAmount.toString()).toLocaleString()}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col">
+          <div className="flex justify-between items-center mb-5">
+            <h2 className="text-sm font-bold text-gray-900">Recent Sales</h2>
+            <Link href="/dashboard/payments" className="text-xs font-bold text-[#10b981] hover:underline">View All</Link>
+          </div>
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase">
+                  <th className="pb-3 font-medium">Receipt</th>
+                  <th className="pb-3 font-medium text-center">Type</th>
+                  <th className="pb-3 font-medium text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="text-xs font-semibold">
+                {loading ? (
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
+                ) : data.recentTransactions.length === 0 ? (
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400">No recent sales.</td></tr>
+                ) : (
+                  data.recentTransactions.slice(0, 5).map((tx) => (
+                    <tr key={tx.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
+                      <td className="py-3 text-gray-500 font-mono text-[11px] truncate max-w-[80px]">{tx.receiptNumber}</td>
+                      <td className="py-3 text-center">
+                        <span className="text-[9px] font-black uppercase tracking-wider bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{tx.paymentMethod}</span>
+                      </td>
+                      <td className="py-3 text-right text-gray-900 font-bold">KES {parseFloat(tx.totalAmount.toString()).toLocaleString()}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
 
