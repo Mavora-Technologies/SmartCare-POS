@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Clock, Plus, Loader2, CheckCircle2, User, ShieldCheck, X } from 'lucide-react';
 
 interface Shift {
   id: number;
@@ -60,8 +61,6 @@ export default function ShiftsPage() {
     if (storedUser) {
       try {
         const userObj = JSON.parse(storedUser);
-        const fName = userObj.firstName || userObj.name?.split(' ')[0] || 'Unknown';
-        const lName = userObj.lastName || userObj.name?.split(' ').slice(1).join(' ') || '';
         const fullName = userObj.firstName && userObj.lastName 
           ? `${userObj.firstName} ${userObj.lastName}` 
           : (userObj.name || 'Unknown User');
@@ -102,7 +101,7 @@ export default function ShiftsPage() {
       setOpeningCash('');
       fetchShifts();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to start shift');
     } finally {
       setIsSubmitting(false);
     }
@@ -119,7 +118,7 @@ export default function ShiftsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-tenant-id': '1' },
         body: JSON.stringify({ 
-          userId: currentUser.id, // Captures the ID of the person (admin or self) actually closing it
+          userId: currentUser.id, 
           actualCash: parseFloat(actualCash),
           notes: reconciliationNotes
         }),
@@ -134,200 +133,269 @@ export default function ShiftsPage() {
       setActiveShift(null);
       fetchShifts();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to end shift');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const safeShifts = Array.isArray(shifts) ? shifts : [];
-
-  // Simulate expected cash for the UI before submission (Opening + KES 15,000 in mock sales)
   const simulatedExpectedCash = activeShift ? parseFloat(activeShift.openingCash) + 15000 : 0;
   const currentVariance = actualCash ? parseFloat(actualCash) - simulatedExpectedCash : 0;
 
   return (
-    <div className="w-full space-y-6 sm:space-y-8 animate-fadeIn">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 bg-white p-6 sm:p-8 lg:p-10 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Cashier Shifts</h1>
-          <p className="text-sm sm:text-base text-gray-500 mt-1.5">Monitor active registers and clock-ins.</p>
-        </div>
-        <button 
-          onClick={() => { setError(''); setStartModalOpen(true); }}
-          className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm sm:text-base font-bold rounded-xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"
-        >
-          <span>⏱️</span> Start New Shift
-        </button>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-xl shadow-sm">
-          <p className="text-sm font-bold text-red-700">{error}</p>
-        </div>
-      )}
-
-      <div className="bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center text-gray-500 font-medium animate-pulse">Syncing shift data...</div>
-        ) : safeShifts.length === 0 ? (
-          <div className="p-12 sm:p-20 text-center flex flex-col items-center justify-center">
-            <span className="text-5xl opacity-50 mb-4">📭</span>
-            <h3 className="text-xl font-bold text-gray-900">No shifts recorded</h3>
-            <p className="text-sm text-gray-500 mt-2">Start a new shift to open the register.</p>
+    <div className="w-full min-h-[100dvh] bg-slate-50 overflow-x-hidden">
+      <div className="max-w-[1920px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10 space-y-6 sm:space-y-8 lg:space-y-10">
+        
+        {/* Responsive Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 sm:p-8 lg:p-10 rounded-2xl lg:rounded-3xl shadow-sm border border-slate-100">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3 truncate">
+              <div className="p-2.5 sm:p-3 bg-blue-100 rounded-xl sm:rounded-2xl text-blue-600 shrink-0">
+                <Clock className="h-6 w-6 sm:h-7 sm:w-7 lg:h-8 lg:w-8" />
+              </div>
+              <span className="truncate">Shift Management</span>
+            </h2>
+            <p className="mt-2 text-sm sm:text-base lg:text-lg text-slate-500 font-medium max-w-3xl">
+              Track cashier shift schedules, active hours, opening cash, and reconciliation summaries.
+            </p>
           </div>
-        ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[800px]">
-              <thead>
-                <tr className="bg-gray-50/80 border-b border-gray-100">
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">User</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Time (In - Out)</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Opening Cash</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Variance</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {safeShifts.map((shift) => (
-                  <tr key={shift.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-5">
-                      <p className="font-bold text-gray-900">{shift.userName}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">ID: {shift.userId}</p>
-                    </td>
-                    <td className="px-6 py-5">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold shadow-sm ${
-                        shift.status === 'active' ? 'bg-[#CBEBD0] text-[#4d9921] border border-[#62C02A]/20' : 'bg-gray-100 text-gray-600 border border-gray-200'
-                      }`}>
-                        {shift.status === 'active' ? '🟢 Active' : '⚪ Closed'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-5 text-sm text-gray-700">
-                      <div className="font-medium">{new Date(shift.startTime).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</div>
-                      {shift.endTime && <div className="text-gray-500 text-xs mt-1">out: {new Date(shift.endTime).toLocaleTimeString([], { timeStyle: 'short' })}</div>}
-                    </td>
-                    <td className="px-6 py-5 text-sm font-medium text-gray-900">
-                      KES {parseFloat(shift.openingCash).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-5 text-sm font-medium">
-                      {shift.status === 'closed' ? (
-                        <span className={parseFloat(shift.variance || '0') < 0 ? 'text-red-600' : 'text-green-600'}>
-                          KES {parseFloat(shift.variance || '0').toLocaleString()}
-                        </span>
-                      ) : '-'}
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      {/* Check if the user owns the shift OR is an administrator */}
-                      {shift.status === 'active' && (String(currentUser.id) === String(shift.userId) || currentUser.role.includes('admin')) && (
-                        <button 
-                          onClick={() => { setActiveShift(shift); setEndModalOpen(true); }}
-                          className="inline-flex items-center justify-center px-4 py-2 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 hover:border-[#366498] rounded-xl text-xs font-bold transition-all shadow-sm"
-                        >
-                          Clock Out
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="shrink-0 mt-2 sm:mt-0 w-full sm:w-auto">
+            <button 
+              onClick={() => { setError(''); setStartModalOpen(true); }}
+              className="flex items-center justify-center w-full sm:w-auto rounded-xl sm:rounded-2xl bg-blue-600 px-5 sm:px-6 py-3.5 sm:py-4 text-sm sm:text-base font-bold text-white shadow-sm hover:bg-blue-500 hover:shadow-md transition-all active:scale-[0.98] touch-manipulation"
+            >
+              <Plus className="mr-2 h-5 w-5" /> Start New Shift
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-xl shadow-sm">
+            <p className="text-sm font-bold text-red-700">{error}</p>
           </div>
         )}
-      </div>
 
-      {isStartModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h3 className="text-lg font-black text-gray-900">Start Cashier Shift</h3>
-              <button onClick={() => setStartModalOpen(false)} className="text-gray-400 hover:text-gray-700">✕</button>
+        {/* Content Area */}
+        {loading ? (
+          <div className="flex justify-center items-center h-[50vh] w-full bg-white rounded-2xl lg:rounded-3xl shadow-sm ring-1 ring-slate-200">
+            <Loader2 className="h-10 w-10 lg:h-12 lg:w-12 animate-spin text-blue-600" />
+          </div>
+        ) : safeShifts.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-[50vh] bg-white rounded-2xl lg:rounded-3xl shadow-sm ring-1 ring-slate-200 text-slate-500 p-6 text-center">
+            <div className="h-20 w-20 lg:h-24 lg:w-24 bg-slate-50 rounded-full flex items-center justify-center mb-4 lg:mb-6 shadow-inner border border-slate-100">
+              <Clock className="h-10 w-10 lg:h-12 lg:w-12 text-slate-300" />
             </div>
-            <form onSubmit={handleStartShift} className="p-6 space-y-5">
-              <div>
-                <label htmlFor="openingCash" className="block text-xs font-bold text-gray-700 mb-2">Opening Till Cash (KES)</label>
-                <input 
-                  id="openingCash"
-                  name="openingCash"
-                  type="number" step="0.01" required value={openingCash} onChange={(e) => setOpeningCash(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498]" 
-                />
+            <p className="text-lg lg:text-xl font-bold text-slate-700">No shifts recorded yet</p>
+            <p className="mt-2 text-sm lg:text-base text-slate-400">Start a new shift using the button above!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 lg:gap-8 w-full">
+            {safeShifts.map((shift) => (
+              <div key={shift.id} className="bg-white rounded-2xl lg:rounded-3xl shadow-sm ring-1 ring-slate-200 overflow-hidden hover:shadow-lg transition-all flex flex-col h-full">
+                <div className="p-5 sm:p-6 lg:p-8 flex-1">
+                  <div className="flex justify-between items-start mb-5 sm:mb-6">
+                    <div className="p-3 sm:p-4 bg-blue-50 text-blue-600 rounded-xl lg:rounded-2xl shrink-0">
+                      <User className="h-6 w-6 lg:h-7 lg:w-7" />
+                    </div>
+                    <span className={`inline-flex items-center rounded-lg px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm font-bold ring-1 ring-inset ${
+                      shift.status === 'active' ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-slate-100 text-slate-600 ring-slate-500/20'
+                    }`}>
+                      {shift.status === 'active' ? '🟢 Active' : '⚪ Closed'}
+                    </span>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-1 truncate">{shift.userName}</h3>
+                  <p className="text-xs sm:text-sm font-mono text-slate-400 mb-5 truncate">User ID: {shift.userId}</p>
+                  
+                  <div className="space-y-3 sm:space-y-4 text-sm sm:text-base text-slate-600 pt-2 border-t border-slate-100">
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-slate-500">Started:</span>
+                      <span className="font-bold text-slate-900">
+                        {new Date(shift.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="font-semibold text-slate-500">Opening Cash:</span>
+                      <span className="font-black text-blue-600">KES {parseFloat(shift.openingCash).toLocaleString()}</span>
+                    </div>
+                    {shift.status === 'closed' && (
+                      <div className="flex justify-between items-center">
+                        <span className="font-semibold text-slate-500">Variance:</span>
+                        <span className={`font-bold ${parseFloat(shift.variance || '0') < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                          KES {parseFloat(shift.variance || '0').toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5 shrink-0">
+                  {shift.status === 'active' && (String(currentUser.id) === String(shift.userId) || currentUser.role.includes('admin')) ? (
+                    <button 
+                      onClick={() => { setActiveShift(shift); setEndModalOpen(true); }}
+                      className="w-full py-3 bg-red-50 text-red-600 hover:bg-red-100 font-bold rounded-xl text-sm sm:text-base transition-colors shadow-sm"
+                    >
+                      Clock Out / Reconcile
+                    </button>
+                  ) : (
+                    <div className="text-center text-xs sm:text-sm text-slate-400 font-bold py-2">
+                      {shift.status === 'active' ? 'Shift In Progress' : 'Shift Completed'}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setStartModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl">Cancel</button>
-                <button type="submit" disabled={isSubmitting} className="px-5 py-2.5 bg-[#62C02A] text-white text-sm font-bold rounded-xl disabled:opacity-50">
-                  {isSubmitting ? 'Clocking In...' : 'Clock In'}
+            ))}
+          </div>
+        )}
+
+        {/* Start Shift Modal */}
+        {isStartModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto">
+            <div className="bg-white w-full max-w-md lg:max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto">
+              
+              <div className="flex items-center justify-between p-5 sm:p-6 lg:p-8 border-b border-slate-100 bg-white sticky top-0 z-10">
+                <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-3">
+                  <Clock className="h-6 w-6 text-blue-600" /> Start Cashier Shift
+                </h3>
+                <button 
+                  onClick={() => setStartModalOpen(false)} 
+                  className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-full transition-colors"
+                >
+                  <X className="h-6 w-6" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {isEndModalOpen && activeShift && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <h3 className="text-lg font-black text-gray-900">Close Register & Reconcile</h3>
-              <button onClick={() => setEndModalOpen(false)} className="text-gray-400 hover:text-gray-700">✕</button>
-            </div>
-            
-            <div className="p-6 bg-gray-50 border-b border-gray-100 grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs font-bold text-gray-500 uppercase">Opening Cash</p>
-                <p className="text-lg font-bold text-gray-900">KES {parseFloat(activeShift.openingCash).toLocaleString()}</p>
-              </div>
-              <div>
-                <p className="text-xs font-bold text-gray-500 uppercase">Expected Closing Cash</p>
-                <p className="text-lg font-bold text-[#366498]">KES {simulatedExpectedCash.toLocaleString()}</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleEndShift} className="p-6 space-y-5">
-              <div>
-                <label htmlFor="actualCash" className="block text-xs font-bold text-gray-700 mb-2">Actual Physical Cash Count (KES)</label>
-                <input 
-                  id="actualCash"
-                  name="actualCash"
-                  type="number" step="0.01" required value={actualCash} onChange={(e) => setActualCash(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-lg font-medium text-gray-900 focus:ring-2 focus:ring-[#366498]" 
-                />
-              </div>
-
-              {actualCash && (
-                <div className={`p-4 rounded-xl border ${currentVariance < 0 ? 'bg-red-50 border-red-200' : currentVariance > 0 ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'}`}>
-                  <p className="text-sm font-bold text-gray-700">Variance: 
-                    <span className={`ml-2 ${currentVariance < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      KES {currentVariance.toLocaleString()}
-                    </span>
-                  </p>
-                </div>
-              )}
-
-              {currentVariance !== 0 && actualCash && (
+              <form onSubmit={handleStartShift} className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
                 <div>
-                  <label htmlFor="reconciliationNotes" className="block text-xs font-bold text-gray-700 mb-2">Reconciliation Notes (Required for variance)</label>
-                  <textarea 
-                    id="reconciliationNotes"
-                    name="reconciliationNotes"
-                    required={currentVariance !== 0}
-                    value={reconciliationNotes} onChange={(e) => setReconciliationNotes(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498]" 
-                    rows={2} placeholder="Explain the cash variance..."
+                  <label htmlFor="openingCash" className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Opening Till Cash (KES)</label>
+                  <input 
+                    id="openingCash"
+                    name="openingCash"
+                    required 
+                    type="number" 
+                    step="0.01"
+                    value={openingCash} 
+                    onChange={e => setOpeningCash(e.target.value)} 
+                    placeholder="e.g. 5000"
+                    className="w-full rounded-xl sm:rounded-2xl border border-slate-200 py-3 sm:py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm sm:text-base shadow-sm placeholder:text-slate-400" 
                   />
                 </div>
-              )}
 
-              <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setEndModalOpen(false)} className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl">Cancel</button>
-                <button type="submit" disabled={isSubmitting} className="px-5 py-2.5 bg-[#366498] text-white text-sm font-bold rounded-xl disabled:opacity-50">
-                  {isSubmitting ? 'Processing...' : 'Confirm & Clock Out'}
+                <div className="pt-6 border-t border-slate-100 mt-8 flex flex-col sm:flex-row justify-end gap-3 sm:gap-4">
+                  <button 
+                    type="button" 
+                    onClick={() => setStartModalOpen(false)} 
+                    className="w-full sm:w-auto px-6 py-3.5 sm:py-3 text-sm sm:text-base font-bold text-slate-700 hover:bg-slate-100 rounded-xl sm:rounded-2xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={isSubmitting}
+                    className="w-full sm:w-auto px-6 py-3.5 sm:py-3 text-sm sm:text-base font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shadow-md shadow-blue-600/20 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="mr-2 h-5 w-5" /> {isSubmitting ? 'Clocking In...' : 'Clock In'}
+                  </button>
+                </div>
+              </form>
+
+            </div>
+          </div>
+        )}
+
+        {/* End Shift / Reconcile Modal */}
+        {isEndModalOpen && activeShift && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto">
+            <div className="bg-white w-full max-w-md lg:max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto">
+              
+              <div className="flex items-center justify-between p-5 sm:p-6 lg:p-8 border-b border-slate-100 bg-white sticky top-0 z-10">
+                <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-3">
+                  <Clock className="h-6 w-6 text-blue-600" /> Close Register & Reconcile
+                </h3>
+                <button 
+                  onClick={() => setEndModalOpen(false)} 
+                  className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-full transition-colors"
+                >
+                  <X className="h-6 w-6" />
                 </button>
               </div>
-            </form>
+
+              <div className="p-5 sm:p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-500 uppercase">Opening Cash</p>
+                  <p className="text-lg font-bold text-slate-900">KES {parseFloat(activeShift.openingCash).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-500 uppercase">Expected Closing Cash</p>
+                  <p className="text-lg font-bold text-blue-600">KES {simulatedExpectedCash.toLocaleString()}</p>
+                </div>
+              </div>
+
+              <form onSubmit={handleEndShift} className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
+                <div>
+                  <label htmlFor="actualCash" className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Actual Physical Cash Count (KES)</label>
+                  <input 
+                    id="actualCash"
+                    name="actualCash"
+                    required 
+                    type="number" 
+                    step="0.01"
+                    value={actualCash} 
+                    onChange={e => setActualCash(e.target.value)}
+                    placeholder="Enter counted cash..."
+                    className="w-full rounded-xl sm:rounded-2xl border border-slate-200 py-3 sm:py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm sm:text-base shadow-sm placeholder:text-slate-400" 
+                  />
+                </div>
+
+                {actualCash && (
+                  <div className={`p-4 rounded-xl border ${currentVariance < 0 ? 'bg-red-50 border-red-200' : currentVariance > 0 ? 'bg-green-50 border-green-200' : 'bg-slate-50 border-slate-200'}`}>
+                    <p className="text-sm font-bold text-slate-700">Variance: 
+                      <span className={`ml-2 ${currentVariance < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                        KES {currentVariance.toLocaleString()}
+                      </span>
+                    </p>
+                  </div>
+                )}
+
+                {currentVariance !== 0 && actualCash && (
+                  <div>
+                    <label htmlFor="reconciliationNotes" className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Reconciliation Notes (Required for variance)</label>
+                    <textarea 
+                      id="reconciliationNotes"
+                      name="reconciliationNotes"
+                      required={currentVariance !== 0}
+                      value={reconciliationNotes} 
+                      onChange={e => setReconciliationNotes(e.target.value)}
+                      className="w-full rounded-xl sm:rounded-2xl border border-slate-200 py-3 px-4 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
+                      rows={2} 
+                      placeholder="Explain the cash variance..."
+                    />
+                  </div>
+                )}
+
+                <div className="pt-6 border-t border-slate-100 mt-8 flex flex-col sm:flex-row justify-end gap-3 sm:gap-4">
+                  <button 
+                    type="button" 
+                    onClick={() => setEndModalOpen(false)} 
+                    className="w-full sm:w-auto px-6 py-3.5 sm:py-3 text-sm sm:text-base font-bold text-slate-700 hover:bg-slate-100 rounded-xl sm:rounded-2xl transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={isSubmitting}
+                    className="w-full sm:w-auto px-6 py-3.5 sm:py-3 text-sm sm:text-base font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors shadow-md shadow-blue-600/20 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="mr-2 h-5 w-5" /> {isSubmitting ? 'Processing...' : 'Confirm & Clock Out'}
+                  </button>
+                </div>
+              </form>
+
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+      </div>
     </div>
   );
 }
