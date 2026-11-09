@@ -60,16 +60,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // SECURE LOGOUT HANDLER
   const handleLogout = () => {
-    // 1. Clear LocalStorage
     localStorage.removeItem('token');
     localStorage.removeItem('smartcare_token');
     localStorage.removeItem('smartcare_user');
     
-    // 2. Clear Edge Middleware Cookies
     document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
     document.cookie = 'smartcare_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
     
-    // 3. Force Redirect to Login
     router.replace('/login');
   };
 
@@ -80,20 +77,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
         
-        // STATE A: No Token found client-side
         if (!token) {
           handleLogout();
           return;
         }
 
-        // Sync token to cookie for Next.js Middleware edge protection
         document.cookie = `smartcare_token=${token}; path=/; max-age=43200; SameSite=Lax; ${window.location.protocol === 'https:' ? 'Secure' : ''}`;
 
         const cachedUserStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
         let userData: AuthProfile | null = null;
         let isNetworkError = false;
 
-        // Verify session cryptographically with backend
         try {
           const res = await fetch('https://smartcare-flame-seven.vercel.app/api/auth/me', {
             headers: { 'x-tenant-id': '1' },
@@ -103,31 +97,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             userData = await res.json();
             localStorage.setItem('smartcare_user', JSON.stringify(userData));
           } else if (res.status === 401 || res.status === 403) {
-            // STATE C: Token expired or forged
-            console.error('Session expired or invalid. Enforcing logout.');
             handleLogout();
             return;
           }
         } catch (fetchErr) {
-          console.warn('Backend reachable check failed. Assuming network error.');
           isNetworkError = true;
         }
 
-        // STATE F: Network Error Fallback (Only if previously validated cached user exists)
         if (!userData && isNetworkError && cachedUserStr) {
           try {
             userData = JSON.parse(cachedUserStr);
           } catch (e) {}
         }
 
-        // NO FALLBACKS ALLOWED. If we cannot establish user identity, kill session.
         if (!userData) {
           setAuthError("Unable to verify secure session. Please sign in again.");
           setTimeout(handleLogout, 3000);
           return;
         }
         
-        // Populate Secure Context
         if (isMounted && userData) {
           setProfile(userData);
           const fName = userData.firstName || userData.name?.split(' ')[0] || 'Pharmacy';
@@ -139,7 +127,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
         }
       } catch (error: any) {
-        console.error('Critical auth check failure:', error.message);
         handleLogout();
       } finally {
         if (isMounted) setLoadingAuth(false);
@@ -150,18 +137,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => { isMounted = false; };
   }, []);
 
-  // STATE D: Professional Authentication Shield
   if (loadingAuth || authError) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center flex-col gap-5 w-full">
         {!authError ? (
           <>
-            <div className="w-12 h-12 border-4 border-[#366498] border-t-transparent rounded-full animate-spin shadow-sm"></div>
+            <div className="w-12 h-12 border-4 border-[#0052FF] border-t-transparent rounded-full animate-spin shadow-sm"></div>
             <p className="text-gray-600 font-bold text-sm tracking-wide">Securing Pharmacy Session...</p>
           </>
         ) : (
           <>
-            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-xl">!</div>
+            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-xl font-bold">!</div>
             <p className="text-red-600 font-bold text-sm tracking-wide">{authError}</p>
           </>
         )}
@@ -170,15 +156,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex w-full overflow-x-hidden">
+    <div className="min-h-screen bg-[#f4f7fa] flex w-full overflow-x-hidden font-sans">
       {mobileMenuOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity" onClick={() => setMobileMenuOpen(false)} />
       )}
 
       <Sidebar mobileMenuOpen={mobileMenuOpen} setMobileMenuOpen={setMobileMenuOpen} />
 
-      <main className="flex-1 lg:ml-[280px] flex flex-col min-h-screen w-full">
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm w-full transition-all">
+      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen w-full">
+        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm w-full">
           <div className="flex items-center gap-4">
             <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -199,11 +185,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <p className="text-xs text-gray-500 font-bold capitalize">{userRole}</p>
               </div>
               
-              <div className="w-10 h-10 rounded-full bg-[#366498] flex items-center justify-center text-sm font-black text-white shadow-sm flex-shrink-0 cursor-pointer hover:bg-[#2a4d75] transition-colors">
+              <div className="w-10 h-10 rounded-full bg-[#0052FF] flex items-center justify-center text-sm font-black text-white shadow-sm flex-shrink-0">
                 {userInitials}
               </div>
 
-              {/* LOGOUT BUTTON */}
               <button 
                 onClick={handleLogout}
                 className="ml-2 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
@@ -217,7 +202,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto bg-gray-50 p-4 sm:p-6 lg:p-8 w-full max-w-full">
+        <div className="flex-1 overflow-y-auto bg-[#f4f7fa] p-4 sm:p-6 lg:p-8 w-full max-w-full">
           {children}
         </div>
       </main>
