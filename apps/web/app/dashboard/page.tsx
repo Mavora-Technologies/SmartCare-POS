@@ -166,7 +166,6 @@ export default function DashboardPage() {
         status: (b.currentQuantity || 0) === 0 ? 'Out of Stock' : 'Low'
       }));
 
-      // Mock Top Selling
       consolidated.topSelling = [
         { id: 1, name: 'Panadol Advance', sold: 320, rev: 38400, img: '/PanadolAdvance.jpg' },
         { id: 2, name: 'Augmentin 625mg', sold: 210, rev: 100800, img: null },
@@ -213,12 +212,11 @@ export default function DashboardPage() {
   const trendList = data.trendData || [];
   const maxSales = Math.max(...trendList.map(d => d.sales), 1000);
 
-  // Dynamic calculations for the circular gauges based on live data
   const rxFillRate = Math.min(100, Math.round(((data.transactionCount - data.activePrescriptions) / (data.transactionCount || 1)) * 100));
   const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100));
   const stockHealthRate = Math.max(0, 100 - (data.lowStockItems * 2));
 
-  // SVG Area Chart Path Generator
+  // FIXED SVG Area Chart Paths
   const generateAreaPath = () => {
     if (trendList.length === 0) return '';
     const points = trendList.map((item, index) => {
@@ -299,7 +297,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* NEW: Circular Progress Gauges & Revenue Area Chart (Matching Design references) */}
+      {/* Circular Progress Gauges & Revenue Area Chart */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
         <CircleGauge title="Rx Fill Rate" percentage={rxFillRate} colorClass="text-blue-500" strokeClass="text-blue-500" trend="↑ + 5.5%" />
         <CircleGauge title="Stock Health" percentage={stockHealthRate} colorClass="text-amber-500" strokeClass="text-amber-500" trend="↓ - 2.1%" />

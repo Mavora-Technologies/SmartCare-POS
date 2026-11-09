@@ -8,8 +8,7 @@ router.get('/kpis', async (req: Request, res: Response) => {
   try {
     const tenantId = Number((req as any).tenantId || 1);
 
-    // 1. Total Sales Calculation 
-    // FIXED: Your schema uses 'total', not 'total_amount'
+    // 1. Total Sales Calculation (Matches schema 'total')
     const salesResult = await db.execute(
       sql`SELECT COALESCE(SUM(total), 0) as total_sales, COUNT(*) as transaction_count 
           FROM sales WHERE tenant_id = ${tenantId}`
@@ -17,14 +16,14 @@ router.get('/kpis', async (req: Request, res: Response) => {
     const totalSales = Number((salesResult.rows?.[0] as any)?.total_sales || 0);
     const transactionCount = Number((salesResult.rows?.[0] as any)?.transaction_count || 0);
 
-    // 2. Low Stock Items count
+    // 2. Low Stock Items count (Current quantity under 20)
     const stockResult = await db.execute(
-      sql`SELECT COUNT(*) as low_stock FROM medicine_batches WHERE tenant_id = ${tenantId} AND current_quantity < 20`
+      sql`SELECT COUNT(*) as low_stock 
+          FROM medicine_batches WHERE tenant_id = ${tenantId} AND current_quantity < 20`
     );
     const lowStockItems = Number((stockResult.rows?.[0] as any)?.low_stock || 0);
 
     // 3. Recent Transactions Feed
-    // FIXED: Matching 'total' and 'payment_status' to your schema
     const recentTxResult = await db.execute(
       sql`SELECT id, receipt_number as "receiptNumber", total as "totalAmount", payment_status as "paymentStatus", created_at as "createdAt" 
           FROM sales WHERE tenant_id = ${tenantId} ORDER BY created_at DESC LIMIT 5`
@@ -34,7 +33,7 @@ router.get('/kpis', async (req: Request, res: Response) => {
     return res.json({
       totalSales,
       transactionCount,
-      activePrescriptions: 12, // Dynamic or mock active queue count
+      activePrescriptions: 12, // Defaulting active queue count for now
       lowStockItems,
       recentTransactions
     });

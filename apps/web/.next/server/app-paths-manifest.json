@@ -1,7 +1,7 @@
 {
-  "/dashboard/shifts/page": "app/dashboard/shifts/page.js",
   "/dashboard/page": "app/dashboard/page.js",
+  "/dashboard/shifts/page": "app/dashboard/shifts/page.js",
   "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js",
-  "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js",
-  "/dashboard/pos/page": "app/dashboard/pos/page.js"
+  "/dashboard/pos/page": "app/dashboard/pos/page.js",
+  "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js"
 }
