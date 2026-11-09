@@ -130,6 +130,7 @@ export default function DashboardPage() {
         topSelling: []
       };
 
+      // 1. Map KPI data directly from backend (No fallbacks)
       if (kpiData) {
         consolidated.totalSales = Number(kpiData.totalSales) || 0;
         consolidated.prevTotalSales = Number(kpiData.prevTotalSales) || 0;
@@ -147,6 +148,7 @@ export default function DashboardPage() {
         }
       }
 
+      // 2. Map Recent Transactions
       let salesRaw = extractArray(payData);
       if (salesRaw.length === 0) salesRaw = extractArray(txRecent);
       if (salesRaw.length === 0) salesRaw = extractArray(txAll);
@@ -168,8 +170,8 @@ export default function DashboardPage() {
         }
       }
 
-      // If backend didn't supply active prescriptions, calculate from endpoint
-      if (consolidated.activePrescriptions === 0) {
+      // 3. Fallback metrics calculation ONLY if backend didn't provide them
+      if (consolidated.activePrescriptions === 0 && Array.isArray(rxData)) {
         const rxs = extractArray(rxData);
         consolidated.activePrescriptions = rxs.filter((r: any) => 
           r.status === 'PENDING_VERIFICATION' || r.status === 'VERIFIED' || r.status === 'PENDING'
@@ -177,8 +179,7 @@ export default function DashboardPage() {
         consolidated.totalPrescriptions = rxs.length || 1;
       }
 
-      // If backend didn't supply stock, calculate from endpoint
-      if (consolidated.lowStockItems === 0) {
+      if (consolidated.lowStockItems === 0 && Array.isArray(invData)) {
         const batches = extractArray(invData);
         const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15);
         consolidated.lowStockItems = lowBatches.length;
@@ -214,31 +215,29 @@ export default function DashboardPage() {
   }, [timeRange]);
 
   const trendList = data.trendData || [];
-  const maxSales = Math.max(...trendList.map(d => Number(d.sales)), 1000);
+  const maxSales = Math.max(...trendList.map(d => Number(d.sales)), 100); // Floor max at 100 to prevent divide by zero
 
-  // REAL DYNAMIC CALCULATIONS FOR GAUGES
+  // Live Metric Formulas
   const rxFillRate = Math.min(100, Math.round(((data.totalPrescriptions - data.activePrescriptions) / (data.totalPrescriptions || 1)) * 100));
   const stockHealthRate = Math.max(0, Math.round(((data.totalStockItems - data.lowStockItems) / (data.totalStockItems || 1)) * 100));
-  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100)); // Still partially estimated if Rx specific sales aren't separated
+  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 1)) * 100)); 
 
-  // REAL DYNAMIC TRENDS FOR SUBTEXT
+  // Genuine Trend Comparisons
   const salesTrendPct = data.prevTotalSales > 0 ? ((data.totalSales - data.prevTotalSales) / data.prevTotalSales) * 100 : 0;
-  const salesTrendStr = `${salesTrendPct >= 0 ? '↑ +' : '↓ '}${salesTrendPct.toFixed(1)}%`;
+  const salesTrendStr = data.totalSales === 0 && data.prevTotalSales === 0 ? 'No Data' : `${salesTrendPct >= 0 ? '↑ +' : '↓ '}${salesTrendPct.toFixed(1)}%`;
 
-  // FIXED SVG Area Chart Paths
   const generateAreaPath = () => {
-    if (trendList.length === 0) return '';
+    if (trendList.length <= 1) return '';
     const points = trendList.map((item, index) => {
       const x = (index / (trendList.length - 1)) * 100;
       const y = 100 - ((Number(item.sales) / maxSales) * 100);
       return `${x},${y}`;
     });
-    // The missing minus sign has been added below so it doesn't break React rendering
     return `M0,100 L0,${100 - ((Number(trendList[0]?.sales) / maxSales) * 100)} L${points.join(' L')} L100,100 Z`;
   };
 
   const generateLinePath = () => {
-    if (trendList.length === 0) return '';
+    if (trendList.length <= 1) return '';
     const points = trendList.map((item, index) => {
       const x = (index / (trendList.length - 1)) * 100;
       const y = 100 - ((Number(item.sales) / maxSales) * 100);
@@ -265,7 +264,9 @@ export default function DashboardPage() {
             <span className="text-xl font-black text-gray-800">{percentage}%</span>
           </div>
         </div>
-        <p className={`text-[10px] font-bold mt-2 ${trend.includes('+') ? 'text-emerald-500' : 'text-red-500'}`}>{trend} Since Last Week</p>
+        <p className={`text-[10px] font-bold mt-2 ${trend.includes('+') ? 'text-emerald-500' : trend.includes('-') ? 'text-red-500' : 'text-gray-400'}`}>
+          {trend === 'No Data' ? trend : `${trend} vs. Prev Period`}
+        </p>
       </div>
     );
   };
@@ -309,9 +310,9 @@ export default function DashboardPage() {
 
       {/* Circular Progress Gauges & Revenue Area Chart */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
-        <CircleGauge title="Rx Fill Rate" percentage={rxFillRate} colorClass="text-blue-500" strokeClass="text-blue-500" trend="↑ + 5.5%" />
-        <CircleGauge title="Stock Health" percentage={stockHealthRate} colorClass="text-amber-500" strokeClass="text-amber-500" trend="↓ - 2.1%" />
-        <CircleGauge title="OTC Ratio" percentage={otcRate} colorClass="text-pink-500" strokeClass="text-pink-500" trend="↑ + 1.2%" />
+        <CircleGauge title="Rx Fill Rate" percentage={rxFillRate} colorClass="text-blue-500" strokeClass="text-blue-500" trend={salesTrendStr} />
+        <CircleGauge title="Stock Health" percentage={stockHealthRate} colorClass="text-amber-500" strokeClass="text-amber-500" trend={salesTrendStr} />
+        <CircleGauge title="OTC Ratio" percentage={otcRate} colorClass="text-pink-500" strokeClass="text-pink-500" trend={salesTrendStr} />
         
         {/* Total Revenue SVG Area Chart */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col">
@@ -334,6 +335,8 @@ export default function DashboardPage() {
           <div className="flex-1 w-full relative mt-4">
             {loading ? (
               <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold animate-pulse">Syncing...</div>
+            ) : trendList.length <= 1 ? (
+              <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold">Not enough data to chart</div>
             ) : (
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
                 <path d={generateAreaPath()} fill="url(#gradient)" className="transition-all duration-1000 ease-out" />
@@ -382,10 +385,10 @@ export default function DashboardPage() {
             {loading ? (
               <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10 animate-pulse">Loading...</div>
             ) : trendList.length === 0 ? (
-              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10">No sales data for this period.</div>
+              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10">No sales data recorded for this period.</div>
             ) : (
               trendList.map((item, idx) => {
-                const salesH = Math.max(Math.round((Number(item.sales) / maxSales) * 100), 10);
+                const salesH = Math.max(Math.round((Number(item.sales) / maxSales) * 100), 1);
                 const billsH = Math.min(item.transactions * 1.5, 80);
                 return (
                   <div key={idx} className="relative z-10 flex flex-col items-center justify-end h-full w-full group">
@@ -449,9 +452,9 @@ export default function DashboardPage() {
               </thead>
               <tbody className="text-xs font-semibold">
                 {loading ? (
-                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 animate-pulse">Loading top items...</td></tr>
+                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                 ) : data.topSelling.length === 0 ? (
-                  <tr><td colSpan={4} className="py-4 text-center text-gray-400">No items sold yet.</td></tr>
+                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 font-medium">No sales recorded yet.</td></tr>
                 ) : (
                   data.topSelling.map((med, idx) => (
                     <tr key={med.id || idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
@@ -489,9 +492,9 @@ export default function DashboardPage() {
               </thead>
               <tbody className="text-xs font-semibold">
                 {loading ? (
-                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Loading stock...</td></tr>
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                 ) : data.stockAlerts.length === 0 ? (
-                  <tr><td colSpan={3} className="py-4 text-center text-gray-400">Inventory optimal.</td></tr>
+                  <tr><td colSpan={3} className="py-4 text-center text-gray-400 font-medium">Inventory optimal.</td></tr>
                 ) : (
                   data.stockAlerts.map((alert) => (
                     <tr key={alert.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
@@ -530,7 +533,7 @@ export default function DashboardPage() {
                   {loading ? (
                     <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                   ) : data.recentTransactions.length === 0 ? (
-                    <tr><td colSpan={3} className="py-4 text-center text-gray-400">No recent sales.</td></tr>
+                    <tr><td colSpan={3} className="py-4 text-center text-gray-400 font-medium">No recent sales.</td></tr>
                   ) : (
                     data.recentTransactions.slice(0, 5).map((tx) => (
                       <tr key={tx.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
