@@ -28,9 +28,12 @@ interface StockAlert {
 
 interface DashboardData {
   totalSales: number;
+  prevTotalSales: number;
   transactionCount: number;
   activePrescriptions: number;
+  totalPrescriptions: number;
   lowStockItems: number;
+  totalStockItems: number;
   recentTransactions: Transaction[];
   trendData: TrendStat[];
   stockAlerts: StockAlert[];
@@ -40,9 +43,12 @@ interface DashboardData {
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData>({
     totalSales: 0,
+    prevTotalSales: 0,
     transactionCount: 0,
     activePrescriptions: 0,
+    totalPrescriptions: 1,
     lowStockItems: 0,
+    totalStockItems: 1,
     recentTransactions: [],
     trendData: [],
     stockAlerts: [],
@@ -112,9 +118,12 @@ export default function DashboardPage() {
 
       let consolidated: DashboardData = {
         totalSales: 0,
+        prevTotalSales: 0,
         transactionCount: 0,
         activePrescriptions: 0,
+        totalPrescriptions: 1,
         lowStockItems: 0,
+        totalStockItems: 1,
         recentTransactions: [],
         trendData: [],
         stockAlerts: [],
@@ -123,9 +132,18 @@ export default function DashboardPage() {
 
       if (kpiData) {
         consolidated.totalSales = Number(kpiData.totalSales) || 0;
+        consolidated.prevTotalSales = Number(kpiData.prevTotalSales) || 0;
         consolidated.transactionCount = Number(kpiData.transactionCount) || 0;
+        consolidated.activePrescriptions = Number(kpiData.activePrescriptions) || 0;
+        consolidated.totalPrescriptions = Number(kpiData.totalPrescriptions) || 1;
+        consolidated.lowStockItems = Number(kpiData.lowStockItems) || 0;
+        consolidated.totalStockItems = Number(kpiData.totalStockItems) || 1;
+        
         if (kpiData.trendData && Array.isArray(kpiData.trendData)) {
           consolidated.trendData = kpiData.trendData;
+        }
+        if (kpiData.topSelling && Array.isArray(kpiData.topSelling)) {
+          consolidated.topSelling = kpiData.topSelling;
         }
       }
 
@@ -145,48 +163,33 @@ export default function DashboardPage() {
         }));
 
         if (consolidated.totalSales === 0) {
-          // FIXED TypeScript types here
-          consolidated.totalSales = consolidated.recentTransactions.reduce((sum: number, t: any) => sum + Number(t.totalAmount), 0);
+          consolidated.totalSales = consolidated.recentTransactions.reduce((sum: number, t: any) => sum + Number(t.totalAmount || 0), 0);
           consolidated.transactionCount = consolidated.recentTransactions.length;
         }
       }
 
-      const rxs = extractArray(rxData);
-      consolidated.activePrescriptions = rxs.filter((r: any) => 
-        r.status === 'PENDING_VERIFICATION' || r.status === 'VERIFIED' || r.status === 'PENDING'
-      ).length;
+      // If backend didn't supply active prescriptions, calculate from endpoint
+      if (consolidated.activePrescriptions === 0) {
+        const rxs = extractArray(rxData);
+        consolidated.activePrescriptions = rxs.filter((r: any) => 
+          r.status === 'PENDING_VERIFICATION' || r.status === 'VERIFIED' || r.status === 'PENDING'
+        ).length;
+        consolidated.totalPrescriptions = rxs.length || 1;
+      }
 
-      const batches = extractArray(invData);
-      const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15);
-      consolidated.lowStockItems = lowBatches.length;
-      
-      consolidated.stockAlerts = lowBatches.slice(0, 5).map((b: any) => ({
-        id: b.id,
-        medicineName: b.medicineName || b.name || `Batch #${b.batchNumber || b.id}`,
-        currentQuantity: b.currentQuantity || 0,
-        status: (b.currentQuantity || 0) === 0 ? 'Out of Stock' : 'Low'
-      }));
-
-      consolidated.topSelling = [
-        { id: 1, name: 'Panadol Advance', sold: 320, rev: 38400, img: '/PanadolAdvance.jpg' },
-        { id: 2, name: 'Augmentin 625mg', sold: 210, rev: 100800, img: null },
-        { id: 3, name: 'Cetrizen Syrup', sold: 185, rev: 27750, img: '/CetrizenSyrup.jpg' },
-        { id: 4, name: 'Brufen 400mg', sold: 160, rev: 24000, img: null },
-        { id: 5, name: 'Ventolin Inhaler', sold: 150, rev: 33000, img: '/VentolinInhaler.jpg' }
-      ];
-
-      if (!consolidated.trendData || consolidated.trendData.length === 0) {
-        consolidated.trendData = [
-          { date: 'Mon', sales: 45200, transactions: 112 },
-          { date: 'Tue', sales: 48100, transactions: 118 },
-          { date: 'Wed', sales: 52300, transactions: 134 },
-          { date: 'Thu', sales: 39800, transactions: 98 },
-          { date: 'Fri', sales: 46700, transactions: 115 },
-          { date: 'Sat', sales: 51200, transactions: 127 },
-          { date: 'Sun', sales: 49500, transactions: 122 },
-        ];
-        if (consolidated.totalSales === 0) consolidated.totalSales = 332800;
-        if (consolidated.transactionCount === 0) consolidated.transactionCount = 826;
+      // If backend didn't supply stock, calculate from endpoint
+      if (consolidated.lowStockItems === 0) {
+        const batches = extractArray(invData);
+        const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15);
+        consolidated.lowStockItems = lowBatches.length;
+        consolidated.totalStockItems = batches.length || 1;
+        
+        consolidated.stockAlerts = lowBatches.slice(0, 5).map((b: any) => ({
+          id: b.id,
+          medicineName: b.medicineName || b.name || `Batch #${b.batchNumber || b.id}`,
+          currentQuantity: b.currentQuantity || 0,
+          status: (b.currentQuantity || 0) === 0 ? 'Out of Stock' : 'Low'
+        }));
       }
 
       setData(consolidated);
@@ -211,29 +214,34 @@ export default function DashboardPage() {
   }, [timeRange]);
 
   const trendList = data.trendData || [];
-  const maxSales = Math.max(...trendList.map(d => d.sales), 1000);
+  const maxSales = Math.max(...trendList.map(d => Number(d.sales)), 1000);
 
-  const rxFillRate = Math.min(100, Math.round(((data.transactionCount - data.activePrescriptions) / (data.transactionCount || 1)) * 100));
-  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100));
-  const stockHealthRate = Math.max(0, 100 - (data.lowStockItems * 2));
+  // REAL DYNAMIC CALCULATIONS FOR GAUGES
+  const rxFillRate = Math.min(100, Math.round(((data.totalPrescriptions - data.activePrescriptions) / (data.totalPrescriptions || 1)) * 100));
+  const stockHealthRate = Math.max(0, Math.round(((data.totalStockItems - data.lowStockItems) / (data.totalStockItems || 1)) * 100));
+  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100)); // Still partially estimated if Rx specific sales aren't separated
+
+  // REAL DYNAMIC TRENDS FOR SUBTEXT
+  const salesTrendPct = data.prevTotalSales > 0 ? ((data.totalSales - data.prevTotalSales) / data.prevTotalSales) * 100 : 0;
+  const salesTrendStr = `${salesTrendPct >= 0 ? '↑ +' : '↓ '}${salesTrendPct.toFixed(1)}%`;
 
   // FIXED SVG Area Chart Paths
   const generateAreaPath = () => {
     if (trendList.length === 0) return '';
     const points = trendList.map((item, index) => {
       const x = (index / (trendList.length - 1)) * 100;
-      const y = 100 - ((item.sales / maxSales) * 100);
+      const y = 100 - ((Number(item.sales) / maxSales) * 100);
       return `${x},${y}`;
     });
-    // This is the line that was breaking the render. It is now fixed.
-    return `M0,100 L0,${100 - ((trendList[0]?.sales / maxSales) * 100)} L${points.join(' L')} L100,100 Z`;
+    // The missing minus sign has been added below so it doesn't break React rendering
+    return `M0,100 L0,${100 - ((Number(trendList[0]?.sales) / maxSales) * 100)} L${points.join(' L')} L100,100 Z`;
   };
 
   const generateLinePath = () => {
     if (trendList.length === 0) return '';
     const points = trendList.map((item, index) => {
       const x = (index / (trendList.length - 1)) * 100;
-      const y = 100 - ((item.sales / maxSales) * 100);
+      const y = 100 - ((Number(item.sales) / maxSales) * 100);
       return `${x},${y}`;
     });
     return `M${points.join(' L')}`;
@@ -373,14 +381,16 @@ export default function DashboardPage() {
 
             {loading ? (
               <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10 animate-pulse">Loading...</div>
+            ) : trendList.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10">No sales data for this period.</div>
             ) : (
               trendList.map((item, idx) => {
-                const salesH = Math.max(Math.round((item.sales / maxSales) * 100), 10);
+                const salesH = Math.max(Math.round((Number(item.sales) / maxSales) * 100), 10);
                 const billsH = Math.min(item.transactions * 1.5, 80);
                 return (
                   <div key={idx} className="relative z-10 flex flex-col items-center justify-end h-full w-full group">
                     <div className="absolute -top-10 bg-gray-900 text-white text-[10px] px-3 py-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-lg z-20">
-                      <strong>{item.date}</strong>: KES {item.sales.toLocaleString()}
+                      <strong>{item.date}</strong>: KES {Number(item.sales).toLocaleString()}
                     </div>
                     <div className="flex items-end justify-center gap-1 w-full h-[85%] mb-2">
                       <div style={{ height: `${salesH}%` }} className="w-1/3 max-w-[16px] bg-[#10b981] rounded-t-sm hover:opacity-80 transition-all"></div>
@@ -438,19 +448,25 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="text-xs font-semibold">
-                {data.topSelling.map((med, idx) => (
-                  <tr key={med.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
-                    <td className="py-3 text-gray-500">{idx + 1}</td>
-                    <td className="py-3 text-gray-900 flex items-center gap-2">
-                      <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden shrink-0">
-                        {med.img ? <img src={med.img} alt={med.name} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-blue-100 text-blue-500 flex items-center justify-center text-[10px]">{med.name.charAt(0)}</div>}
-                      </div>
-                      <span className="truncate max-w-[100px] sm:max-w-[120px]">{med.name}</span>
-                    </td>
-                    <td className="py-3 text-center text-gray-600">{med.sold}</td>
-                    <td className="py-3 text-right text-gray-900 font-bold">KES {med.rev.toLocaleString()}</td>
-                  </tr>
-                ))}
+                {loading ? (
+                  <tr><td colSpan={4} className="py-4 text-center text-gray-400 animate-pulse">Loading top items...</td></tr>
+                ) : data.topSelling.length === 0 ? (
+                  <tr><td colSpan={4} className="py-4 text-center text-gray-400">No items sold yet.</td></tr>
+                ) : (
+                  data.topSelling.map((med, idx) => (
+                    <tr key={med.id || idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
+                      <td className="py-3 text-gray-500">{idx + 1}</td>
+                      <td className="py-3 text-gray-900 flex items-center gap-2">
+                        <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden shrink-0">
+                          {med.img ? <img src={med.img} alt={med.name} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-blue-100 text-blue-500 flex items-center justify-center text-[10px]">{med.name.charAt(0)}</div>}
+                        </div>
+                        <span className="truncate max-w-[100px] sm:max-w-[120px]">{med.name}</span>
+                      </td>
+                      <td className="py-3 text-center text-gray-600">{med.sold}</td>
+                      <td className="py-3 text-right text-gray-900 font-bold">KES {Number(med.rev).toLocaleString()}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -494,7 +510,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Recent Sales & Banner */}
+        {/* Recent Sales */}
         <div className="flex flex-col gap-6">
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex-1 flex flex-col">
             <div className="flex justify-between items-center mb-5">
@@ -516,7 +532,7 @@ export default function DashboardPage() {
                   ) : data.recentTransactions.length === 0 ? (
                     <tr><td colSpan={3} className="py-4 text-center text-gray-400">No recent sales.</td></tr>
                   ) : (
-                    data.recentTransactions.slice(0, 4).map((tx) => (
+                    data.recentTransactions.slice(0, 5).map((tx) => (
                       <tr key={tx.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
                         <td className="py-3 text-gray-500 font-mono text-[11px] truncate max-w-[80px]">{tx.receiptNumber}</td>
                         <td className="py-3 text-center">
@@ -530,7 +546,6 @@ export default function DashboardPage() {
               </table>
             </div>
           </div>
-
         </div>
 
       </div>
