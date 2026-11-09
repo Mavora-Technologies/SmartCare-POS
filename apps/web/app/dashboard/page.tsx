@@ -102,6 +102,8 @@ export default function DashboardPage() {
         if (Array.isArray(res.sales)) return res.sales;
         if (Array.isArray(res.transactions)) return res.transactions;
         if (Array.isArray(res.payments)) return res.payments;
+        if (Array.isArray(res.items)) return res.items;
+        if (Array.isArray(res.batches)) return res.batches;
         return [];
       };
 
@@ -161,28 +163,39 @@ export default function DashboardPage() {
       ).length;
 
       const batches = extractArray(invData);
-      consolidated.lowStockItems = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15).length;
+      consolidated.lowStockItems = batches.filter((b: any) => (b.currentQuantity ?? b.quantity ?? 0) < 15).length;
 
-      // Map stock alerts from real inventory data
+      // Properly map stock alerts from real inventory data
       consolidated.stockAlerts = batches
-        .filter((b: any) => (b.currentQuantity ?? 0) < 15)
+        .filter((b: any) => (b.currentQuantity ?? b.quantity ?? 0) < 15)
         .slice(0, 5)
         .map((b: any, idx: number) => ({
           id: b.id || idx + 1,
-          name: b.medicineName || b.name || `Medicine #${b.id || idx + 1}`,
-          currentStock: b.currentQuantity ?? 0,
-          status: (b.currentQuantity ?? 0) === 0 ? 'Out of Stock' : 'Low'
+          name: b.medicineName || b.name || b.item || `Medicine #${b.id || idx + 1}`,
+          currentStock: b.currentQuantity ?? b.quantity ?? 0,
+          status: (b.currentQuantity ?? b.quantity ?? 0) === 0 ? 'Out of Stock' : 'Low'
         }));
 
-      // Map top selling medicines from sales/transactions if possible, or fallback gracefully
+      // Properly aggregate top selling medicines from sales/transaction line items
       const itemCounts: { [name: string]: { sold: number; revenue: number } } = {};
       salesRaw.forEach((tx: any) => {
-        const name = tx.medicineName || tx.item || 'General Dispense';
-        const qty = Number(tx.quantity || 1);
-        const amt = Number(tx.totalAmount || tx.total || tx.amount || 0);
-        if (!itemCounts[name]) itemCounts[name] = { sold: 0, revenue: 0 };
-        itemCounts[name].sold += qty;
-        itemCounts[name].revenue += amt;
+        if (tx.items && Array.isArray(tx.items)) {
+          tx.items.forEach((it: any) => {
+            const name = it.medicineName || it.name || it.item || 'Prescription Drug';
+            const qty = Number(it.quantity || it.qty || 1);
+            const amt = Number(it.total || it.amount || (qty * Number(it.price || 0)) || 0);
+            if (!itemCounts[name]) itemCounts[name] = { sold: 0, revenue: 0 };
+            itemCounts[name].sold += qty;
+            itemCounts[name].revenue += amt;
+          });
+        } else {
+          const name = tx.medicineName || tx.item || tx.description || 'General Dispense';
+          const qty = Number(tx.quantity || 1);
+          const amt = Number(tx.totalAmount || tx.total || tx.amount || 0);
+          if (!itemCounts[name]) itemCounts[name] = { sold: 0, revenue: 0 };
+          itemCounts[name].sold += qty;
+          itemCounts[name].revenue += amt;
+        }
       });
 
       const topMedsArr = Object.keys(itemCounts).map((name, idx) => ({
@@ -194,7 +207,7 @@ export default function DashboardPage() {
 
       consolidated.topSellingMedicines = topMedsArr;
 
-      // Dynamic time range adaptation for charts so 30D shows weeks and 12M shows months properly
+      // Dynamic time range adaptation for charts
       if (!consolidated.trendData || consolidated.trendData.length === 0) {
         if (timeRange === '7D') {
           consolidated.trendData = [
@@ -257,9 +270,9 @@ export default function DashboardPage() {
   const maxSales = Math.max(...trendList.map(d => d.sales), 1000);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-6 pb-28 sm:pb-36">
       
-      {/* Top Welcome Header Bar matching screenshot */}
+      {/* Top Welcome Header Bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-5 rounded-2xl shadow-sm border border-gray-100 gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Welcome Back, {userName}!</h1>
@@ -309,7 +322,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Top 4 KPI Cards matching the exact screenshot layout */}
+      {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Card 1: Total Sales */}
@@ -328,7 +341,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Card 2: Completed Orders / Bills */}
+        {/* Card 2: Total Bills */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div className="space-y-1">
             <span className="text-xs font-bold text-gray-400">Total Bills</span>
@@ -344,7 +357,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Card 3: Active Prescriptions / Customers */}
+        {/* Card 3: Active Prescriptions */}
         <Link href="/dashboard/prescriptions" className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between group hover:border-purple-200 transition-all">
           <div className="space-y-1">
             <span className="text-xs font-bold text-gray-400">Active Prescriptions</span>
@@ -374,7 +387,7 @@ export default function DashboardPage() {
 
       </div>
 
-      {/* Middle Row: Sales Overview Chart (Left) & Quick Actions (Right) */}
+      {/* Middle Row: Sales Overview Chart & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Sales Overview Bar Chart */}
@@ -414,7 +427,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Quick Actions Panel matching screenshot layout */}
+        {/* Quick Actions Panel */}
         <div className="lg:col-span-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
           <h2 className="text-base font-black text-gray-900 mb-4">Quick Actions</h2>
           <div className="grid grid-cols-1 gap-3.5">
@@ -445,7 +458,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Bottom Row: Top Selling Medicines, Stock Alerts, and Recent Sales + Flower/Partner Banner */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-12">
         
         {/* Top Selling Medicines Table */}
         <div className="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
