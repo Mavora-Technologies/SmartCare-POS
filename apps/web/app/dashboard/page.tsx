@@ -34,7 +34,7 @@ interface DashboardData {
   recentTransactions: Transaction[];
   trendData: TrendStat[];
   stockAlerts: StockAlert[];
-  topSelling: any[]; // Mocked for UI match, ideally from API
+  topSelling: any[];
 }
 
 export default function DashboardPage() {
@@ -159,7 +159,6 @@ export default function DashboardPage() {
       const lowBatches = batches.filter((b: any) => (b.currentQuantity ?? 0) < 15);
       consolidated.lowStockItems = lowBatches.length;
       
-      // Map API batches to UI stock alerts format
       consolidated.stockAlerts = lowBatches.slice(0, 5).map((b: any) => ({
         id: b.id,
         medicineName: b.medicineName || b.name || `Batch #${b.batchNumber || b.id}`,
@@ -167,7 +166,7 @@ export default function DashboardPage() {
         status: (b.currentQuantity || 0) === 0 ? 'Out of Stock' : 'Low'
       }));
 
-      // Mock Top Selling based on requested UI (Will be replaced by live endpoint when available)
+      // Mock Top Selling
       consolidated.topSelling = [
         { id: 1, name: 'Panadol Advance', sold: 320, rev: 38400, img: '/PanadolAdvance.jpg' },
         { id: 2, name: 'Augmentin 625mg', sold: 210, rev: 100800, img: null },
@@ -214,6 +213,55 @@ export default function DashboardPage() {
   const trendList = data.trendData || [];
   const maxSales = Math.max(...trendList.map(d => d.sales), 1000);
 
+  // Dynamic calculations for the circular gauges based on live data
+  const rxFillRate = Math.min(100, Math.round(((data.transactionCount - data.activePrescriptions) / (data.transactionCount || 1)) * 100));
+  const otcRate = Math.min(100, Math.round((data.totalSales / (data.totalSales + 50000 || 1)) * 100));
+  const stockHealthRate = Math.max(0, 100 - (data.lowStockItems * 2));
+
+  // SVG Area Chart Path Generator
+  const generateAreaPath = () => {
+    if (trendList.length === 0) return '';
+    const points = trendList.map((item, index) => {
+      const x = (index / (trendList.length - 1)) * 100;
+      const y = 100 - ((item.sales / maxSales) * 100);
+      return `${x},${y}`;
+    });
+    return `M0,100 L0,${100 - ((trendList[0]?.sales / maxSales) * 100)} L${points.join(' L')} L100,100 Z`;
+  };
+
+  const generateLinePath = () => {
+    if (trendList.length === 0) return '';
+    const points = trendList.map((item, index) => {
+      const x = (index / (trendList.length - 1)) * 100;
+      const y = 100 - ((item.sales / maxSales) * 100);
+      return `${x},${y}`;
+    });
+    return `M${points.join(' L')}`;
+  };
+
+  const CircleGauge = ({ title, percentage, colorClass, strokeClass, trend }: { title: string, percentage: number, colorClass: string, strokeClass: string, trend: string }) => {
+    const radius = 35;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (percentage / 100) * circumference;
+    
+    return (
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center relative hover:shadow-md transition-shadow">
+        <h3 className="text-[13px] font-black text-[#071321] absolute top-4 left-5">{title}</h3>
+        <div className="relative flex items-center justify-center mt-6 mb-2">
+          <svg className="w-24 h-24 transform -rotate-90">
+            <circle cx="48" cy="48" r={radius} stroke="currentColor" strokeWidth="8" fill="transparent" className="text-gray-100" />
+            <circle cx="48" cy="48" r={radius} stroke="currentColor" strokeWidth="8" fill="transparent" strokeDasharray={circumference} strokeDashoffset={offset} className={`${strokeClass} transition-all duration-1000 ease-out`} strokeLinecap="round" />
+          </svg>
+          <div className="absolute flex flex-col items-center justify-center">
+            <span className={`text-[10px] font-bold ${colorClass}`}>{title.split(' ')[0]}</span>
+            <span className="text-xl font-black text-gray-800">{percentage}%</span>
+          </div>
+        </div>
+        <p className={`text-[10px] font-bold mt-2 ${trend.includes('+') ? 'text-emerald-500' : 'text-red-500'}`}>{trend} Since Last Week</p>
+      </div>
+    );
+  };
+
   return (
     <div className="w-full bg-[#f4f7f6] min-h-screen p-4 sm:p-6 lg:p-8 font-sans">
       
@@ -251,81 +299,70 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
+      {/* NEW: Circular Progress Gauges & Revenue Area Chart (Matching Design references) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 mb-6">
+        <CircleGauge title="Rx Fill Rate" percentage={rxFillRate} colorClass="text-blue-500" strokeClass="text-blue-500" trend="↑ + 5.5%" />
+        <CircleGauge title="Stock Health" percentage={stockHealthRate} colorClass="text-amber-500" strokeClass="text-amber-500" trend="↓ - 2.1%" />
+        <CircleGauge title="OTC Ratio" percentage={otcRate} colorClass="text-pink-500" strokeClass="text-pink-500" trend="↑ + 1.2%" />
         
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between transition-transform hover:scale-[1.02]">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 mb-1">Total Sales</p>
-            <h3 className="text-xl font-black text-gray-900 mb-1">KES {loading ? '...' : data.totalSales.toLocaleString()}</h3>
-            <p className="text-[11px] font-bold text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-md inline-block">↑ 12% <span className="text-gray-400 font-normal">vs. yesterday</span></p>
+        {/* Total Revenue SVG Area Chart */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col">
+          <div className="flex justify-between items-start mb-2 relative z-10">
+            <div>
+              <h3 className="text-[12px] font-black text-[#071321]">Total Revenue</h3>
+              <p className="text-2xl font-black text-gray-900 mt-1">KES {loading ? '...' : data.totalSales.toLocaleString()}</p>
+            </div>
+            <select 
+              value={timeRange}
+              onChange={(e: any) => setTimeRange(e.target.value)}
+              className="text-[10px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-2 py-1 outline-none cursor-pointer"
+            >
+              <option value="This Week">This Week</option>
+              <option value="This Month">This Month</option>
+              <option value="This Year">This Year</option>
+            </select>
           </div>
-          <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-            <ShoppingCart className="w-6 h-6 text-emerald-600" />
+          
+          <div className="flex-1 w-full relative mt-4">
+            {loading ? (
+              <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 font-bold animate-pulse">Syncing...</div>
+            ) : (
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
+                <path d={generateAreaPath()} fill="url(#gradient)" className="transition-all duration-1000 ease-out" />
+                <path d={generateLinePath()} fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="transition-all duration-1000 ease-out" />
+                <defs>
+                  <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.4" />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            )}
+            
+            {/* Grid lines background */}
+            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="w-full border-t border-gray-100 opacity-50"></div>
+              ))}
+            </div>
           </div>
         </div>
-
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between transition-transform hover:scale-[1.02]">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 mb-1">Total Bills</p>
-            <h3 className="text-xl font-black text-gray-900 mb-1">{loading ? '...' : data.transactionCount.toLocaleString()}</h3>
-            <p className="text-[11px] font-bold text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-md inline-block">↑ 8% <span className="text-gray-400 font-normal">vs. yesterday</span></p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-            <FileText className="w-6 h-6 text-blue-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between transition-transform hover:scale-[1.02]">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 mb-1">Active Prescriptions</p>
-            <h3 className="text-xl font-black text-gray-900 mb-1">{loading ? '...' : data.activePrescriptions.toLocaleString()}</h3>
-            <p className="text-[11px] font-bold text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-md inline-block">↑ 15% <span className="text-gray-400 font-normal">vs. yesterday</span></p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
-            <Activity className="w-6 h-6 text-orange-600" />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between transition-transform hover:scale-[1.02]">
-          <div>
-            <p className="text-xs font-semibold text-gray-500 mb-1">Low Stock Items</p>
-            <h3 className="text-xl font-black text-gray-900 mb-1">{loading ? '...' : data.lowStockItems.toLocaleString()}</h3>
-            <p className="text-[11px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-md inline-block">↑ {data.lowStockItems} <span className="text-gray-400 font-normal">need attention</span></p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-6 h-6 text-purple-600" />
-          </div>
-        </div>
-
       </div>
 
-      {/* Middle Section: Chart & Quick Actions */}
+      {/* Middle Section: Bar Chart & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         
-        {/* Sales Overview Chart */}
+        {/* Sales Overview Chart (Bar Chart) */}
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-base font-bold text-gray-900">Sales Overview</h2>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3 text-xs font-bold">
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Sales (KES)</span>
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#cbd5e1]"></span>Bills</span>
-              </div>
-              <select 
-                value={timeRange}
-                onChange={(e: any) => setTimeRange(e.target.value)}
-                className="text-xs font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none cursor-pointer"
-              >
-                <option value="This Week">This Week</option>
-                <option value="This Month">This Month</option>
-                <option value="This Year">This Year</option>
-              </select>
+            <div className="flex items-center gap-4 text-xs font-bold">
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Sales (KES)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#cbd5e1]"></span>Bills</span>
             </div>
           </div>
           
-          <div className="flex-1 w-full h-[240px] flex items-end justify-between px-2 gap-2 mt-auto border-l border-b border-gray-100 pb-2 relative">
-            {/* Grid lines */}
+          <div className="flex-1 w-full h-[220px] flex items-end justify-between px-2 gap-2 mt-auto border-l border-b border-gray-100 pb-2 relative">
             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-6">
               {[4,3,2,1,0].map(i => (
                 <div key={i} className="w-full border-t border-gray-50 flex items-center text-[10px] text-gray-400 font-medium">
@@ -335,7 +372,7 @@ export default function DashboardPage() {
             </div>
 
             {loading ? (
-              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10 animate-pulse">Loading chart data...</div>
+              <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm font-medium z-10 animate-pulse">Loading...</div>
             ) : (
               trendList.map((item, idx) => {
                 const salesH = Math.max(Math.round((item.sales / maxSales) * 100), 10);
@@ -346,8 +383,8 @@ export default function DashboardPage() {
                       <strong>{item.date}</strong>: KES {item.sales.toLocaleString()}
                     </div>
                     <div className="flex items-end justify-center gap-1 w-full h-[85%] mb-2">
-                      <div style={{ height: `${salesH}%` }} className="w-1/3 max-w-[20px] bg-[#10b981] rounded-t-sm hover:opacity-80 transition-all"></div>
-                      <div style={{ height: `${billsH}%` }} className="w-1/3 max-w-[20px] bg-[#cbd5e1] rounded-t-sm hover:opacity-80 transition-all"></div>
+                      <div style={{ height: `${salesH}%` }} className="w-1/3 max-w-[16px] bg-[#10b981] rounded-t-sm hover:opacity-80 transition-all"></div>
+                      <div style={{ height: `${billsH}%` }} className="w-1/3 max-w-[16px] bg-[#cbd5e1] rounded-t-sm hover:opacity-80 transition-all"></div>
                     </div>
                     <span className="text-[11px] font-bold text-gray-500 mt-1">{item.date}</span>
                   </div>
@@ -358,24 +395,24 @@ export default function DashboardPage() {
         </div>
 
         {/* Quick Actions */}
-        <div className="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h2 className="text-base font-bold text-gray-900 mb-6">Quick Actions</h2>
-          <div className="grid grid-cols-2 gap-4">
-            <Link href="/dashboard/pos" className="bg-[#ecfdf5] hover:bg-[#d1fae5] border border-[#a7f3d0] p-4 rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group">
+        <div className="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col justify-between">
+          <h2 className="text-base font-bold text-gray-900 mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-4 flex-1">
+            <Link href="/dashboard/pos" className="bg-[#ecfdf5] hover:bg-[#d1fae5] border border-[#a7f3d0] rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group p-3">
               <ShoppingCart className="w-6 h-6 text-[#10b981] group-hover:scale-110 transition-transform" />
-              <span className="text-xs font-bold text-[#065f46]">New Sale (POS)</span>
+              <span className="text-xs font-bold text-[#065f46]">New Sale</span>
             </Link>
-            <Link href="/dashboard/medicines/new" className="bg-[#eff6ff] hover:bg-[#dbeafe] border border-[#bfdbfe] p-4 rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group">
+            <Link href="/dashboard/medicines/new" className="bg-[#eff6ff] hover:bg-[#dbeafe] border border-[#bfdbfe] rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group p-3">
               <div className="w-6 h-6 rounded-full bg-[#3b82f6] text-white flex items-center justify-center text-lg font-bold group-hover:scale-110 transition-transform">+</div>
               <span className="text-xs font-bold text-[#1e40af]">Add Medicine</span>
             </Link>
-            <Link href="/dashboard/inventory" className="bg-[#fff7ed] hover:bg-[#ffedd5] border border-[#fed7aa] p-4 rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group">
-              <svg className="w-6 h-6 text-[#f97316] group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" /></svg>
+            <Link href="/dashboard/inventory" className="bg-[#fff7ed] hover:bg-[#ffedd5] border border-[#fed7aa] rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group p-3">
+              <svg className="w-6 h-6 text-[#f97316] group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1" /></svg>
               <span className="text-xs font-bold text-[#9a3412]">Purchase Order</span>
             </Link>
-            <Link href="/dashboard/payments" className="bg-[#faf5ff] hover:bg-[#f3e8ff] border border-[#e9d5ff] p-4 rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group">
+            <Link href="/dashboard/payments" className="bg-[#faf5ff] hover:bg-[#f3e8ff] border border-[#e9d5ff] rounded-xl flex flex-col items-center justify-center text-center gap-2 transition-colors group p-3">
               <svg className="w-6 h-6 text-[#a855f7] group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-              <span className="text-xs font-bold text-[#6b21a8]">View Reports</span>
+              <span className="text-xs font-bold text-[#6b21a8]">Reports</span>
             </Link>
           </div>
         </div>
@@ -430,7 +467,7 @@ export default function DashboardPage() {
               <thead>
                 <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase">
                   <th className="pb-3 font-medium">Medicine</th>
-                  <th className="pb-3 font-medium text-center">Current Stock</th>
+                  <th className="pb-3 font-medium text-center">Stock</th>
                   <th className="pb-3 font-medium text-right">Status</th>
                 </tr>
               </thead>
@@ -468,26 +505,24 @@ export default function DashboardPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase">
-                    <th className="pb-3 font-medium"># Receipt</th>
-                    <th className="pb-3 font-medium text-center">Method</th>
+                    <th className="pb-3 font-medium">Receipt</th>
+                    <th className="pb-3 font-medium text-center">Type</th>
                     <th className="pb-3 font-medium text-right">Total</th>
-                    <th className="pb-3 font-medium text-right">Time</th>
                   </tr>
                 </thead>
                 <tbody className="text-xs font-semibold">
                   {loading ? (
-                    <tr><td colSpan={4} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
+                    <tr><td colSpan={3} className="py-4 text-center text-gray-400 animate-pulse">Syncing...</td></tr>
                   ) : data.recentTransactions.length === 0 ? (
-                    <tr><td colSpan={4} className="py-4 text-center text-gray-400">No recent sales.</td></tr>
+                    <tr><td colSpan={3} className="py-4 text-center text-gray-400">No recent sales.</td></tr>
                   ) : (
                     data.recentTransactions.slice(0, 4).map((tx) => (
                       <tr key={tx.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50">
                         <td className="py-3 text-gray-500 font-mono text-[11px] truncate max-w-[80px]">{tx.receiptNumber}</td>
                         <td className="py-3 text-center">
-                          <span className="text-[10px] uppercase bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{tx.paymentMethod}</span>
+                          <span className="text-[9px] font-black uppercase tracking-wider bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{tx.paymentMethod}</span>
                         </td>
                         <td className="py-3 text-right text-gray-900 font-bold">KES {parseFloat(tx.totalAmount.toString()).toLocaleString()}</td>
-                        <td className="py-3 text-right text-gray-500">{new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
                       </tr>
                     ))
                   )}
@@ -496,17 +531,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Promotional / Info Banner */}
-          <div className="bg-gradient-to-r from-[#eef2ff] to-[#f0fdf4] rounded-2xl p-5 border border-indigo-50 flex items-center justify-between shadow-sm relative overflow-hidden">
-            <div className="relative z-10">
-              <h3 className="text-[#1e3a8a] text-sm font-black mb-1">Your Partner <br/> in Better Health</h3>
-              <p className="text-[10px] text-[#3b82f6] font-bold">Safe Medicines. Trusted Care.</p>
-            </div>
-            <div className="relative z-10 w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-md border border-gray-50">
-              <span className="text-2xl">💊</span>
-            </div>
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-[#10b981] opacity-10 rounded-full blur-xl"></div>
-          </div>
         </div>
 
       </div>
