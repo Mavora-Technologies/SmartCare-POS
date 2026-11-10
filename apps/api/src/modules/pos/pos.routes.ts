@@ -6,16 +6,21 @@ import { sql } from 'drizzle-orm';
 const router = Router();
 
 router.post('/sales', async (req, res) => {
+  // Securely extract context identifiers, defaulting to 1 if not present
   const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
-  const { receiptNumber, totalAmount, paymentMethod, items } = req.body;
+  const branchId = parseInt(req.headers['x-branch-id'] as string) || 1;
+  const terminalId = parseInt(req.headers['x-terminal-id'] as string) || 1;
+  
+  const { receiptNumber, totalAmount, paymentMethod, items, cashierId } = req.body;
 
   try {
     await db.transaction(async (tx) => {
       // 1. Create the main Sale record and capture its generated ID
       const [newSale] = await tx.insert(schema.sales).values({
         tenantId,
-        branchId: 1,
-        cashierId: 1,
+        branchId,
+        terminalId, // FIX: Added missing terminalId to satisfy Drizzle schema
+        cashierId: cashierId || 1,
         receiptNumber,
         subtotal: totalAmount.toString(),
         total: totalAmount.toString(),
