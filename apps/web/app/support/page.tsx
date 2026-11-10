@@ -85,9 +85,9 @@ export default function SupportPage() {
   };
 
   return (
-    <div className="w-full space-y-6 pb-12 font-sans max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-6 pb-12 font-sans max-w-7xl mx-auto">
       
-      {/* Top Header */}
+      {/* Top Header Card matching reference design */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-1">
@@ -96,14 +96,11 @@ export default function SupportPage() {
             <span className="text-[#0a2540]">Support Center</span>
           </div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 text-[#0052ff] rounded-2xl">
-              <LifeBuoy className="w-6 h-6" />
-            </div>
             <h1 className="text-2xl sm:text-3xl font-black text-[#0a2540] tracking-tight">
               Enterprise Help & Incident Resolution Hub
             </h1>
           </div>
-          <p className="text-sm text-gray-500 mt-2">
+          <p className="text-sm text-gray-500 mt-1.5">
             Access operational documentation, track escalation tickets with SLAs, and generate client hardware diagnostic bundles.
           </p>
         </div>
@@ -117,7 +114,7 @@ export default function SupportPage() {
           </button>
           <button 
             onClick={() => window.location.reload()}
-            className="p-3 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-xl border border-gray-200 transition-colors"
+            className="p-3 bg-white hover:bg-gray-50 text-gray-600 rounded-xl border border-gray-200 transition-colors shadow-sm"
             title="Refresh Status"
           >
             <RefreshCw className="w-4 h-4" />
@@ -131,7 +128,7 @@ export default function SupportPage() {
         </div>
       )}
 
-      {/* Global Search Bar */}
+      {/* Global Search Bar Card */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
         <div className="relative w-full">
           <Search className="absolute left-4 top-3.5 w-4 h-4 text-gray-400" />
@@ -140,12 +137,12 @@ export default function SupportPage() {
             placeholder="Search knowledge guides, operational manuals, ticket IDs, or error codes..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff]"
+            className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff]"
           />
         </div>
       </div>
 
-      {/* Metric Cards Row */}
+      {/* 4 Metric Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
@@ -193,7 +190,7 @@ export default function SupportPage() {
 
       </div>
 
-      {/* Navigation Sub-Tabs */}
+      {/* Navigation Sub-Tabs matching reference */}
       <div className="flex gap-2 border-b border-gray-200 pb-px overflow-x-auto">
         <button
           onClick={() => setActiveTab('knowledge')}
@@ -221,8 +218,8 @@ export default function SupportPage() {
         </button>
       </div>
 
-      {/* Tab Content Area */}
-      <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 min-h-[250px] flex flex-col items-center justify-center text-center">
+      {/* Tab Content Area Card */}
+      <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 min-h-[300px] flex flex-col items-center justify-center text-center">
         
         {activeTab === 'knowledge' && (
           <div className="space-y-3">
