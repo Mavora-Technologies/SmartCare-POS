@@ -1,69 +1,46 @@
 import { Router, Request, Response } from 'express';
+import { db } from '../../config/db'; 
+import * as schema from '../../db/schema';
+import { sql } from 'drizzle-orm';
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', requireEnterpriseContext, async (req: Request, res: Response) => {
   try {
-    // SECURITY FIX: Use verified tenantId from secure middleware / JWT context, never trust client headers
-    const currentTenantId = Number(req.body.tenantId || (req as any).user?.tenantId);
-    if (!currentTenantId) {
-      return res.status(401).json({ error: 'Unauthorized tenant context' });
-    }
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized tenant context' });
 
     const period = (req.query.period as string) || 'week';
+    let interval = '7 days';
+    if (period === 'day') interval = '1 day';
+    if (period === 'month') interval = '30 days';
 
-    let analyticsData;
-    switch (period) {
-      case 'day':
-        analyticsData = {
-          period: 'day',
-          todaySales: '14200.00',
-          todayTransactionsCount: 9,
-          grossProfit: '4970.00',
-          totalStockQuantity: 1420,
-          inventoryValuation: '1250000.00',
-          pendingInsuranceClaims: '12800.00',
-          outstandingSupplierBalance: '85000.00',
-          salesBreakdown: { cash: '6500.00', mpesa: '6200.00', card: '1500.00' },
-          trendLabel: 'Hourly Breakdown (Today)',
-          dailyTrend: [
-            { label: '08:00', sales: 1200 },
-            { label: '10:00', sales: 3400 },
-            { label: '12:00', sales: 4100 },
-            { label: '14:00', sales: 2200 },
-            { label: '16:00', sales: 1800 },
-            { label: '18:00', sales: 1500 }
-          ]
-        };
-        break;
-      // ... (other periods)
-      case 'week':
-      default:
-        analyticsData = {
-          period: 'week',
-          todaySales: '68450.00',
-          todayTransactionsCount: 42,
-          grossProfit: '24150.00',
-          totalStockQuantity: 1420,
-          inventoryValuation: '1250000.00',
-          pendingInsuranceClaims: '12800.00',
-          outstandingSupplierBalance: '85000.00',
-          salesBreakdown: { cash: '32000.00', mpesa: '28450.00', card: '8000.00' },
-          trendLabel: 'Daily Breakdown (This Week)',
-          dailyTrend: [
-            { label: 'Mon', sales: 52000 },
-            { label: 'Tue', sales: 61000 },
-            { label: 'Wed', sales: 48000 },
-            { label: 'Thu', sales: 75000 },
-            { label: 'Fri', sales: 89000 },
-            { label: 'Sat', sales: 94000 },
-            { label: 'Sun', sales: 68450 }
-          ]
-        };
-        break;
-    }
+    // Real DB Queries for Analytics
+    const salesRes = await db.execute(sql`SELECT COALESCE(SUM(total), 0) as total, COUNT(*) as count FROM sales WHERE tenant_id = ${tenantId} AND created_at >= NOW() - ${interval}::interval`);
+    const stockRes = await db.execute(sql`SELECT COALESCE(SUM(current_quantity), 0) as qty FROM medicine_batches WHERE tenant_id = ${tenantId}`);
+    
+    // Dynamic Breakdown
+    const breakdownRes = await db.execute(sql`SELECT payment_method, COALESCE(SUM(amount), 0) as total FROM payments p JOIN sales s ON p.sale_id = s.id WHERE s.tenant_id = ${tenantId} AND s.created_at >= NOW() - ${interval}::interval GROUP BY payment_method`);
+    const breakdown = { cash: '0', mpesa: '0', card: '0' };
+    (breakdownRes.rows || breakdownRes).forEach((r: any) => {
+      if (r.payment_method === 'cash') breakdown.cash = r.total.toString();
+      if (r.payment_method === 'mpesa') breakdown.mpesa = r.total.toString();
+      if (r.payment_method === 'card') breakdown.card = r.total.toString();
+    });
 
-    return res.json({ tenantId: currentTenantId, ...analyticsData });
+    // Dynamic Trend Line
+    const trendRes = await db.execute(sql`SELECT TO_CHAR(created_at, 'Dy') as label, COALESCE(SUM(total), 0) as sales FROM sales WHERE tenant_id = ${tenantId} AND created_at >= NOW() - ${interval}::interval GROUP BY TO_CHAR(created_at, 'Dy'), DATE(created_at) ORDER BY DATE(created_at) ASC`);
+
+    return res.json({
+      period,
+      todaySales: (salesRes.rows?.[0] as any)?.total || '0.00',
+      todayTransactionsCount: (salesRes.rows?.[0] as any)?.count || 0,
+      totalStockQuantity: (stockRes.rows?.[0] as any)?.qty || 0,
+      salesBreakdown: breakdown,
+      trendLabel: `Breakdown (${period})`,
+      dailyTrend: trendRes.rows || trendRes
+    });
   } catch (error) {
     console.error('Error fetching analytics:', error);
     return res.status(500).json({ error: 'Failed to fetch analytics data' });
