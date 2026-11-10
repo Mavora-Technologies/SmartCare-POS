@@ -1,10 +1,50 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { 
+  Building2, 
+  ShieldCheck, 
+  Mail, 
+  Phone, 
+  Globe, 
+  DollarSign, 
+  Clock, 
+  UploadCloud, 
+  Store, 
+  Save, 
+  Lock, 
+  Bell, 
+  CreditCard,
+  ExternalLink
+} from 'lucide-react';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('general');
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Dynamic Business & Profile State matching the enterprise design
+  const [formData, setFormData] = useState({
+    tradingName: '',
+    legalName: '',
+    slug: '',
+    kraPin: '',
+    email: '',
+    phone: '',
+    currency: 'KES - Kenyan Shilling (KES)',
+    timezone: 'Africa/Nairobi (EAT - UTC+3)',
+    logoUrl: '',
+    branchName: 'Hugo Mart Main Branch'
+  });
+
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
 
   const [notifications, setNotifications] = useState({
     emailAlerts: true,
@@ -13,224 +53,530 @@ export default function SettingsPage() {
     dailyReport: true,
   });
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setTimeout(() => setLoading(false), 800);
+  // Fetch real profile and business information on load
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/api/auth/me`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'x-tenant-id': localStorage.getItem('tenantId') || '1',
+          }
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const businessName = data.branchName || data.name ? `${data.firstName || 'SmartCare'} Pharmacy` : 'Hugo Mart';
+          setFormData(prev => ({
+            ...prev,
+            tradingName: businessName,
+            legalName: `${businessName} Limited`,
+            slug: businessName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+            kraPin: data.kraPin || 'P051234567Z',
+            email: data.email || 'contact@smartcare.co.ke',
+            phone: data.phone || '+254 700 000000',
+            branchName: data.branchName || 'Hugo Mart Main Branch'
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to load profile data:', err);
+      } finally {
+        setFetching(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
+  };
+
+  const handleSaveGeneral = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/api/auth/update-profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!res.ok) throw new Error('Failed to update corporate entity profile');
+
+      setMessage({ type: 'success', text: 'Corporate entity profile updated successfully!' });
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message || 'Something went wrong.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setMessage({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/api/auth/update-password`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Failed to update password');
+      }
+
+      setMessage({ type: 'success', text: 'Security credentials updated successfully!' });
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err.message || 'Failed to update password.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (fetching) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-[#0052ff] border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full space-y-6 sm:space-y-8">
-      {/* Header Section */}
-      <div className="bg-white p-6 sm:p-8 lg:p-10 xl:p-12 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="w-full">
-          <h1 className="text-2xl sm:text-3xl xl:text-4xl font-black text-gray-900 tracking-tight leading-tight">System Settings</h1>
-          <p className="text-sm sm:text-base xl:text-lg text-gray-500 mt-1.5 sm:mt-2 leading-relaxed max-w-3xl">
-            Manage your pharmacy workspace, security, and notification preferences.
+    <div className="w-full space-y-6 pb-12 font-sans">
+      
+      {/* Top Header matching screenshot */}
+      <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-1">
+            <span>Settings</span>
+            <span>/</span>
+            <span className="text-[#0a2540]">Corporate Entity</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#0a2540] tracking-tight">
+            Business Profile & Entity Identity
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Configure legal trading identity, KRA fiscal PIN compliance, regional billing currency, and storefront branding.
           </p>
         </div>
+
+        <div className="flex items-center gap-3">
+          <span className="px-3 py-1 bg-blue-50 text-[#0052ff] text-xs font-extrabold rounded-full border border-blue-100 uppercase tracking-wider">
+            Plan: STARTER
+          </span>
+          <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-extrabold rounded-full border border-emerald-100 uppercase tracking-wider">
+            ACTIVE
+          </span>
+        </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 xl:gap-12 w-full">
-        {/* Settings Navigation Sidebar */}
-        <div className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-          <nav className="flex lg:flex-col gap-2 sm:gap-3 overflow-x-auto custom-scrollbar pb-2 lg:pb-0 w-full">
-            {[
-              { id: 'general', name: 'General Information', icon: '🏢' },
-              { id: 'security', name: 'Security & Access', icon: '🔒' },
-              { id: 'notifications', name: 'Alert Preferences', icon: '🔔' },
-              { id: 'billing', name: 'Billing & Plan', icon: '💳' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-5 py-3.5 sm:py-4 rounded-xl text-sm sm:text-base xl:text-lg font-bold transition-all whitespace-nowrap flex-shrink-0 w-full lg:w-auto text-left ${
-                  activeTab === tab.id
-                    ? 'bg-[#366498] text-white shadow-md'
-                    : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100 hover:border-gray-200 shadow-sm lg:shadow-none'
-                }`}
-              >
-                <span className="text-lg sm:text-xl xl:text-2xl flex-shrink-0">{tab.icon}</span>
-                <span className="truncate">{tab.name}</span>
-              </button>
-            ))}
-          </nav>
+      {message && (
+        <div className={`p-4 rounded-xl text-sm font-bold ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+          {message.text}
         </div>
+      )}
 
-        {/* Settings Content Area */}
-        <div className="flex-1 bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 p-6 sm:p-8 lg:p-10 xl:p-12 w-full overflow-hidden">
+      {/* Navigation Tabs */}
+      <div className="flex gap-2 border-b border-gray-200 pb-px overflow-x-auto">
+        {[
+          { id: 'general', name: 'Corporate Entity', icon: Building2 },
+          { id: 'security', name: 'Security & Access', icon: Lock },
+          { id: 'notifications', name: 'Alert Preferences', icon: Bell },
+          { id: 'billing', name: 'Billing & Plan', icon: CreditCard },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => { setActiveTab(tab.id); setMessage(null); }}
+              className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-sm font-bold transition-all whitespace-nowrap border-b-2 ${
+                activeTab === tab.id
+                  ? 'bg-white text-[#0052ff] border-[#0052ff] shadow-sm'
+                  : 'text-gray-500 border-transparent hover:text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* GENERAL TAB CONTENT */}
+      {activeTab === 'general' && (
+        <form onSubmit={handleSaveGeneral} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
-          {/* GENERAL SETTINGS */}
-          {activeTab === 'general' && (
-            <form onSubmit={handleSave} className="space-y-8 xl:space-y-10 animate-fadeIn w-full">
-              <div className="w-full">
-                <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-gray-900 border-b border-gray-100 pb-3 xl:pb-4 mb-5 xl:mb-6 w-full">Business Details</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 xl:gap-8 w-full">
-                  <div className="w-full">
-                    <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Pharmacy Name</label>
-                    <input 
-                      type="text" 
-                      defaultValue="SmartCare Pharmacy (Main)"
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                    />
-                  </div>
-                  <div className="w-full">
-                    <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">KRA PIN</label>
-                    <input 
-                      type="text" 
-                      defaultValue="P051234567Z"
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                    />
-                  </div>
-                  <div className="md:col-span-2 w-full">
-                    <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Business Address</label>
-                    <input 
-                      type="text" 
-                      defaultValue="Kimathi Street, Nairobi CBD"
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                    />
-                  </div>
+          {/* Left 2 Columns: Details */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* Card 1: Trading & Legal Entity Details */}
+            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 space-y-5">
+              <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+                <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+                  <Building2 className="w-5 h-5" />
                 </div>
+                <h3 className="text-base font-extrabold text-[#0a2540]">Trading & Legal Entity Details</h3>
               </div>
 
-              <div className="w-full">
-                <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-gray-900 border-b border-gray-100 pb-3 xl:pb-4 mb-5 xl:mb-6 w-full">Administrator Profile</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 xl:gap-8 w-full">
-                  <div className="w-full">
-                    <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Full Name</label>
-                    <input 
-                      type="text" 
-                      defaultValue="Mary Chemtai"
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                    />
-                  </div>
-                  <div className="w-full">
-                    <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Email Address</label>
-                    <input 
-                      type="email" 
-                      defaultValue="admin@smartcare.co.ke"
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-6 xl:pt-8 border-t border-gray-100 flex justify-end w-full">
-                <button 
-                  type="submit" 
-                  disabled={loading}
-                  className="w-full sm:w-auto px-8 py-3.5 sm:py-4 bg-[#62C02A] hover:bg-[#57ad25] text-white rounded-xl font-bold text-sm sm:text-base xl:text-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {loading ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* NOTIFICATIONS SETTINGS */}
-          {activeTab === 'notifications' && (
-            <div className="space-y-6 sm:space-y-8 xl:space-y-10 animate-fadeIn w-full">
-              <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-gray-900 border-b border-gray-100 pb-3 xl:pb-4 mb-5 xl:mb-6 w-full">Alert Preferences</h2>
-              
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5 w-full">
-                {Object.entries({
-                  emailAlerts: { label: 'Email Notifications', desc: 'Receive system alerts directly in your inbox.' },
-                  smsAlerts: { label: 'SMS Alerts', desc: 'Get critical alerts via SMS (charges may apply).' },
-                  lowStock: { label: 'Low Stock Warnings', desc: 'Trigger alerts when inventory falls below minimum threshold.' },
-                  dailyReport: { label: 'Daily End-of-Day Report', desc: 'Automated sales and shift summaries sent at midnight.' }
-                }).map(([key, info]) => (
-                  <div key={key} className="flex items-center justify-between p-5 sm:p-6 bg-gray-50 rounded-xl border border-gray-100 transition-colors hover:bg-gray-100/50 w-full">
-                    <div className="pr-4">
-                      <h4 className="text-sm sm:text-base xl:text-lg font-bold text-gray-900">{info.label}</h4>
-                      <p className="text-xs sm:text-sm xl:text-base text-gray-500 mt-1 sm:mt-1.5 leading-relaxed">{info.desc}</p>
-                    </div>
-                    <button 
-                      type="button"
-                      onClick={() => setNotifications(prev => ({ ...prev, [key]: !prev[key as keyof typeof prev] }))}
-                      className={`relative inline-flex h-7 sm:h-8 w-12 sm:w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#366498] focus:ring-offset-2 ${
-                        notifications[key as keyof typeof notifications] ? 'bg-[#366498]' : 'bg-gray-300'
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-6 sm:h-7 w-6 sm:w-7 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        notifications[key as keyof typeof notifications] ? 'translate-x-5 sm:translate-x-6' : 'translate-x-0'
-                      }`} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* SECURITY SETTINGS */}
-          {activeTab === 'security' && (
-            <form onSubmit={handleSave} className="space-y-6 sm:space-y-8 xl:space-y-10 animate-fadeIn w-full">
-              <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-gray-900 border-b border-gray-100 pb-3 xl:pb-4 mb-5 xl:mb-6 w-full">Change Password</h2>
-              
-              <div className="w-full max-w-3xl space-y-5 sm:space-y-6 xl:space-y-8">
-                <div className="w-full">
-                  <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Current Password</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">
+                    Trading Name (Displays on POS & Bills) <span className="text-red-500">*</span>
+                  </label>
                   <input 
-                    type="password" 
-                    placeholder="••••••••"
-                    className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
+                    type="text" 
+                    name="tradingName"
+                    value={formData.tradingName}
+                    onChange={handleChange}
+                    required
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
                   />
                 </div>
-                <div className="w-full">
-                  <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">New Password (Min 8 characters)</label>
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Registered Legal Corporate Name</label>
                   <input 
-                    type="password" 
-                    placeholder="Enter new strong password"
-                    className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                  />
-                </div>
-                <div className="w-full">
-                  <label className="block text-xs sm:text-sm xl:text-base font-bold text-gray-700 mb-2">Confirm New Password</label>
-                  <input 
-                    type="password" 
-                    placeholder="Repeat new password"
-                    className="w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-sm sm:text-base xl:text-lg font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
+                    type="text" 
+                    name="legalName"
+                    value={formData.legalName}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
                   />
                 </div>
               </div>
 
-              <div className="pt-6 xl:pt-8 flex justify-end w-full border-t border-gray-100">
-                <button 
-                  type="submit" 
-                  disabled={loading}
-                  className="w-full sm:w-auto px-8 py-3.5 sm:py-4 bg-[#366498] hover:bg-[#23456b] text-white rounded-xl font-bold text-sm sm:text-base xl:text-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {loading ? 'Updating...' : 'Update Password'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* BILLING SETTINGS */}
-          {activeTab === 'billing' && (
-            <div className="space-y-6 sm:space-y-8 xl:space-y-10 animate-fadeIn w-full">
-              <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-gray-900 border-b border-gray-100 pb-3 xl:pb-4 mb-5 xl:mb-6 w-full">Subscription Plan</h2>
-              
-              <div className="p-6 sm:p-8 xl:p-10 bg-gradient-to-br from-[#8BCBF0]/20 to-[#CBEBD0]/30 rounded-2xl sm:rounded-3xl border border-[#8BCBF0]/50 w-full shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 sm:gap-8 xl:gap-10 w-full">
-                  <div className="w-full sm:w-auto flex-1">
-                    <div className="inline-flex items-center gap-2 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#366498] text-white text-xs sm:text-sm xl:text-base font-bold mb-4 sm:mb-5 shadow-sm">
-                      Enterprise Tier
-                    </div>
-                    <h3 className="text-3xl sm:text-4xl lg:text-5xl xl:text-6xl font-black text-gray-900 tracking-tight">
-                      KES 15,000 <span className="text-base sm:text-lg xl:text-xl font-bold text-gray-500">/ month</span>
-                    </h3>
-                    <p className="text-sm sm:text-base xl:text-lg text-gray-700 mt-2 sm:mt-3 font-medium">Next billing date: November 1st, 2026</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Business Web Slug / URL Identifier</label>
+                  <div className="flex rounded-xl shadow-sm border border-gray-200 overflow-hidden bg-white">
+                    <span className="inline-flex items-center px-3 bg-gray-50 text-gray-400 text-xs font-bold border-r border-gray-200">
+                      smartcare.app/
+                    </span>
+                    <input 
+                      type="text" 
+                      name="slug"
+                      value={formData.slug}
+                      onChange={handleChange}
+                      className="flex-1 px-3 py-3 text-sm font-semibold text-gray-900 outline-none"
+                    />
                   </div>
-                  <button className="w-full sm:w-auto px-6 sm:px-8 py-3.5 sm:py-4 bg-white text-[#366498] border-2 border-[#366498]/20 hover:border-[#366498] rounded-xl font-bold text-sm sm:text-base xl:text-lg shadow-sm hover:shadow-md transition-all whitespace-nowrap">
-                    Manage Billing via M-Pesa
-                  </button>
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">KRA Tax PIN (TIMS/eTIMS Compliance)</label>
+                  <input 
+                    type="text" 
+                    name="kraPin"
+                    value={formData.kraPin}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm uppercase font-mono"
+                  />
+                  <p className="text-[11px] text-gray-400 mt-1">Used for electronic fiscal tax invoices (bhfld / VSCU).</p>
                 </div>
               </div>
             </div>
-          )}
 
+            {/* Card 2: Official Communications & Contact */}
+            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 space-y-5">
+              <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+                <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-[#0a2540]">Official Communications & Contact</h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Primary Corporate Email</label>
+                  <input 
+                    type="email" 
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Headquarters Phone Contact</label>
+                  <input 
+                    type="text" 
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Fiscal Currency & Regional Settings */}
+            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 space-y-5">
+              <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+                <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+                  <DollarSign className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-[#0a2540]">Fiscal Currency & Regional Settings</h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Base Ledger Currency *</label>
+                  <select 
+                    name="currency"
+                    value={formData.currency}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
+                  >
+                    <option value="KES - Kenyan Shilling (KES)">KES - Kenyan Shilling (KES)</option>
+                    <option value="USD - US Dollar (USD)">USD - US Dollar (USD)</option>
+                    <option value="EUR - Euro (EUR)">EUR - Euro (EUR)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold text-gray-700 mb-2">Operating Timezone *</label>
+                  <select 
+                    name="timezone"
+                    value={formData.timezone}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff] outline-none transition-all shadow-sm"
+                  >
+                    <option value="Africa/Nairobi (EAT - UTC+3)">Africa/Nairobi (EAT - UTC+3)</option>
+                    <option value="UTC (GMT)">UTC (GMT)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Save Button Bar */}
+            <div className="flex justify-end pt-2">
+              <button 
+                type="submit" 
+                disabled={loading}
+                className="flex items-center gap-2 bg-[#0052ff] hover:bg-blue-700 text-white px-8 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {loading ? 'Saving Corporate Entity...' : 'Save Corporate Entity'}
+              </button>
+            </div>
+
+          </div>
+
+          {/* Right 1 Column: Brand Assets & Branch Nodes */}
+          <div className="space-y-6">
+            
+            {/* Corporate Brand Asset Card */}
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-4">
+              <h3 className="text-sm font-extrabold text-[#0a2540]">Corporate Brand Asset</h3>
+              
+              <div className="border-2 border-dashed border-gray-200 rounded-2xl p-6 text-center hover:bg-gray-50/50 transition-colors cursor-pointer">
+                <div className="w-10 h-10 bg-blue-50 text-[#0052ff] rounded-full flex items-center justify-center mx-auto mb-3">
+                  <UploadCloud className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-bold text-gray-800">No Logo Configured</p>
+                <p className="text-[10px] text-gray-400 mt-1">PNG, SVG or JPEG for bills & receipts</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-gray-700 mb-1.5">Hosted Logo URL</label>
+                <input 
+                  type="url" 
+                  name="logoUrl"
+                  value={formData.logoUrl}
+                  onChange={handleChange}
+                  placeholder="https://example.com/logo.png"
+                  className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-900 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Active Branch Nodes Card */}
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Store className="w-4 h-4 text-[#0052ff]" />
+                  <h3 className="text-sm font-extrabold text-[#0a2540]">Active Branch Nodes</h3>
+                </div>
+                <a href="/dashboard/settings/branches" className="text-xs font-bold text-[#0052ff] hover:underline flex items-center gap-1">
+                  Manage <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+
+              <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[#0a2540]">{formData.branchName}</span>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-black rounded uppercase">ACTIVE</span>
+                </div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">MAIN</p>
+              </div>
+            </div>
+
+          </div>
+
+        </form>
+      )}
+
+      {/* SECURITY TAB CONTENT */}
+      {activeTab === 'security' && (
+        <form onSubmit={handleUpdatePassword} className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 max-w-3xl space-y-6">
+          <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+            <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[#0a2540]">Change Password & Credentials</h3>
+              <p className="text-xs text-gray-500">Secure your administrator session with a robust password.</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-extrabold text-gray-700 mb-2">Current Password</label>
+              <input 
+                type="password" 
+                name="currentPassword"
+                value={passwordData.currentPassword}
+                onChange={handlePasswordChange}
+                required
+                placeholder="••••••••"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-extrabold text-gray-700 mb-2">New Password (Min 8 characters)</label>
+              <input 
+                type="password" 
+                name="newPassword"
+                value={passwordData.newPassword}
+                onChange={handlePasswordChange}
+                required
+                placeholder="Enter new strong password"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-extrabold text-gray-700 mb-2">Confirm New Password</label>
+              <input 
+                type="password" 
+                name="confirmPassword"
+                value={passwordData.confirmPassword}
+                onChange={handlePasswordChange}
+                required
+                placeholder="Repeat new password"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-4 border-t border-gray-100">
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="bg-[#0052ff] hover:bg-blue-700 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-md transition-all disabled:opacity-50"
+            >
+              {loading ? 'Updating...' : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* NOTIFICATIONS TAB CONTENT */}
+      {activeTab === 'notifications' && (
+        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 max-w-4xl space-y-6">
+          <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+            <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[#0a2540]">Alert & Notification Preferences</h3>
+              <p className="text-xs text-gray-500">Configure how and when you receive inventory and business reports.</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Object.entries({
+              emailAlerts: { label: 'Email Notifications', desc: 'Receive system alerts directly in your inbox.' },
+              smsAlerts: { label: 'SMS Alerts', desc: 'Get critical alerts via SMS (charges apply).' },
+              lowStock: { label: 'Low Stock Warnings', desc: 'Trigger alerts when inventory falls below minimum threshold.' },
+              dailyReport: { label: 'Daily End-of-Day Report', desc: 'Automated sales and shift summaries sent at midnight.' }
+            }).map(([key, info]) => (
+              <div key={key} className="flex items-center justify-between p-5 bg-gray-50 rounded-2xl border border-gray-100">
+                <div className="pr-4">
+                  <h4 className="text-sm font-extrabold text-[#0a2540]">{info.label}</h4>
+                  <p className="text-xs text-gray-500 mt-1">{info.desc}</p>
+                </div>
+                <button 
+                  type="button"
+                  onClick={() => setNotifications(prev => ({ ...prev, [key]: !prev[key as keyof typeof prev] }))}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                    notifications[key as keyof typeof notifications] ? 'bg-[#0052ff]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    notifications[key as keyof typeof notifications] ? 'translate-x-5' : 'translate-x-0'
+                  }`} />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* BILLING TAB CONTENT */}
+      {activeTab === 'billing' && (
+        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-gray-100 max-w-4xl space-y-6">
+          <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+            <div className="p-2 bg-blue-50 text-[#0052ff] rounded-xl">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[#0a2540]">Subscription & Billing</h3>
+              <p className="text-xs text-gray-500">Manage your active tier and payment integration.</p>
+            </div>
+          </div>
+
+          <div className="p-8 bg-gradient-to-br from-blue-50 to-indigo-50/50 rounded-2xl border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div>
+              <span className="px-3 py-1 bg-[#0052ff] text-white text-xs font-black rounded-full uppercase tracking-wider">
+                Enterprise Tier
+              </span>
+              <h3 className="text-3xl font-black text-[#0a2540] mt-3">
+                KES 15,000 <span className="text-sm font-bold text-gray-500">/ month</span>
+              </h3>
+              <p className="text-xs font-semibold text-gray-600 mt-1">Active Enterprise Workspace Subscription</p>
+            </div>
+            <button className="bg-white text-[#0052ff] border border-blue-200 hover:bg-blue-50 px-6 py-3 rounded-xl font-bold text-sm shadow-sm transition-all whitespace-nowrap">
+              Manage Billing via M-Pesa
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
