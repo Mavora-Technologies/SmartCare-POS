@@ -1,14 +1,16 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
-import { medicineBatches } from './inventory.schema';
-import { eq, and } from 'drizzle-orm';
+import * as schema from '../../db/schema';
+import { eq } from 'drizzle-orm';
 
 export async function getBatches(req: Request, res: Response) {
   try {
-    const tenantId = Number(req.headers['x-tenant-id']) || 1;
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized tenant context' });
+
     const data = await db.select()
-      .from(medicineBatches)
-      .where(eq(medicineBatches.tenantId, tenantId));
+      .from(schema.medicineBatches)
+      .where(eq(schema.medicineBatches.tenantId, tenantId));
 
     return res.status(200).json(data);
   } catch (error) {
@@ -19,11 +21,15 @@ export async function getBatches(req: Request, res: Response) {
 
 export async function createBatch(req: Request, res: Response) {
   try {
+    const tenantId = req.user?.tenantId;
+    const branchId = req.user?.branchId || 1;
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized tenant context' });
+
     const body = req.body;
     
     const payload = {
-      tenantId: Number(body.tenantId || req.headers['x-tenant-id'] || 1),
-      branchId: Number(body.branchId || 1),
+      tenantId: tenantId,
+      branchId: branchId,
       medicineId: Number(body.medicineId),
       batchNumber: body.batchNumber,
       supplierId: body.supplierId ? Number(body.supplierId) : null,
@@ -33,7 +39,7 @@ export async function createBatch(req: Request, res: Response) {
       isQuarantined: Boolean(body.isQuarantined || false),
     };
 
-    const newBatch = await db.insert(medicineBatches).values(payload).returning();
+    const newBatch = await db.insert(schema.medicineBatches).values(payload).returning();
     return res.status(201).json(newBatch[0]);
   } catch (error: any) {
     console.error('Create batch error:', error);
