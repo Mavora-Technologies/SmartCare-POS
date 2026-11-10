@@ -8,15 +8,14 @@ import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
 interface SidebarProps {
   mobileMenuOpen: boolean;
   setMobileMenuOpen: (open: boolean) => void;
+  isCollapsed: boolean;
+  setIsCollapsed: (collapsed: boolean) => void;
 }
 
-export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }: SidebarProps) {
+export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed, setIsCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [procurementOpen, setProcurementOpen] = useState(true);
-  
-  // NEW: State to track if the sidebar is collapsed (icons only) or full width
-  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Enterprise SVG Icons mapping exactly to the 14 sub-modules
   const getIcon = (name: string) => {
@@ -146,7 +145,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }: SidebarPr
           ✕
         </button>
 
-        {/* Desktop Collapse Toggle Button (Moved slightly to right edge when collapsed for easy re-expansion) */}
+        {/* Desktop Collapse Toggle Button */}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
           className={`hidden lg:flex text-gray-400 hover:text-white p-1.5 rounded-lg hover:bg-gray-800 border border-gray-700 transition-all ${isCollapsed ? 'absolute -right-3 top-6 bg-[#1b2a4a] z-50 rounded-full' : ''}`}
@@ -169,7 +168,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }: SidebarPr
                 onClick={(e) => {
                   if (isProcurementGroup) {
                     e.preventDefault();
-                    if (isCollapsed) setIsCollapsed(false); // Auto-expand if they click group while collapsed
+                    if (isCollapsed) setIsCollapsed(false); 
                     setProcurementOpen(!procurementOpen);
                   } else {
                     setMobileMenuOpen(false);
@@ -192,7 +191,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen }: SidebarPr
                 )}
               </Link>
 
-              {/* Sub-Items Menu (Hidden when collapsed, or you can implement flyout menus later) */}
+              {/* Sub-Items Menu */}
               {!isCollapsed && isProcurementGroup && item.subItems && procurementOpen && (
                 <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
                   {item.subItems.map((sub) => {

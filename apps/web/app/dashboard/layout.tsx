@@ -49,6 +49,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  
+  // NEW: State to track if sidebar is collapsed, initialized from localStorage if you want it to remember
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   
@@ -161,9 +165,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity" onClick={() => setMobileMenuOpen(false)} />
       )}
 
-      <Sidebar mobileMenuOpen={mobileMenuOpen} setMobileMenuOpen={setMobileMenuOpen} />
+      {/* Passing the new collapsed states down to the Sidebar */}
+      <Sidebar 
+        mobileMenuOpen={mobileMenuOpen} 
+        setMobileMenuOpen={setMobileMenuOpen} 
+        isCollapsed={isCollapsed}
+        setIsCollapsed={setIsCollapsed}
+      />
 
-      <main className="flex-1 lg:ml-[260px] flex flex-col min-h-screen w-full">
+      {/* 
+        CRITICAL FIX: 
+        The margin-left dynamically changes from 280px to 80px when collapsed.
+        A smooth transition is applied so it slides perfectly.
+      */}
+      <main className={`flex-1 transition-all duration-300 ease-in-out flex flex-col min-h-screen w-full ${isCollapsed ? 'lg:ml-[80px]' : 'lg:ml-[280px]'}`}>
+        
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm w-full">
           <div className="flex items-center gap-4">
             <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100">
