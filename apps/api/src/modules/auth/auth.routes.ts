@@ -2,8 +2,9 @@ import { Router, Request, Response } from 'express';
 import { login, register, forgotPassword, logout } from './auth.controller';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 import jwt from 'jsonwebtoken';
-import { db } from '../../config/db'; // Make sure this path points to your Drizzle DB instance
+import { db } from '../../config/db';
 import { users } from './auth.schema';
+import { tenants, branches } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 
 const router = Router();
@@ -29,23 +30,41 @@ router.post('/logout', (req: Request, res: Response) => {
   return logout(req, res) as any;
 });
 
-// FIX: Query the database to return the real, dynamic user profile
+// Dynamic session validation returning real tenant business name and branch name
 router.get('/me', requireEnterpriseContext, async (req: Request, res: Response) => {
   try {
     const userId = req.user?.userId;
+    const tenantId = req.user?.tenantId;
+    const branchId = req.user?.branchId;
     
     if (!userId) {
       return res.status(401).json({ error: 'User ID missing from secure context' });
     }
 
-    // Fetch fresh dynamic data from the database
+    // Fetch user profile
     const userRecords = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    
     if (!userRecords || userRecords.length === 0) {
       return res.status(404).json({ error: 'User profile not found in database' });
     }
-
     const user = userRecords[0];
+
+    // Fetch real Tenant business name
+    let tradingName = "My Pharmacy";
+    if (tenantId) {
+      const tenantRecords = await db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+      if (tenantRecords.length > 0 && tenantRecords[0].tradingName) {
+        tradingName = tenantRecords[0].tradingName;
+      }
+    }
+
+    // Fetch real Branch name
+    let branchName = "Main Branch";
+    if (branchId) {
+      const branchRecords = await db.select().from(branches).where(eq(branches.id, branchId)).limit(1);
+      if (branchRecords.length > 0 && branchRecords[0].branchName) {
+        branchName = branchRecords[0].branchName;
+      }
+    }
 
     return res.status(200).json({
       id: user.id,
@@ -56,7 +75,7 @@ router.get('/me', requireEnterpriseContext, async (req: Request, res: Response) 
       role: user.role,
       tenantId: user.tenantId,
       branchId: user.branchId,
-      branchName: 'Main Branch' // You can join with the branches table later if needed
+      branchName: `${tradingName} - ${branchName}`
     });
   } catch (error: any) {
     console.error('Session validation error:', error.message);

@@ -87,7 +87,8 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    const { firstName, lastName, email, password, role } = req.body;
+    // Capture businessName from registration payload
+    const { firstName, lastName, email, password, businessName, role } = req.body;
 
     if (!firstName || !lastName || !email || !password) {
       return res.status(400).json({ error: 'All fields are required.' });
@@ -102,22 +103,21 @@ export async function register(req: Request, res: Response) {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // FIX: Return the user object directly from the transaction so TypeScript maintains strict typing
     const newUser = await db.transaction(async (tx) => {
-      // 1. Create a new isolated Tenant workspace
+      // 1. Create a new isolated Tenant workspace using the user-provided business name
       const [newTenant] = await tx.insert(tenants).values({
-        tradingName: `${firstName}'s Pharmacy`,
+        tradingName: businessName ? businessName.trim() : `${firstName}'s Pharmacy`,
         isActive: true,
       }).returning();
 
       // 2. Create a default Main Branch for this new Tenant
       const [newBranch] = await tx.insert(branches).values({
         tenantId: newTenant.id,
-        branchName: 'Main Branch',
+        branchName: `${businessName ? businessName.trim() : firstName} Main Branch`,
         isActive: true,
       }).returning();
 
-      // 3. Create the user and explicitly lock them to this new Tenant and Branch
+      // 3. Create the user locked to this specific tenant
       const newUserRecords = await tx.insert(users).values({
         tenantId: newTenant.id, 
         branchId: newBranch.id, 

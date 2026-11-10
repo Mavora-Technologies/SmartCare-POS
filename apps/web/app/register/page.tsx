@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
+    businessName: '',
     email: '',
     password: '',
     confirmPassword: ''
@@ -55,6 +56,7 @@ export default function RegisterPage() {
         body: JSON.stringify({
           firstName: formData.firstName,
           lastName: formData.lastName,
+          businessName: formData.businessName,
           email: formData.email,
           password: formData.password
         }),
@@ -142,6 +144,15 @@ export default function RegisterPage() {
                   placeholder="Hugo"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">Business / Pharmacy Name</label>
+              <input 
+                type="text" name="businessName" required value={formData.businessName} onChange={handleChange}
+                className="w-full px-4 py-3 bg-[#8BCBF0]/15 border border-[#8BCBF0]/40 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
+                placeholder="Hugo Mart Pharmacy"
+              />
             </div>
 
             <div>
