@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { users } from './auth.schema'; 
+import { tenants, branches } from '../../db/schema'; 
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -101,18 +102,36 @@ export async function register(req: Request, res: Response) {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // CRITICAL FIX: Inserting tenantId and branchId securely
-    const newUserRecords = await db.insert(users).values({
-      tenantId: 1, 
-      branchId: 1, 
-      firstName,
-      lastName,
-      email: resolvedEmail,
-      passwordHash,
-      role: role || 'admin', 
-    }).returning();
+    // FIX: Return the user object directly from the transaction so TypeScript maintains strict typing
+    const newUser = await db.transaction(async (tx) => {
+      // 1. Create a new isolated Tenant workspace
+      const [newTenant] = await tx.insert(tenants).values({
+        tradingName: `${firstName}'s Pharmacy`,
+        isActive: true,
+      }).returning();
 
-    const newUser = newUserRecords[0];
+      // 2. Create a default Main Branch for this new Tenant
+      const [newBranch] = await tx.insert(branches).values({
+        tenantId: newTenant.id,
+        branchName: 'Main Branch',
+        isActive: true,
+      }).returning();
+
+      // 3. Create the user and explicitly lock them to this new Tenant and Branch
+      const newUserRecords = await tx.insert(users).values({
+        tenantId: newTenant.id, 
+        branchId: newBranch.id, 
+        firstName,
+        lastName,
+        email: resolvedEmail,
+        passwordHash,
+        role: role || 'admin',
+      }).returning();
+
+      return newUserRecords[0];
+    });
+
+    if (!newUser) throw new Error("Transaction failed to return user data.");
 
     const token = jwt.sign(
       { userId: newUser.id, tenantId: newUser.tenantId, branchId: newUser.branchId, role: newUser.role },
