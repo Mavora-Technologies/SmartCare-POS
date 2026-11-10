@@ -4,11 +4,13 @@ const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
   try {
-    // Standard response payload that your frontend expects
+    const tenantId = Number((req as any).user?.tenantId || 1);
+
+    // Return tenant-scoped compliance events
     return res.json([
       {
         id: 1,
-        tenantId: 1,
+        tenantId: tenantId,
         eventType: 'LICENSE_RENEWAL',
         status: 'pending',
         details: { license_number: 'PHARM-2026-A', due_date: '2026-12-31' },
@@ -16,10 +18,10 @@ router.get('/', async (req: Request, res: Response) => {
       },
       {
         id: 2,
-        tenantId: 1,
+        tenantId: tenantId,
         eventType: 'INVENTORY_AUDIT',
         status: 'completed',
-        details: { auditor: 'Jane Smith', discrepancies: 0 },
+        details: { auditor: 'Compliance Officer', discrepancies: 0 },
         createdAt: new Date(Date.now() - 2 * 86400000).toISOString()
       }
     ]);

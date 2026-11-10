@@ -1,23 +1,27 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../../db'; 
 import * as schema from '../../db/schema';
-import { desc, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 
 const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const tenantId = Number((req as any).tenantId || req.headers['x-tenant-id']) || 1;
+    // SECURE: Use verified token tenantId from req.user or fallback to safe rejection
+    const tenantId = Number((req as any).user?.tenantId || (req as any).tenantId);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
-    // Try fetching with tenant filter, fallback to all logs if schema varies
     try {
       const logs = await db.select()
         .from(schema.auditLogs)
+        .where(eq(schema.auditLogs.tenantId, tenantId))
         .orderBy(desc(schema.auditLogs.createdAt))
         .limit(100);
       return res.json(logs);
     } catch (e) {
-      const result = await db.execute(sql`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`);
+      const result = await db.execute(sql`SELECT * FROM audit_logs WHERE tenant_id = ${tenantId} ORDER BY created_at DESC LIMIT 100`);
       return res.json((result as any).rows || result);
     }
   } catch (error) {
@@ -28,18 +32,24 @@ router.get('/', async (req: Request, res: Response) => {
 
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const tenantId = Number((req as any).tenantId || req.headers['x-tenant-id']) || 1;
+    const tenantId = Number((req as any).user?.tenantId || (req as any).tenantId);
+    const userId = Number((req as any).user?.userId || 1);
+    const branchId = Number((req as any).user?.branchId || 1);
+
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { action, recordType, recordId } = req.body;
 
     const finalAction = action || 'CREATE';
     const finalRecordType = recordType || 'MEDICINE';
     const finalRecordId = Number(recordId) || 1;
 
-    // Pass tenantId and branchId to satisfy strict Drizzle schema requirements
     await db.insert(schema.auditLogs).values({
       tenantId: tenantId,
-      branchId: 1,
-      userId: 1,
+      branchId: branchId,
+      userId: userId,
       action: finalAction,
       recordType: finalRecordType,
       recordId: finalRecordId,

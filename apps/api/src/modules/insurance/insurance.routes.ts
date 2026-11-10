@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// In-memory mock database for insurance claims and providers
+// In-memory mock database for insurance claims with strict tenant isolation
 let claims = [
   {
     id: 1,
@@ -28,10 +28,13 @@ let claims = [
   }
 ];
 
-// GET /api/insurance - Fetch all insurance claims for the tenant
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    // SECURE: Extract tenantId strictly from verified JWT session context
+    const currentTenantId = Number((req as any).user?.tenantId);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
     const tenantClaims = claims
       .filter(c => c.tenantId === currentTenantId)
@@ -44,10 +47,15 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/insurance - Submit a new claim or provider record
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId);
+    const branchId = Number((req as any).user?.branchId || 1);
+
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { patientName, insuranceProvider, policyNumber, claimAmount } = req.body;
 
     if (!patientName || !insuranceProvider || !policyNumber || !claimAmount) {
@@ -57,7 +65,7 @@ router.post('/', async (req: Request, res: Response) => {
     const newClaim = {
       id: claims.length > 0 ? Math.max(...claims.map(c => c.id)) + 1 : 1,
       tenantId: currentTenantId,
-      branchId: 1,
+      branchId: branchId,
       patientName,
       insuranceProvider,
       policyNumber,
