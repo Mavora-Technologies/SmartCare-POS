@@ -1,13 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-router.get('/kpis', async (req: Request, res: Response) => {
+router.get('/kpis', requireEnterpriseContext, async (req: Request, res: Response) => {
   try {
-    // SECURE: Extract tenantId strictly from verified JWT session context
-    const tenantId = Number((req as any).user?.tenantId || (req as any).tenantId);
+    // SECURE: Strict JWT extraction. No browser headers allowed.
+    const tenantId = req.user?.tenantId;
     if (!tenantId) {
       return res.status(401).json({ error: 'Unauthorized tenant context' });
     }
@@ -45,16 +46,16 @@ router.get('/kpis', async (req: Request, res: Response) => {
     const lowStockItems = stockAlerts.length;
 
     const totalStockResult = await db.execute(sql`SELECT COUNT(*) as total FROM medicine_batches WHERE tenant_id = ${tenantId}`);
-    const totalStockItems = Number((totalStockResult.rows?.[0] as any)?.total || 1);
+    const totalStockItems = Number((totalStockResult.rows?.[0] as any)?.total || 0);
 
     // 3. Prescriptions
     const rxResult = await db.execute(
       sql`SELECT 
             COUNT(*) as total_rx,
-            SUM(CASE WHEN verification_status IN ('PENDING', 'pending') THEN 1 ELSE 0 END) as active_rx
+            SUM(CASE WHEN verification_status IN ('PENDING', 'pending', 'PENDING_VERIFICATION') THEN 1 ELSE 0 END) as active_rx
           FROM prescriptions WHERE tenant_id = ${tenantId}`
     );
-    const totalPrescriptions = Number((rxResult.rows?.[0] as any)?.total_rx || 1);
+    const totalPrescriptions = Number((rxResult.rows?.[0] as any)?.total_rx || 0);
     const activePrescriptions = Number((rxResult.rows?.[0] as any)?.active_rx || 0);
 
     // 4. Recent Transactions
@@ -101,10 +102,11 @@ router.get('/kpis', async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Dashboard KPI error:', error);
+    // CRITICAL FIX: Return true zeroes on error to prevent data hallucination
     return res.json({
       totalSales: 0, prevTotalSales: 0, transactionCount: 0,
-      activePrescriptions: 0, totalPrescriptions: 1,
-      lowStockItems: 0, totalStockItems: 1,
+      activePrescriptions: 0, totalPrescriptions: 0,
+      lowStockItems: 0, totalStockItems: 0,
       stockAlerts: [], recentTransactions: [],
       trendData: [], topSelling: []
     });
