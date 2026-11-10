@@ -206,11 +206,14 @@ export default function POSPage(): JSX.Element {
   const cartTotal = cartSubtotal; 
   
   const tendered = parseFloat(amountTendered) || 0;
+  
+  // FIX: Mathematical tolerance for floating point errors in JavaScript so the button isn't falsely disabled
+  const isCashShort = paymentMethod === 'Cash' && !isRefundMode && (tendered < (cartTotal - 0.01));
   const changeDue = paymentMethod === 'Cash' && tendered > cartTotal && !isRefundMode ? tendered - cartTotal : 0;
 
   const handleCheckout = async () => {
     if (cart.length === 0) return;
-    if (paymentMethod === 'Cash' && tendered < cartTotal && !isRefundMode) {
+    if (isCashShort) {
       alert('Amount tendered cannot be less than the total amount.');
       return;
     }
@@ -493,7 +496,7 @@ export default function POSPage(): JSX.Element {
             
             <button
               onClick={handleCheckout}
-              disabled={cart.length === 0 || processing || (!isRefundMode && paymentMethod === 'Cash' && tendered < cartTotal)}
+              disabled={cart.length === 0 || processing || isCashShort}
               className={`w-full py-4 text-white text-base font-bold rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-[0.98] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#62C02A] hover:bg-[#57ad25]'}`}
             >
               {processing ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
@@ -527,7 +530,7 @@ export default function POSPage(): JSX.Element {
                 <p className="font-medium text-[10px]">eTIMS CU Serial: KRA-ETIMS-0082914-2026</p>
                 
                 <p className="font-bold text-[11px] mt-3">{receipt.receiptNumber}</p>
-                <p className="font-medium text-[10px]">{receipt.date} • {receipt.time} • Terminal 1</p>
+                <p className="font-medium text-[10px]">{receipt.date} {receipt.time} Terminal 1</p>
               </div>
 
               <div className="flex justify-between font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
