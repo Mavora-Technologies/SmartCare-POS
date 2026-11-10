@@ -8,7 +8,10 @@ const router = Router();
 // GET all medicines with realistic, varied Kenyan pricing
 router.get('/', async (req, res) => {
   try {
-    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
     const allMedicines = await db.select().from(schema.medicines).where(eq(schema.medicines.tenantId, tenantId));
     const allBatches = await db.select().from(schema.medicineBatches).where(eq(schema.medicineBatches.tenantId, tenantId));
@@ -68,7 +71,11 @@ router.get('/', async (req, res) => {
 // POST create a new medicine
 router.post('/', async (req, res) => {
   try {
-    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { name, medicineName, genericName, sku } = req.body;
 
     const newMed = await db.insert(schema.medicines).values({
@@ -89,7 +96,11 @@ router.post('/', async (req, res) => {
 // PUT update a medicine record
 router.put('/:id', async (req, res) => {
   try {
-    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const medicineId = parseInt(req.params.id);
     const { name, medicineName, genericName, sku } = req.body;
 
@@ -112,7 +123,11 @@ router.put('/:id', async (req, res) => {
 // DELETE a medicine securely with nested error cause handling for foreign keys
 router.delete('/:id', async (req, res) => {
   try {
-    const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const medicineId = parseInt(req.params.id);
 
     await db.delete(schema.medicines)

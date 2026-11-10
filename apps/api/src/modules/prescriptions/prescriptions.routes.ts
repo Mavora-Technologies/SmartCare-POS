@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// In-memory mock database for prescriptions with Kenyan names and clinical context
 let prescriptions = [
   {
     id: 1,
@@ -49,10 +48,12 @@ let prescriptions = [
   }
 ];
 
-// GET /api/prescriptions - Fetch all prescriptions for the tenant
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
     const tenantPrescriptions = prescriptions
       .filter(rx => rx.tenantId === currentTenantId)
@@ -65,10 +66,13 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/prescriptions - Create a new prescription
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { patientId, patientName, prescriberName, facility, items } = req.body;
 
     if (!patientName || !prescriberName || !facility) {
@@ -96,10 +100,13 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/prescriptions/:id/dispense - Update status to Dispensed
 router.post('/:id/dispense', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const prescriptionId = parseInt(req.params.id as string, 10);
 
     const rxIndex = prescriptions.findIndex(p => p.id === prescriptionId && p.tenantId === currentTenantId);

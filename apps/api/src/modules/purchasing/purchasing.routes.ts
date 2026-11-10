@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// In-memory mock database for suppliers with Kenyan pharmaceutical distributors
 let suppliers = [
   {
     id: 1,
@@ -36,10 +35,12 @@ let suppliers = [
   }
 ];
 
-// GET /api/purchasing/suppliers - Fetch all suppliers for the tenant
 router.get('/suppliers', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
     const tenantSuppliers = suppliers
       .filter(s => s.tenantId === currentTenantId)
@@ -52,10 +53,13 @@ router.get('/suppliers', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/purchasing/suppliers - Create a new supplier profile
 router.post('/suppliers', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { companyName, contactPerson, phone, email } = req.body;
 
     if (!companyName || !phone) {

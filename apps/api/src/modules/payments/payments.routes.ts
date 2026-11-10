@@ -1,15 +1,30 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../../db'; 
 import * as schema from '../../db/schema';
-import { sql, desc } from 'drizzle-orm';
+import { sql, desc, eq } from 'drizzle-orm';
 
 const router = Router();
 
-// GET all payments
+// GET all payments (isolated by tenant via sales join)
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const payments = await db.select()
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
+    const payments = await db.select({
+      id: schema.payments.id,
+      saleId: schema.payments.saleId,
+      paymentMethod: schema.payments.paymentMethod,
+      amount: schema.payments.amount,
+      providerReference: schema.payments.providerReference,
+      status: schema.payments.status,
+      createdAt: schema.payments.createdAt
+    })
       .from(schema.payments)
+      .innerJoin(schema.sales, eq(schema.payments.saleId, schema.sales.id))
+      .where(eq(schema.sales.tenantId, tenantId))
       .orderBy(desc(schema.payments.createdAt));
 
     return res.json(payments);
@@ -22,6 +37,11 @@ router.get('/', async (req: Request, res: Response) => {
 // POST route using raw SQL matching the exact database columns
 router.post('/', async (req: Request, res: Response) => {
   try {
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     let { totalAmount, paymentMethod, status } = req.body;
 
     const finalStatus = status || 'completed';

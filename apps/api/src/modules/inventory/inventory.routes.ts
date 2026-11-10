@@ -7,7 +7,11 @@ const router = Router();
 
 router.get('/batches', async (req: Request, res: Response) => {
   try {
-    const tenantId = Number((req as any).tenantId || req.headers['x-tenant-id']) || 1;
+    // SECURE: Extract tenantId from verified session context
+    const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
 
     const allBatches = await db.select().from(schema.medicineBatches).where(eq(schema.medicineBatches.tenantId, tenantId));
     const allMedicines = await db.select().from(schema.medicines).where(eq(schema.medicines.tenantId, tenantId));

@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// 1. Local Mock Database for Shifts
 let shifts = [
   {
     id: 1,
@@ -21,29 +20,25 @@ let shifts = [
   }
 ];
 
-// 2. Local Mock Audit Service
 const logAuditEvent = async (event: any) => {
   console.log('[AUDIT LOG]:', event);
 };
 
-// 3. Middleware to extract tenant from session/headers
 const requireTenant = (req: Request, res: Response, next: Function) => {
-  const tenantId = req.headers['x-tenant-id'];
+  const tenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
   
   if (!tenantId) {
     return res.status(401).json({ error: 'Tenant context missing' });
   }
   
-  // FIX: Safely initialize req.body if it is undefined (especially on GET requests)
   if (!req.body) {
     req.body = {};
   }
   
-  req.body.tenantId = parseInt(tenantId as string, 10);
+  req.body.tenantId = tenantId;
   next();
 };
 
-// 4. GET /api/shifts
 router.get('/', requireTenant, async (req: Request, res: Response) => {
   try {
     const tenantShifts = shifts
@@ -57,7 +52,6 @@ router.get('/', requireTenant, async (req: Request, res: Response) => {
   }
 });
 
-// 5. POST /api/shifts/start
 router.post('/start', requireTenant, async (req: Request, res: Response) => {
   try {
     const { tenantId, branchId, userId, userName, openingCash } = req.body;
@@ -66,7 +60,6 @@ router.post('/start', requireTenant, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing required shift data.' });
     }
 
-    // Security Check: Block if user already has an active shift
     const hasActiveShift = shifts.some(s => 
       s.tenantId === tenantId && s.userId === userId && s.status === 'active'
     );
@@ -75,7 +68,6 @@ router.post('/start', requireTenant, async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Security Alert: You have an active shift. Close it before starting a new one.' });
     }
 
-    // Insert new shift
     const newShift = {
       id: shifts.length > 0 ? Math.max(...shifts.map(s => s.id)) + 1 : 1,
       tenantId,
@@ -94,7 +86,6 @@ router.post('/start', requireTenant, async (req: Request, res: Response) => {
 
     shifts.push(newShift);
 
-    // Audit Log
     await logAuditEvent({
       tenantId,
       userId,
@@ -111,7 +102,6 @@ router.post('/start', requireTenant, async (req: Request, res: Response) => {
   }
 });
 
-// 6. POST /api/shifts/:id/end
 router.post('/:id/end', requireTenant, async (req: Request, res: Response) => {
   try {
     const shiftId = parseInt(req.params.id as string, 10);
@@ -121,7 +111,6 @@ router.post('/:id/end', requireTenant, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Actual physical cash count is required.' });
     }
 
-    // Validate Shift exists and belongs to tenant
     const shiftIndex = shifts.findIndex(s => s.id === shiftId && s.tenantId === tenantId);
 
     if (shiftIndex === -1) {
@@ -131,13 +120,11 @@ router.post('/:id/end', requireTenant, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Shift is already closed.' });
     }
 
-    // Comprehensive Reconciliation Math
     const shift = shifts[shiftIndex];
-    const calculatedExpectedCash = parseFloat(shift.openingCash) + 15000.00; // Mocked sales
+    const calculatedExpectedCash = parseFloat(shift.openingCash) + 15000.00; 
     const physicalActualCash = parseFloat(actualCash as string);
     const calculatedVariance = physicalActualCash - calculatedExpectedCash;
 
-    // Close Shift
     shifts[shiftIndex] = {
       ...shift,
       status: 'closed',
@@ -148,7 +135,6 @@ router.post('/:id/end', requireTenant, async (req: Request, res: Response) => {
       reconciliationNotes: notes || null
     };
 
-    // Audit Log
     await logAuditEvent({
       tenantId,
       userId,

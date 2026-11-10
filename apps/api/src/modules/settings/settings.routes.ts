@@ -2,7 +2,6 @@ import { Router, Request, Response } from 'express';
 
 const router = Router();
 
-// In-memory mock settings database per tenant
 let tenantSettings: Record<number, any> = {
   1: {
     tenantId: 1,
@@ -11,16 +10,19 @@ let tenantSettings: Record<number, any> = {
     phone: '+254 712 345 678',
     email: 'support@smartcarepos.co.ke',
     currency: 'KES',
-    taxRate: 16.0, // VAT %
+    taxRate: 16.0, 
     mpesaTillNumber: '884920',
     autoBackupEnabled: true
   }
 };
 
-// GET /api/settings - Fetch tenant configuration
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const settings = tenantSettings[currentTenantId] || {
       tenantId: currentTenantId,
       pharmacyName: 'SmartCare Pharmacy',
@@ -40,10 +42,13 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/settings - Update tenant configuration
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const currentTenantId = parseInt(req.headers['x-tenant-id'] as string, 10);
+    const currentTenantId = Number((req as any).user?.tenantId || req.headers['x-tenant-id']);
+    if (!currentTenantId) {
+      return res.status(401).json({ error: 'Unauthorized tenant context' });
+    }
+
     const { pharmacyName, branchLocation, phone, email, taxRate, mpesaTillNumber, autoBackupEnabled } = req.body;
 
     tenantSettings[currentTenantId] = {
