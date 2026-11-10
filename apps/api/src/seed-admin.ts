@@ -1,5 +1,5 @@
 import { db } from './config/db'; 
-import { users, tenants } from './db/schema'; 
+import { users, tenants, branches } from './db/schema'; 
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 
@@ -20,14 +20,32 @@ async function seedAdmin() {
        currentTenantId = existingTenants[0].id;
     }
 
-    // 2. Hash the secure password
+    // 2. Ensure a default branch exists
+    const existingBranches = await db.select().from(branches).limit(1);
+    let currentBranchId = 1;
+
+    if (existingBranches.length === 0) {
+       const newBranch = await db.insert(branches).values({
+         tenantId: currentTenantId,
+         branchName: 'Main Branch',
+         isActive: true
+       }).returning();
+       currentBranchId = newBranch[0].id;
+       console.log('✅ Created default branch.');
+    } else {
+       currentBranchId = existingBranches[0].id;
+    }
+
+    // 3. Hash the secure password
     const plainTextPassword = 'SmartCare@2026!';
     const hashedPassword = await bcrypt.hash(plainTextPassword, 10);
     
-    // 3. Upsert admin user (Inserts if not exists, updates password if email already exists)
+    // 4. Upsert admin user matching schema (firstName, lastName, branchId)
     await db.insert(users).values({
       tenantId: currentTenantId,
-      name: 'System Admin',
+      branchId: currentBranchId,
+      firstName: 'System',
+      lastName: 'Admin',
       email: 'admin@smartcare.co.ke',
       passwordHash: hashedPassword,
       role: 'admin'
@@ -36,8 +54,10 @@ async function seedAdmin() {
       target: users.email,
       set: {
         passwordHash: hashedPassword,
-        name: 'System Admin',
-        role: 'admin'
+        firstName: 'System',
+        lastName: 'Admin',
+        role: 'admin',
+        branchId: currentBranchId
       }
     });
 
