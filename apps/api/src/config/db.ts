@@ -5,8 +5,15 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:password@localhost:5432/smartcare_pos',
+if (!process.env.DATABASE_URL) {
+  throw new Error('CRITICAL: DATABASE_URL environment variable is missing.');
+}
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 2000,
 });
 
 export const db = drizzle(pool, { schema });

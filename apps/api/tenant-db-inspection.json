@@ -1,0 +1,4133 @@
+{
+  "inspectedAt": "2026-11-10T12:20:52.311Z",
+  "columns": [
+    {
+      "table_name": "ai_approvals",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('ai_approvals_id_seq'::regclass)"
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "recommendation_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "reviewed_by",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "action_taken",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "resulting_purchase_request_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "review_notes",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_approvals",
+      "column_name": "reviewed_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('ai_recommendations_id_seq'::regclass)"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "forecast_run_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "recommendation_type",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "suggested_quantity",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "confidence_score",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "explanation",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'pending_review'::character varying"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('audit_logs_id_seq'::regclass)"
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "action",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "record_type",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "record_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "previous_values",
+      "data_type": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "new_values",
+      "data_type": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "reason",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "audit_logs",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "branches",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('branches_id_seq'::regclass)"
+    },
+    {
+      "table_name": "branches",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "branches",
+      "column_name": "branch_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "branches",
+      "column_name": "location",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "branches",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "true"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('cashier_shifts_id_seq'::regclass)"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "cashier_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "opened_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "closed_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "opening_cash_balance",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "expected_cash_amount",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "actual_cash_amount",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "variance",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'open'::character varying"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "column_name": "reconciliation_notes",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "customers",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('customers_id_seq'::regclass)"
+    },
+    {
+      "table_name": "customers",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "customers",
+      "column_name": "name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "customers",
+      "column_name": "phone",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "customers",
+      "column_name": "email",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "customers",
+      "column_name": "customer_type",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'retail'::character varying"
+    },
+    {
+      "table_name": "customers",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "dispensing_items",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('dispensing_items_id_seq'::regclass)"
+    },
+    {
+      "table_name": "dispensing_items",
+      "column_name": "dispensing_record_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_items",
+      "column_name": "prescription_item_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_items",
+      "column_name": "batch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_items",
+      "column_name": "dispensed_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_records",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('dispensing_records_id_seq'::regclass)"
+    },
+    {
+      "table_name": "dispensing_records",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_records",
+      "column_name": "prescription_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_records",
+      "column_name": "dispenser_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "dispensing_records",
+      "column_name": "dispensed_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('forecast_runs_id_seq'::regclass)"
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "run_date",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "analyzed_period_days",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "forecast_runs",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'completed'::character varying"
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('insurance_claims_id_seq'::regclass)"
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "sale_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "provider_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "policy_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "claim_reference",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "total_claim_amount",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "approved_amount",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'prepared'::character varying"
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "submitted_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "reconciled_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "notes",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_claims",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('insurance_policies_id_seq'::regclass)"
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "customer_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "provider_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "policy_number",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "member_number",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "principal_member",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "valid_until",
+      "data_type": "date",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_policies",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "true"
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('insurance_providers_id_seq'::regclass)"
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "provider_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "contact_person",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "support_email",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "insurance_providers",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "true"
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('inventory_balances_id_seq'::regclass)"
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "total_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "reorder_threshold",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": "10"
+    },
+    {
+      "table_name": "inventory_balances",
+      "column_name": "target_stock_level",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": "50"
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('medicine_batches_id_seq'::regclass)"
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "batch_number",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "supplier_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "manufacturing_date",
+      "data_type": "date",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "expiry_date",
+      "data_type": "date",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "received_date",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "initial_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "current_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "is_quarantined",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "false"
+    },
+    {
+      "table_name": "medicine_batches",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "medicine_categories",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('medicine_categories_id_seq'::regclass)"
+    },
+    {
+      "table_name": "medicine_categories",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_categories",
+      "column_name": "name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_categories",
+      "column_name": "description",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('medicine_prices_id_seq'::regclass)"
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "unit_purchase_cost",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "unit_selling_price",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "pack_purchase_cost",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "pack_selling_price",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicine_prices",
+      "column_name": "effective_date",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('medicines_id_seq'::regclass)"
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "category_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "medicine_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "generic_name",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "active_ingredients",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "sku",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "barcode",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "dosage_form",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "strength",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "pack_size",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": "1"
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "unit_of_measure",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "prescription_class",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "is_archived",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "false"
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "medicines",
+      "column_name": "image_url",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('patients_id_seq'::regclass)"
+    },
+    {
+      "table_name": "patients",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "identifier",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "phone",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "date_of_birth",
+      "data_type": "date",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "patients",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "payments",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('payments_id_seq'::regclass)"
+    },
+    {
+      "table_name": "payments",
+      "column_name": "sale_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "payments",
+      "column_name": "payment_method",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "payments",
+      "column_name": "amount",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "payments",
+      "column_name": "provider_reference",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "payments",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'completed'::character varying"
+    },
+    {
+      "table_name": "payments",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "prescribers",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('prescribers_id_seq'::regclass)"
+    },
+    {
+      "table_name": "prescribers",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescribers",
+      "column_name": "name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescribers",
+      "column_name": "license_number",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescribers",
+      "column_name": "facility",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('prescription_items_id_seq'::regclass)"
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "prescription_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "prescribed_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "instructions",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescription_items",
+      "column_name": "refill_authorized",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": "0"
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('prescriptions_id_seq'::regclass)"
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "patient_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "prescriber_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "verification_status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'pending'::character varying"
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "dispensing_status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'pending'::character varying"
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "verified_by",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "notes",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "prescriptions",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('purchase_order_items_id_seq'::regclass)"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "purchase_order_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "expected_quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "received_quantity",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": "0"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "column_name": "expected_unit_cost",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('purchase_orders_id_seq'::regclass)"
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "supplier_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "po_number",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'draft'::character varying"
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "expected_delivery_date",
+      "data_type": "date",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "total_expected_cost",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "created_by",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "approved_by",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "purchase_orders",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('sale_items_id_seq'::regclass)"
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "sale_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "batch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "unit_selling_price",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sale_items",
+      "column_name": "subtotal",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('sales_id_seq'::regclass)"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "cashier_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "receipt_number",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "subtotal",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "discount",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": "0.00"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "tax",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": "0.00"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "total",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "sales",
+      "column_name": "payment_status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'pending'::character varying"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "sales",
+      "column_name": "terminal_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('stock_movements_id_seq'::regclass)"
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "medicine_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "batch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "user_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "movement_type",
+      "data_type": "USER-DEFINED",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "quantity",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "reference",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "notes",
+      "data_type": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "stock_movements",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('supplier_invoices_id_seq'::regclass)"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "supplier_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "purchase_order_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "invoice_number",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "invoice_total",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "payment_status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'unpaid'::character varying"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "due_date",
+      "data_type": "date",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "supplier_invoices",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('suppliers_id_seq'::regclass)"
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "company_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "contact_person",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "phone",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "email",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "tax_pin",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "payment_terms",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "outstanding_balance",
+      "data_type": "numeric",
+      "is_nullable": "YES",
+      "column_default": "0.00"
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "true"
+    },
+    {
+      "table_name": "suppliers",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('tax_invoices_id_seq'::regclass)"
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "sale_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "etims_invoice_number",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "taxable_amount",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "tax_amount",
+      "data_type": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "submission_status",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": "'pending'::character varying"
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "integration_response_logs",
+      "data_type": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tax_invoices",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('tenants_id_seq'::regclass)"
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "trading_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "kra_pin",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "ppb_license",
+      "data_type": "character varying",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "false"
+    },
+    {
+      "table_name": "tenants",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "terminals",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('terminals_id_seq'::regclass)"
+    },
+    {
+      "table_name": "terminals",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "terminals",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "1"
+    },
+    {
+      "table_name": "terminals",
+      "column_name": "terminal_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "terminals",
+      "column_name": "is_active",
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": "true"
+    },
+    {
+      "table_name": "users",
+      "column_name": "id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "nextval('users_id_seq'::regclass)"
+    },
+    {
+      "table_name": "users",
+      "column_name": "tenant_id",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "branch_id",
+      "data_type": "integer",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "email",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "password_hash",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "role",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "users",
+      "column_name": "created_at",
+      "data_type": "timestamp without time zone",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "users",
+      "column_name": "first_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": "'System'::character varying"
+    },
+    {
+      "table_name": "users",
+      "column_name": "last_name",
+      "data_type": "character varying",
+      "is_nullable": "NO",
+      "column_default": "'Admin'::character varying"
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_action_taken_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_approvals",
+      "referenced_column": "action_taken"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_approvals",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_recommendation_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_approvals",
+      "referenced_column": "recommendation_id"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_reviewed_by_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_approvals",
+      "referenced_column": "reviewed_by"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_recommendation_id_ai_recommendations_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "recommendation_id",
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_reviewed_by_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "reviewed_by",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_approvals",
+      "constraint_name": "ai_approvals_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "ai_approvals",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_explanation_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "explanation"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_recommendation_type_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "recommendation_type"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_forecast_run_id_forecast_runs_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "forecast_run_id",
+      "referenced_table": "forecast_runs",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "ai_recommendations",
+      "constraint_name": "ai_recommendations_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "ai_recommendations",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_action_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "action"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_record_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "record_id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_record_type_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "record_type"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_user_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "audit_logs",
+      "referenced_column": "user_id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_user_id_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "user_id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "audit_logs",
+      "constraint_name": "audit_logs_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "audit_logs",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "branches",
+      "constraint_name": "branches_branch_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "branches",
+      "referenced_column": "branch_name"
+    },
+    {
+      "table_name": "branches",
+      "constraint_name": "branches_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "branches",
+      "constraint_name": "branches_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "branches",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "branches",
+      "constraint_name": "branches_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "branches",
+      "constraint_name": "branches_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_cashier_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "cashier_id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_opened_at_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "opened_at"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_opening_cash_balance_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "opening_cash_balance"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_cashier_id_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "cashier_id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "cashier_shifts",
+      "constraint_name": "cashier_shifts_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "cashier_shifts",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "customers",
+      "constraint_name": "customers_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "customers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "customers",
+      "constraint_name": "customers_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "customers",
+      "referenced_column": "name"
+    },
+    {
+      "table_name": "customers",
+      "constraint_name": "customers_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "customers",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "customers",
+      "constraint_name": "customers_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "customers",
+      "constraint_name": "customers_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "customers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_batch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_items",
+      "referenced_column": "batch_id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_dispensed_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_items",
+      "referenced_column": "dispensed_quantity"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_dispensing_record_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_items",
+      "referenced_column": "dispensing_record_id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_prescription_item_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_items",
+      "referenced_column": "prescription_item_id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_batch_id_medicine_batches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "batch_id",
+      "referenced_table": "medicine_batches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_dispensing_record_id_dispensing_records_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "dispensing_record_id",
+      "referenced_table": "dispensing_records",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_prescription_item_id_prescription_items_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "prescription_item_id",
+      "referenced_table": "prescription_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_items",
+      "constraint_name": "dispensing_items_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "dispensing_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_dispenser_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_records",
+      "referenced_column": "dispenser_id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_records",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_prescription_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_records",
+      "referenced_column": "prescription_id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "dispensing_records",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_dispenser_id_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "dispenser_id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_prescription_id_prescriptions_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "prescription_id",
+      "referenced_table": "prescriptions",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "dispensing_records",
+      "constraint_name": "dispensing_records_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "dispensing_records",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_analyzed_period_days_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "forecast_runs",
+      "referenced_column": "analyzed_period_days"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "forecast_runs",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "forecast_runs",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "forecast_runs",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "forecast_runs",
+      "constraint_name": "forecast_runs_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "forecast_runs",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_policy_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "policy_id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_provider_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "provider_id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_sale_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "sale_id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_total_claim_amount_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_claims",
+      "referenced_column": "total_claim_amount"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_policy_id_insurance_policies_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "policy_id",
+      "referenced_table": "insurance_policies",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_provider_id_insurance_providers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "provider_id",
+      "referenced_table": "insurance_providers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_sale_id_sales_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "sale_id",
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "insurance_claims",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_claims",
+      "constraint_name": "insurance_claims_claim_reference_unique",
+      "constraint_type": "UNIQUE",
+      "column_name": "claim_reference",
+      "referenced_table": "insurance_claims",
+      "referenced_column": "claim_reference"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_customer_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_policies",
+      "referenced_column": "customer_id"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_policies",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_policy_number_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_policies",
+      "referenced_column": "policy_number"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_provider_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_policies",
+      "referenced_column": "provider_id"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_customer_id_customers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "customer_id",
+      "referenced_table": "customers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_provider_id_insurance_providers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "provider_id",
+      "referenced_table": "insurance_providers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_policies",
+      "constraint_name": "insurance_policies_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "insurance_policies",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_providers",
+      "constraint_name": "insurance_providers_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_providers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_providers",
+      "constraint_name": "insurance_providers_provider_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_providers",
+      "referenced_column": "provider_name"
+    },
+    {
+      "table_name": "insurance_providers",
+      "constraint_name": "insurance_providers_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "insurance_providers",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "insurance_providers",
+      "constraint_name": "insurance_providers_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "insurance_providers",
+      "constraint_name": "insurance_providers_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "insurance_providers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "inventory_balances",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "inventory_balances",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "inventory_balances",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "inventory_balances",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_total_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "inventory_balances",
+      "referenced_column": "total_quantity"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "inventory_balances",
+      "constraint_name": "inventory_balances_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "inventory_balances",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_batch_number_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "batch_number"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_current_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "current_quantity"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_expiry_date_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "expiry_date"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_initial_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "initial_quantity"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_batches",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_supplier_id_suppliers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "supplier_id",
+      "referenced_table": "suppliers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_batches",
+      "constraint_name": "medicine_batches_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "medicine_batches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_categories",
+      "constraint_name": "medicine_categories_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_categories",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_categories",
+      "constraint_name": "medicine_categories_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_categories",
+      "referenced_column": "name"
+    },
+    {
+      "table_name": "medicine_categories",
+      "constraint_name": "medicine_categories_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_categories",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "medicine_categories",
+      "constraint_name": "medicine_categories_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_categories",
+      "constraint_name": "medicine_categories_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "medicine_categories",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_prices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_prices",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_prices",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_unit_selling_price_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicine_prices",
+      "referenced_column": "unit_selling_price"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicine_prices",
+      "constraint_name": "medicine_prices_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "medicine_prices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_medicine_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicines",
+      "referenced_column": "medicine_name"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "medicines",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_category_id_medicine_categories_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "category_id",
+      "referenced_table": "medicine_categories",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "medicines",
+      "constraint_name": "medicines_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "patients",
+      "constraint_name": "patients_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "patients",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "patients",
+      "constraint_name": "patients_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "patients",
+      "referenced_column": "name"
+    },
+    {
+      "table_name": "patients",
+      "constraint_name": "patients_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "patients",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "patients",
+      "constraint_name": "patients_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "patients",
+      "constraint_name": "patients_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "patients",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_amount_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "payments",
+      "referenced_column": "amount"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "payments",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_payment_method_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "payments",
+      "referenced_column": "payment_method"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_sale_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "payments",
+      "referenced_column": "sale_id"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_sale_id_sales_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "sale_id",
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "payments",
+      "constraint_name": "payments_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "payments",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescribers",
+      "constraint_name": "prescribers_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescribers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescribers",
+      "constraint_name": "prescribers_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescribers",
+      "referenced_column": "name"
+    },
+    {
+      "table_name": "prescribers",
+      "constraint_name": "prescribers_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescribers",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "prescribers",
+      "constraint_name": "prescribers_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescribers",
+      "constraint_name": "prescribers_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "prescribers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescription_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescription_items",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_prescribed_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescription_items",
+      "referenced_column": "prescribed_quantity"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_prescription_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescription_items",
+      "referenced_column": "prescription_id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_prescription_id_prescriptions_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "prescription_id",
+      "referenced_table": "prescriptions",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescription_items",
+      "constraint_name": "prescription_items_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "prescription_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescriptions",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescriptions",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_patient_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescriptions",
+      "referenced_column": "patient_id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "prescriptions",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_patient_id_patients_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "patient_id",
+      "referenced_table": "patients",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_prescriber_id_prescribers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "prescriber_id",
+      "referenced_table": "prescribers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_verified_by_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "verified_by",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "prescriptions",
+      "constraint_name": "prescriptions_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "prescriptions",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_expected_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "expected_quantity"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_expected_unit_cost_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "expected_unit_cost"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_purchase_order_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "purchase_order_id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_purchase_order_id_purchase_orders_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "purchase_order_id",
+      "referenced_table": "purchase_orders",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_order_items",
+      "constraint_name": "purchase_order_items_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "purchase_order_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_created_by_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "created_by"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_po_number_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "po_number"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_supplier_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "supplier_id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_total_expected_cost_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "purchase_orders",
+      "referenced_column": "total_expected_cost"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_approved_by_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "approved_by",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_created_by_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "created_by",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_supplier_id_suppliers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "supplier_id",
+      "referenced_table": "suppliers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "purchase_orders",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "purchase_orders",
+      "constraint_name": "purchase_orders_po_number_unique",
+      "constraint_type": "UNIQUE",
+      "column_name": "po_number",
+      "referenced_table": "purchase_orders",
+      "referenced_column": "po_number"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_batch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "batch_id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "quantity"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_sale_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "sale_id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_subtotal_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "subtotal"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_unit_selling_price_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sale_items",
+      "referenced_column": "unit_selling_price"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_batch_id_medicine_batches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "batch_id",
+      "referenced_table": "medicine_batches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_sale_id_sales_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "sale_id",
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sale_items",
+      "constraint_name": "sale_items_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "sale_items",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_cashier_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "cashier_id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_receipt_number_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "receipt_number"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_subtotal_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "subtotal"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_terminal_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "terminal_id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_total_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "sales",
+      "referenced_column": "total"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_cashier_id_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "cashier_id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_terminal_id_terminals_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "terminal_id",
+      "referenced_table": "terminals",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "sales",
+      "constraint_name": "sales_receipt_number_unique",
+      "constraint_type": "UNIQUE",
+      "column_name": "receipt_number",
+      "referenced_table": "sales",
+      "referenced_column": "receipt_number"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_batch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "batch_id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_medicine_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "medicine_id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_movement_type_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "movement_type"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_quantity_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "quantity"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_user_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "stock_movements",
+      "referenced_column": "user_id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_batch_id_medicine_batches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "batch_id",
+      "referenced_table": "medicine_batches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_medicine_id_medicines_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "medicine_id",
+      "referenced_table": "medicines",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_user_id_users_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "user_id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "stock_movements",
+      "constraint_name": "stock_movements_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "stock_movements",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_invoice_number_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "invoice_number"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_invoice_total_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "invoice_total"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_supplier_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "supplier_id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_purchase_order_id_purchase_orders_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "purchase_order_id",
+      "referenced_table": "purchase_orders",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_supplier_id_suppliers_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "supplier_id",
+      "referenced_table": "suppliers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "supplier_invoices",
+      "constraint_name": "supplier_invoices_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "supplier_invoices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "suppliers",
+      "constraint_name": "suppliers_company_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "suppliers",
+      "referenced_column": "company_name"
+    },
+    {
+      "table_name": "suppliers",
+      "constraint_name": "suppliers_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "suppliers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "suppliers",
+      "constraint_name": "suppliers_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "suppliers",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "suppliers",
+      "constraint_name": "suppliers_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "suppliers",
+      "constraint_name": "suppliers_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "suppliers",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tax_invoices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_sale_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tax_invoices",
+      "referenced_column": "sale_id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_tax_amount_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tax_invoices",
+      "referenced_column": "tax_amount"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_taxable_amount_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tax_invoices",
+      "referenced_column": "taxable_amount"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tax_invoices",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_sale_id_sales_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "sale_id",
+      "referenced_table": "sales",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tax_invoices",
+      "constraint_name": "tax_invoices_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "tax_invoices",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tenants",
+      "constraint_name": "tenants_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "tenants",
+      "constraint_name": "tenants_trading_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "tenants",
+      "referenced_column": "trading_name"
+    },
+    {
+      "table_name": "tenants",
+      "constraint_name": "tenants_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_branch_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "terminals",
+      "referenced_column": "branch_id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "terminals",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "terminals",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_terminal_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "terminals",
+      "referenced_column": "terminal_name"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "terminals",
+      "constraint_name": "terminals_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "terminals",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_email_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "email"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_first_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "first_name"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_last_name_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "last_name"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_password_hash_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "password_hash"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_role_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "role"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_tenant_id_not_null",
+      "constraint_type": "CHECK",
+      "column_name": null,
+      "referenced_table": "users",
+      "referenced_column": "tenant_id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_branch_id_branches_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "branch_id",
+      "referenced_table": "branches",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_tenant_id_tenants_id_fk",
+      "constraint_type": "FOREIGN KEY",
+      "column_name": "tenant_id",
+      "referenced_table": "tenants",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_pkey",
+      "constraint_type": "PRIMARY KEY",
+      "column_name": "id",
+      "referenced_table": "users",
+      "referenced_column": "id"
+    },
+    {
+      "table_name": "users",
+      "constraint_name": "users_email_unique",
+      "constraint_type": "UNIQUE",
+      "column_name": "email",
+      "referenced_table": "users",
+      "referenced_column": "email"
+    }
+  ],
+  "migrationTables": []
+}

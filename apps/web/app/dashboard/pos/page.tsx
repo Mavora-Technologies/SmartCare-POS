@@ -1,25 +1,22 @@
 'use client';
 
 import { useState, useEffect, useRef, JSX } from 'react';
-import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Loader2, CheckCircle2, Banknote, Smartphone, Printer, X, Image as ImageIcon } from 'lucide-react';
+import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Loader2, CheckCircle2, Banknote, Smartphone, Printer, X } from 'lucide-react';
+import { apiClient } from '@/lib/apiClient'; // Assuming this uses the secure client we fixed earlier
 
 interface Medicine {
   id: number;
   medicineName?: string;
   name?: string;
-  price?: number | string;
+  price?: number;
 }
 
 interface Batch {
   id: number;
-  medicineId?: number;
-  medicine_id?: number;
-  batchNumber?: string;
-  batch_number?: string;
-  currentQuantity?: number;
-  current_quantity?: number;
-  sellingPrice?: number | string;
-  purchaseCost?: string;
+  medicineId: number; // MADE REQUIRED
+  batchNumber: string;
+  currentQuantity: number;
+  sellingPrice: number;
   medicineName?: string;
   sku?: string;
 }
@@ -41,8 +38,8 @@ interface ReceiptData {
   total: number;
   subtotal: number;
   taxableBase: number;
-  tax: number; // 16% VAT
-  cateringLevy: number; // 2% Levy
+  tax: number;
+  cateringLevy: number;
   method: string;
   amountTendered?: number;
   change?: number;
@@ -60,16 +57,13 @@ export default function POSPage(): JSX.Element {
   const [loading, setLoading] = useState<boolean>(true);
   const [processing, setProcessing] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'M-Pesa' | 'Card'>('Cash');
-  
   const [amountTendered, setAmountTendered] = useState<string>('');
   const [mpesaPhone, setMpesaPhone] = useState<string>('');
   const [isRefundMode, setIsRefundMode] = useState<boolean>(false);
-  
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [paperSize, setPaperSize] = useState<'80mm' | '58mm'>('80mm');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [cashierName, setCashierName] = useState<string>('Mavora Technologies');
-  const [customerName, setCustomerName] = useState<string>('Walk-in Customer');
+  const [cashierName, setCashierName] = useState<string>('Cashier');
   
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -84,20 +78,13 @@ export default function POSPage(): JSX.Element {
 
     const fetchData = async () => {
       try {
-        const [medRes, batchRes] = await Promise.all([
-          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { 
-            headers: { 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' } 
-          }),
-          fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', { 
-            headers: { 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' } 
-          })
+        const [medsJson, bthsJson] = await Promise.all([
+          apiClient('/api/medicines', { headers: { 'x-branch-id': '1', 'x-terminal-id': '1' } }),
+          apiClient('/api/inventory/batches', { headers: { 'x-branch-id': '1', 'x-terminal-id': '1' } })
         ]);
-        
-        const medsJson = await medRes.json();
-        const bthsJson = await batchRes.json();
 
-        setMedicines(Array.isArray(medsJson) ? medsJson : medsJson.data || medsJson.medicines || []);
-        setBatches(Array.isArray(bthsJson) ? bthsJson : bthsJson.data || bthsJson.batches || []);
+        setMedicines(Array.isArray(medsJson) ? medsJson : medsJson.data || []);
+        setBatches(Array.isArray(bthsJson) ? bthsJson : bthsJson.data || []);
       } catch (error) {
         console.error('Error fetching POS data:', error);
       } finally {
@@ -108,35 +95,36 @@ export default function POSPage(): JSX.Element {
   }, []);
 
   const getMedicineName = (batch: Batch, safeMedicines: Medicine[]) => {
-    const medId = batch.medicineId || batch.medicine_id;
-    const med = safeMedicines.find(m => String(m.id) === String(medId));
+    const med = safeMedicines.find(m => m.id === batch.medicineId);
     return batch.medicineName || med?.medicineName || med?.name || `Unnamed Product`;
   };
 
   const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
 
   const addToCart = (batch: Batch) => {
-    const medId = batch.medicineId || batch.medicine_id || 1;
-    const batchNum = batch.batchNumber || batch.batch_number || 'N/A';
-    const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
+    // CRITICAL SECURITY FIX: Never fallback to medicine ID 1
+    if (!batch.medicineId) {
+      alert('CRITICAL ERROR: This batch has a corrupted or missing Medicine ID. It cannot be sold.');
+      return;
+    }
     
-    if (qty <= 0 && !isRefundMode) {
+    if (typeof batch.sellingPrice !== 'number' || batch.sellingPrice < 0) {
+      alert('ERROR: This product does not have a valid selling price configured.');
+      return;
+    }
+
+    if (batch.currentQuantity <= 0 && !isRefundMode) {
       alert('This product is out of stock!');
       return;
     }
 
-    const safeMeds = Array.isArray(medicines) ? medicines : [];
-    const medicine = safeMeds.find(m => String(m.id) === String(medId));
-    const medName = getMedicineName(batch, safeMeds);
-    const unitPrice = parseFloat((batch.sellingPrice ?? medicine?.price ?? 0).toString());
-
+    const medName = getMedicineName(batch, medicines);
+    const unitPrice = batch.sellingPrice;
     const existing = cart.find(item => item.batchId === batch.id);
-    const sanitizedName = medName.replace(/\s+/g, '');
-    const imgUrl = `/${sanitizedName}.jpg`;
 
     if (existing) {
-      if (existing.quantity >= qty && !isRefundMode) {
-        alert(`Only ${qty} items available in stock!`);
+      if (existing.quantity >= batch.currentQuantity && !isRefundMode) {
+        alert(`Only ${batch.currentQuantity} items available in stock!`);
         return;
       }
       setCart(cart.map(item => 
@@ -147,23 +135,22 @@ export default function POSPage(): JSX.Element {
     } else {
       setCart([...cart, {
         batchId: batch.id,
-        medicineId: Number(medId),
+        medicineId: batch.medicineId,
         medicineName: medName,
-        batchNumber: batchNum,
+        batchNumber: batch.batchNumber,
         quantity: 1,
         unitPrice: unitPrice,
         subtotal: unitPrice,
-        imageUrl: imgUrl
+        imageUrl: `/${medName.replace(/\s+/g, '')}.jpg`
       }]);
     }
   };
 
   const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchQuery) {
-      const match = availableBatches.find(b => 
+      const match = batches.find(b => 
         b.batchNumber?.toLowerCase() === searchQuery.toLowerCase() || 
-        b.sku?.toLowerCase() === searchQuery.toLowerCase() ||
-        b.id.toString() === searchQuery
+        b.sku?.toLowerCase() === searchQuery.toLowerCase()
       );
       if (match) {
         addToCart(match);
@@ -178,7 +165,7 @@ export default function POSPage(): JSX.Element {
     setCart(cart.map(item => {
       if (item.batchId === batchId) {
         const batch = batches.find(b => b.id === batchId);
-        const maxQty = batch?.currentQuantity ?? batch?.current_quantity ?? 0;
+        const maxQty = batch?.currentQuantity ?? 0;
         const newQty = item.quantity + delta;
         
         if (newQty <= 0) return null;
@@ -192,7 +179,6 @@ export default function POSPage(): JSX.Element {
     }).filter(Boolean) as CartItem[]);
   };
 
-  // Tax Calculations
   const rawSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const cartSubtotal = isRefundMode ? -Math.abs(rawSubtotal) : rawSubtotal;
   
@@ -206,8 +192,6 @@ export default function POSPage(): JSX.Element {
   const cartTotal = cartSubtotal; 
   
   const tendered = parseFloat(amountTendered) || 0;
-  
-  // FIX: Mathematical tolerance for floating point errors in JavaScript so the button isn't falsely disabled
   const isCashShort = paymentMethod === 'Cash' && !isRefundMode && (tendered < (cartTotal - 0.01));
   const changeDue = paymentMethod === 'Cash' && tendered > cartTotal && !isRefundMode ? tendered - cartTotal : 0;
 
@@ -220,32 +204,25 @@ export default function POSPage(): JSX.Element {
     
     setProcessing(true);
 
-    const receiptNum = `SRV-${Math.floor(Math.random() * 900000) + 100000}-125`;
+    const receiptNum = `SRV-${Math.floor(Math.random() * 900000) + 100000}`;
     const payload = {
       receiptNumber: receiptNum,
-      totalAmount: cartTotal,
       paymentMethod: paymentMethod.toLowerCase(),
-      cashierName: cashierName,
       isRefund: isRefundMode,
-      mpesaPhone: paymentMethod === 'M-Pesa' ? mpesaPhone : undefined,
       items: cart.map(item => ({
         medicineId: item.medicineId,
         batchId: item.batchId,
-        quantity: isRefundMode ? -item.quantity : item.quantity,
-        unitPrice: item.unitPrice,
-        subtotal: isRefundMode ? -item.subtotal : item.subtotal
+        quantity: isRefundMode ? -Math.abs(item.quantity) : item.quantity,
       }))
     };
 
     try {
-      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/pos/sales', {
+      const response = await apiClient('/api/pos/sales', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-tenant-id': '1', 'x-branch-id': '1', 'x-terminal-id': '1' },
+        headers: { 'x-branch-id': '1', 'x-terminal-id': '1' },
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error(`Checkout failed`);
-      
       const now = new Date();
       setReceipt({
         receiptNumber: receiptNum,
@@ -258,40 +235,32 @@ export default function POSPage(): JSX.Element {
         method: paymentMethod,
         amountTendered: tendered,
         change: changeDue,
-        date: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+        date: now.toLocaleDateString('en-GB'),
         time: now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
         cashierName,
-        customerName,
+        customerName: 'Walk-in Customer',
         isRefund: isRefundMode
       });
       
       setCart([]);
       setAmountTendered('');
-      setMpesaPhone('');
       setIsRefundMode(false);
 
-    } catch (error) {
-      console.error('Checkout error:', error);
-      alert('Checkout failed. Please check your backend connection.');
+    } catch (error: any) {
+      alert(error.message || 'Checkout failed. Server refused transaction.');
     } finally {
       setProcessing(false);
     }
   };
 
-  const safeBatches = Array.isArray(batches) ? batches : [];
-  const safeMedicines = Array.isArray(medicines) ? medicines : [];
-  
-  const availableBatches = safeBatches.filter(b => {
-    if ((b.currentQuantity ?? b.current_quantity ?? 0) <= 0 && !isRefundMode) return false;
+  const availableBatches = batches.filter(b => {
+    if (b.currentQuantity <= 0 && !isRefundMode) return false;
     if (!searchQuery) return true;
     
-    const medName = getMedicineName(b, safeMedicines);
-    const batchNum = b.batchNumber || b.batch_number || '';
-    const sku = b.sku || '';
-    
+    const medName = getMedicineName(b, medicines);
     return medName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-           batchNum.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           sku.toLowerCase().includes(searchQuery.toLowerCase());
+           b.batchNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           (b.sku && b.sku.toLowerCase().includes(searchQuery.toLowerCase()));
   });
 
   return (
@@ -321,7 +290,6 @@ export default function POSPage(): JSX.Element {
 
       <div id="pos-layout" className="flex flex-col lg:flex-row w-full bg-slate-50 relative print:hidden lg:h-[calc(100vh-4rem)]">
         
-        {/* LEFT PANEL: Product Grid */}
         <div className="flex flex-col w-full lg:flex-1 h-[55vh] lg:h-full overflow-hidden bg-white border-b-8 border-slate-100 lg:border-b-0 lg:border-r lg:border-slate-200 shrink-0 order-1">
           <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-200 bg-white z-10 shrink-0 shadow-sm flex gap-3">
             <div className="relative flex-1">
@@ -357,12 +325,11 @@ export default function POSPage(): JSX.Element {
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
                 {availableBatches.map(batch => {
-                  const medName = getMedicineName(batch, safeMedicines);
-                  const qty = batch.currentQuantity ?? batch.current_quantity ?? 0;
-                  const itemPrice = parseFloat((batch.sellingPrice ?? 250).toString());
+                  const medName = getMedicineName(batch, medicines);
+                  const qty = batch.currentQuantity;
+                  const itemPrice = batch.sellingPrice;
                   const isOutOfStock = qty <= 0;
-                  const sanitizedName = medName.replace(/\s+/g, '');
-                  const imgSrc = `/${sanitizedName}.jpg`;
+                  const imgSrc = `/${medName.replace(/\s+/g, '')}.jpg`;
 
                   return (
                     <button
@@ -414,7 +381,6 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        {/* RIGHT PANEL: Cart & Checkout */}
         <div className="flex flex-col w-full lg:w-[400px] xl:w-[440px] h-auto lg:h-full bg-white lg:shadow-2xl z-20 shrink-0 order-2">
           <div className={`p-4 lg:p-5 text-white flex justify-between items-center shrink-0 ${isRefundMode ? 'bg-[#4a1c1c]' : 'bg-[#1b2a4a]'}`}>
             <h2 className="font-bold text-lg flex items-center gap-3">
@@ -506,7 +472,6 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* RECEIPT MODAL */}
       {receipt && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
           
@@ -521,18 +486,15 @@ export default function POSPage(): JSX.Element {
             </div>
 
             <div id="print-receipt-container" className="bg-white rounded-sm border border-slate-200 p-4 font-mono text-[11px] leading-tight text-black mx-auto overflow-hidden shadow-inner print:border-none print:shadow-none print:p-0" style={{ width: paperSize }}>
-              
               <div className="text-center space-y-1 mb-4">
                 <h1 className="font-extrabold text-[13px] uppercase tracking-wide">SMARTCARE PHARMACY</h1>
                 <p className="font-bold text-[10px]">Servora Retail Limited</p>
                 <p className="font-medium text-[10px]">Main Branch & Pharmacy</p>
                 <p className="font-medium text-[10px] mt-1">VAT PIN: P051234567Z</p>
                 <p className="font-medium text-[10px]">eTIMS CU Serial: KRA-ETIMS-0082914-2026</p>
-                
                 <p className="font-bold text-[11px] mt-3">{receipt.receiptNumber}</p>
                 <p className="font-medium text-[10px]">{receipt.date} {receipt.time} Terminal 1</p>
               </div>
-
               <div className="flex justify-between font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
                 <div className="flex flex-col">
                   <span>Guest:</span>
@@ -543,9 +505,7 @@ export default function POSPage(): JSX.Element {
                   <span>{receipt.cashierName}</span>
                 </div>
               </div>
-
               {receipt.isRefund && <div className="text-center font-bold text-red-600 mb-2 uppercase tracking-widest text-[12px]">*** REFUND ***</div>}
-
               <div className="space-y-1.5 mb-3 border-b border-dashed border-black pb-3">
                 {receipt.items.map((item, index) => (
                   <div key={index} className="flex justify-between items-start font-medium text-[10px]">
@@ -558,19 +518,15 @@ export default function POSPage(): JSX.Element {
                   </div>
                 ))}
               </div>
-
               <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
                 <div className="flex justify-between"><span>Taxable Base Net:</span> <span>KES {receipt.taxableBase.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
                 <div className="flex justify-between"><span>KRA VAT (16%):</span> <span>KES {receipt.tax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
                 <div className="flex justify-between"><span>Catering Levy (2%):</span> <span>KES {receipt.cateringLevy.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between"><span>Total Discount:</span> <span>-KES 0.00</span></div>
               </div>
-
               <div className="flex justify-between font-extrabold text-[12px] pb-2 border-b border-dashed border-black mb-2 uppercase">
                 <span>TOTAL PAID:</span>
                 <span>KES {receipt.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
-
               <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-3 mb-4">
                 <div className="flex justify-between"><span>Tender Type:</span> <span className="uppercase font-bold">{receipt.method}</span></div>
                 {receipt.method === 'Cash' && !receipt.isRefund && (
@@ -579,17 +535,6 @@ export default function POSPage(): JSX.Element {
                     <div className="flex justify-between"><span>Change Returned:</span> <span>KES {(receipt.change || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
                   </>
                 )}
-              </div>
-
-              <div className="text-center font-medium text-[10px] space-y-2 mb-4">
-                <p className="font-bold">Thank you for your business. Karibu tena!</p>
-                <p>Review Us: How Did We Serve You?</p>
-              </div>
-
-              <div className="text-center font-bold text-[10px] space-y-2 pb-2">
-                <p>NON-FISCAL RECEIPT</p>
-                <p>FINAL FISCAL RECEIPT PROVIDED UPON CHECK-OUT</p>
-                <p className="mt-2">*** END OF NON-TAX INVOICE ***</p>
               </div>
             </div>
 
@@ -601,7 +546,6 @@ export default function POSPage(): JSX.Element {
                 Done
               </button>
             </div>
-
           </div>
         </div>
       )}

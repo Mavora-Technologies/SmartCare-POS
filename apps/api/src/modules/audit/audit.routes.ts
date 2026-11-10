@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
-import { db } from '../../db'; 
+// FIXED IMPORT PATH: Points to the consolidated config/db.ts
+import { db } from '../../config/db'; 
 import * as schema from '../../db/schema';
 import { desc, eq, sql } from 'drizzle-orm';
 

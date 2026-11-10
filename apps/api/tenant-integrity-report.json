@@ -1,0 +1,153 @@
+{
+  "checkedAt": "2026-11-10T12:23:51.642Z",
+  "tenantCounts": [
+    {
+      "tenant_id": 1,
+      "trading_name": "SmartCare Pharmacy",
+      "branches": 1,
+      "users": 7,
+      "medicines": 16,
+      "sales": 29,
+      "customers": 0
+    },
+    {
+      "tenant_id": 2,
+      "trading_name": "SmartCare Pharmacy",
+      "branches": 1,
+      "users": 0,
+      "medicines": 15,
+      "sales": 0,
+      "customers": 0
+    },
+    {
+      "tenant_id": 3,
+      "trading_name": "MedPlus",
+      "branches": 1,
+      "users": 1,
+      "medicines": 0,
+      "sales": 0,
+      "customers": 0
+    },
+    {
+      "tenant_id": 4,
+      "trading_name": "MARAPLUS",
+      "branches": 1,
+      "users": 1,
+      "medicines": 0,
+      "sales": 0,
+      "customers": 0
+    },
+    {
+      "tenant_id": 5,
+      "trading_name": "MARAPLUS",
+      "branches": 1,
+      "users": 1,
+      "medicines": 0,
+      "sales": 0,
+      "customers": 0
+    },
+    {
+      "tenant_id": 6,
+      "trading_name": "Juma Pham",
+      "branches": 1,
+      "users": 1,
+      "medicines": 0,
+      "sales": 0,
+      "customers": 0
+    }
+  ],
+  "relationshipChecks": [
+    {
+      "relationship": "sales -> branches",
+      "mismatches": 0
+    },
+    {
+      "relationship": "sales -> cashiers",
+      "mismatches": 0
+    },
+    {
+      "relationship": "sales -> terminals",
+      "mismatches": 0
+    },
+    {
+      "relationship": "terminals -> branches",
+      "mismatches": 0
+    },
+    {
+      "relationship": "users -> branches",
+      "mismatches": 0
+    },
+    {
+      "relationship": "medicine_batches -> medicines",
+      "mismatches": 0
+    },
+    {
+      "relationship": "medicine_batches -> branches",
+      "mismatches": 15
+    },
+    {
+      "relationship": "medicine_batches -> suppliers",
+      "mismatches": 0
+    },
+    {
+      "relationship": "medicine_prices -> medicines",
+      "mismatches": 0
+    },
+    {
+      "relationship": "medicine_prices -> branches",
+      "mismatches": 0
+    },
+    {
+      "relationship": "inventory_balances -> medicines",
+      "mismatches": 0
+    },
+    {
+      "relationship": "inventory_balances -> branches",
+      "mismatches": 0
+    },
+    {
+      "relationship": "sale_items -> sale/medicine/batch",
+      "mismatches": 37
+    },
+    {
+      "relationship": "stock_movements -> related records",
+      "mismatches": 0
+    },
+    {
+      "relationship": "purchase_orders -> related records",
+      "mismatches": 0
+    },
+    {
+      "relationship": "purchase_order_items -> medicine/order",
+      "mismatches": 0
+    },
+    {
+      "relationship": "prescriptions -> patient/branch",
+      "mismatches": 0
+    },
+    {
+      "relationship": "prescription_items -> prescription/medicine",
+      "mismatches": 0
+    },
+    {
+      "relationship": "insurance_policies -> customer/provider",
+      "mismatches": 0
+    },
+    {
+      "relationship": "insurance_claims -> sale/provider/policy",
+      "mismatches": 0
+    },
+    {
+      "relationship": "cashier_shifts -> cashier/branch",
+      "mismatches": 0
+    },
+    {
+      "relationship": "audit_logs -> user/branch",
+      "mismatches": 0
+    },
+    {
+      "relationship": "ai_recommendations -> medicine",
+      "mismatches": 0
+    }
+  ]
+}
