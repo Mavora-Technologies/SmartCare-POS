@@ -1,26 +1,25 @@
 import { Router } from 'express';
-import { db } from '../../db'; 
+import { db } from '../../config/db'; // Adjust path based on your setup
 import * as schema from '../../db/schema';
 import { sql } from 'drizzle-orm';
+// FIX: Point exactly to the 'rbac' file (without .middleware)
+import { requireEnterpriseContext } from '../../middleware/auth/rbac'; 
 
 const router = Router();
 
-router.post('/sales', async (req, res) => {
-  // Securely extract context identifiers, defaulting to 1 if not present
-  const tenantId = parseInt(req.headers['x-tenant-id'] as string) || 1;
-  const branchId = parseInt(req.headers['x-branch-id'] as string) || 1;
-  const terminalId = parseInt(req.headers['x-terminal-id'] as string) || 1;
-  
-  const { receiptNumber, totalAmount, paymentMethod, items, cashierId } = req.body;
+// Notice we wrap the POST route with requireEnterpriseContext to secure it!
+router.post('/sales', requireEnterpriseContext, async (req, res) => {
+  // Extract the heavily secured context from req.body (injected by the middleware)
+  const { tenantId, branchId, terminalId, userId, receiptNumber, totalAmount, paymentMethod, items } = req.body;
 
   try {
     await db.transaction(async (tx) => {
-      // 1. Create the main Sale record and capture its generated ID
+      // 1. Create the main Sale record
       const [newSale] = await tx.insert(schema.sales).values({
         tenantId,
         branchId,
-        terminalId, // FIX: Added missing terminalId to satisfy Drizzle schema
-        cashierId: cashierId || 1,
+        terminalId: terminalId || 1, // Satisfies Drizzle constraint
+        cashierId: userId || 1,      // From the verified JWT
         receiptNumber,
         subtotal: totalAmount.toString(),
         total: totalAmount.toString(),
@@ -43,11 +42,11 @@ router.post('/sales', async (req, res) => {
         await tx.execute(
           sql`UPDATE medicine_batches 
               SET current_quantity = current_quantity - ${item.quantity} 
-              WHERE id = ${item.batchId}`
+              WHERE id = ${item.batchId} AND tenant_id = ${tenantId}` // Ensure tenant boundary in query
         );
       }
 
-      // 3. Record the Payment matching the strict schema properties only
+      // 3. Record the Payment
       await tx.insert(schema.payments).values({
         saleId: saleIdNum,
         paymentMethod: paymentMethod,

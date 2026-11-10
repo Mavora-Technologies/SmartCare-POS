@@ -3,7 +3,6 @@ import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
-// Extend Express Request to include our secure user context
 declare global {
   namespace Express {
     interface Request {
@@ -17,11 +16,6 @@ declare global {
   }
 }
 
-/**
- * 1. Primary Authentication & Tenant Context Middleware
- * Verifies JWT and forces the request tenantId to match the cryptographically signed token.
- * Never trusts the browser's x-tenant-id header blindly.
- */
 export const requireEnterpriseContext = (req: Request, res: Response, next: NextFunction) => {
   try {
     const authHeader = req.headers.authorization;
@@ -32,7 +26,6 @@ export const requireEnterpriseContext = (req: Request, res: Response, next: Next
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, JWT_SECRET) as any;
 
-    // Attach secure context to request
     req.user = {
       userId: decoded.userId,
       tenantId: decoded.tenantId,
@@ -40,13 +33,11 @@ export const requireEnterpriseContext = (req: Request, res: Response, next: Next
       role: decoded.role
     };
 
-    // Override browser-supplied body parameters with secure token data to prevent tenant hopping
     if (!req.body) req.body = {};
     req.body.tenantId = decoded.tenantId;
     req.body.branchId = decoded.branchId;
     req.body.userId = decoded.userId;
 
-    // Optional POS terminal check
     if (req.headers['x-terminal-id']) {
       req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string);
     }
@@ -57,10 +48,6 @@ export const requireEnterpriseContext = (req: Request, res: Response, next: Next
   }
 };
 
-/**
- * 2. Role-Based Access Control (RBAC) Generator
- * Wraps routes to ensure only specific roles can execute them.
- */
 export const requireRole = (allowedRoles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
