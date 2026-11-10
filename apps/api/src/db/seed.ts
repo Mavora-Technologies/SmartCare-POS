@@ -17,7 +17,7 @@ async function seedAdmin() {
   console.log('🌱 Seeding default admin user...');
 
   try {
-    // Ensure default tenant exists
+    // 1. Ensure default tenant exists
     const tenantsList = await db.select().from(schema.tenants).limit(1);
     let tenantId = 1;
     if (tenantsList.length > 0) {
@@ -25,12 +25,14 @@ async function seedAdmin() {
     } else {
       const [newTenant] = await db.insert(schema.tenants).values({
         tradingName: 'SmartCare Pharmacy',
+        kraPin: 'P051234567Z',
+        ppbLicense: 'PPB/2026/001',
         isActive: true,
       }).returning();
       tenantId = newTenant.id;
     }
 
-    // Ensure default branch exists
+    // 2. Ensure default branch exists
     const branchesList = await db.select().from(schema.branches).limit(1);
     let branchId = 1;
     if (branchesList.length > 0) {
@@ -38,7 +40,8 @@ async function seedAdmin() {
     } else {
       const [newBranch] = await db.insert(schema.branches).values({
         tenantId,
-        branchName: 'Main Branch',
+        branchName: 'Main Branch (Nairobi)',
+        location: 'Moi Avenue, CBD',
         isActive: true,
       }).returning();
       branchId = newBranch.id;
@@ -50,7 +53,7 @@ async function seedAdmin() {
     const existingUser = await db.select().from(schema.users).where(eq(schema.users.email, adminEmail)).limit(1);
 
     if (existingUser.length > 0) {
-      // Update existing admin using correct schema fields (firstName, lastName instead of name)
+      // FIX: Use firstName and lastName (matches schema exactly) instead of 'name'
       await db.update(schema.users)
         .set({
           firstName: 'System',
@@ -63,7 +66,7 @@ async function seedAdmin() {
         .where(eq(schema.users.email, adminEmail));
       console.log('✅ Default admin user updated successfully.');
     } else {
-      // Insert new admin using correct schema fields
+      // FIX: Use firstName, lastName, and branchId (matches schema exactly)
       await db.insert(schema.users).values({
         tenantId,
         branchId,
