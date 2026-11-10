@@ -1,14 +1,13 @@
 export const apiClient = async (endpoint: string, options: RequestInit = {}) => {
-  const tenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '1' : '1';
-  
   // Retrieve the stored JWT token (supporting both 'token' and 'smartcare_token' keys)
   const token = typeof window !== 'undefined' 
     ? localStorage.getItem('token') || localStorage.getItem('smartcare_token') 
     : null;
 
+  // SECURITY: Do not send browser-supplied tenantId headers. 
+  // The backend extracts and validates the true tenantId securely from the verified JWT Bearer token.
   const defaultHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-tenant-id': tenantId,
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
   };
 
