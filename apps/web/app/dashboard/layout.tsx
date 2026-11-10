@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Sidebar from './Sidebar';
+import { ShoppingBag, ChevronDown, Bell, Building2, Store, HelpCircle, LogOut } from 'lucide-react';
 
 // 1. GLOBAL SECURE FETCH INTERCEPTOR
 if (typeof window !== 'undefined' && !(window as any).__fetchIntercepted) {
@@ -35,13 +37,13 @@ interface AuthProfile {
   id: number;
   firstName?: string;
   lastName?: string;
+  email?: string;
   name?: string;
   role?: string;
   branchName?: string;
   branch?: string;
   branchId?: number;
   tenantId?: number;
-  profilePic?: string | null;
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -49,30 +51,42 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  
-  // NEW: State to track if sidebar is collapsed, initialized from localStorage if you want it to remember
   const [isCollapsed, setIsCollapsed] = useState(false);
+  
+  // Header Dropdown States
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [userName, setUserName] = useState<string>('Loading...');
-  const [userRole, setUserRole] = useState<string>('Authorizing...');
+  const [userFullName, setUserFullName] = useState<string>('Loading...');
+  const [userEmail, setUserEmail] = useState<string>('');
+  const [userRole, setUserRole] = useState<string>('...');
   const [userInitials, setUserInitials] = useState<string>('--');
   const [branchName, setBranchName] = useState<string>('Loading Context...');
 
-  // SECURE LOGOUT HANDLER
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('smartcare_token');
     localStorage.removeItem('smartcare_user');
-    
     document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
     document.cookie = 'smartcare_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    
     router.replace('/login');
   };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -80,11 +94,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const fetchActiveSession = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        
-        if (!token) {
-          handleLogout();
-          return;
-        }
+        if (!token) { handleLogout(); return; }
 
         document.cookie = `smartcare_token=${token}; path=/; max-age=43200; SameSite=Lax; ${window.location.protocol === 'https:' ? 'Secure' : ''}`;
 
@@ -101,17 +111,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             userData = await res.json();
             localStorage.setItem('smartcare_user', JSON.stringify(userData));
           } else if (res.status === 401 || res.status === 403) {
-            handleLogout();
-            return;
+            handleLogout(); return;
           }
         } catch (fetchErr) {
           isNetworkError = true;
         }
 
         if (!userData && isNetworkError && cachedUserStr) {
-          try {
-            userData = JSON.parse(cachedUserStr);
-          } catch (e) {}
+          try { userData = JSON.parse(cachedUserStr); } catch (e) {}
         }
 
         if (!userData) {
@@ -123,11 +130,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (isMounted && userData) {
           setProfile(userData);
           const fName = userData.firstName || userData.name?.split(' ')[0] || 'Pharmacy';
-          const lName = userData.lastName || userData.name?.split(' ').slice(1).join(' ') || 'Admin';
+          const lName = userData.lastName || userData.name?.split(' ').slice(1).join(' ') || 'User';
           
-          setUserName(userData.firstName && userData.lastName ? `${userData.firstName} ${userData.lastName}` : (userData.name || 'Pharmacy User'));
-          setUserRole((userData.role || 'Cashier').replace(/_/g, ' '));
-          setBranchName(userData.branchName || userData.branch || 'Central Pharmacy Store');
+          setUserName(fName); // Display only first name on the button (like "Valary")
+          setUserFullName(`${fName} ${lName}`); // Full name for the dropdown
+          setUserEmail(userData.email || '');
+          setUserRole((userData.role || 'Cashier').toUpperCase().replace(/_/g, ' '));
+          setBranchName(userData.branchName || userData.branch || 'Hugo Mart Main Branch');
           setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
         }
       } catch (error: any) {
@@ -165,7 +174,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity" onClick={() => setMobileMenuOpen(false)} />
       )}
 
-      {/* Passing the new collapsed states down to the Sidebar */}
       <Sidebar 
         mobileMenuOpen={mobileMenuOpen} 
         setMobileMenuOpen={setMobileMenuOpen} 
@@ -173,48 +181,89 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setIsCollapsed={setIsCollapsed}
       />
 
-      {/* 
-        CRITICAL FIX: 
-        The margin-left dynamically changes from 280px to 80px when collapsed.
-        A smooth transition is applied so it slides perfectly.
-      */}
       <main className={`flex-1 transition-all duration-300 ease-in-out flex flex-col min-h-screen w-full ${isCollapsed ? 'lg:ml-[80px]' : 'lg:ml-[280px]'}`}>
         
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm w-full">
+        {/* NEW HEADER MATCHING YOUR SCREENSHOT */}
+        <header className="h-[72px] bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30 w-full">
           <div className="flex items-center gap-4">
             <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
-            <h2 className="text-base sm:text-lg font-bold text-gray-800 capitalize truncate">
+            <h2 className="hidden md:block text-lg font-extrabold text-[#0a2540] capitalize truncate">
               {pathname === '/dashboard' ? 'Executive Overview' : pathname?.split('/').pop()?.replace(/-/g, ' ')}
             </h2>
           </div>
           
-          <div className="flex items-center gap-4 sm:gap-6">
-            <span className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-sm">
-              Branch: {branchName}
-            </span>
+          <div className="flex items-center gap-3 sm:gap-5">
+            
+            {/* 1. Open POS Button */}
+            <Link 
+              href="/dashboard/pos" 
+              className="hidden sm:flex items-center gap-2 bg-[#0052ff] hover:bg-blue-700 text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shadow-sm"
+            >
+              <ShoppingBag className="w-4 h-4" /> Open POS
+            </Link>
 
-            <div className="flex items-center gap-3 pl-2 sm:pl-4 border-l border-gray-200">
-              <div className="hidden sm:block text-right">
-                <p className="text-sm font-black text-gray-900 leading-tight">{userName}</p>
-                <p className="text-xs text-gray-500 font-bold capitalize">{userRole}</p>
-              </div>
-              
-              <div className="w-10 h-10 rounded-full bg-[#0052FF] flex items-center justify-center text-sm font-black text-white shadow-sm flex-shrink-0">
-                {userInitials}
-              </div>
+            {/* 2. Branch Selector */}
+            <button className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 transition-colors">
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <Store className="w-4 h-4 text-[#0052ff]" />
+              <span className="text-sm font-bold text-[#0a2540]">{branchName}</span>
+              <ChevronDown className="w-4 h-4 text-gray-400" />
+            </button>
 
+            {/* 3. Notifications Bell */}
+            <button className="p-2 text-gray-400 hover:text-[#0a2540] transition-colors relative">
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-1.5 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+            </button>
+
+            {/* 4. User Profile Dropdown */}
+            <div className="relative" ref={userMenuRef}>
               <button 
-                onClick={handleLogout}
-                className="ml-2 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
-                title="Sign Out"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-3 pl-2 pr-3 py-1.5 border-2 border-transparent hover:border-gray-100 rounded-full transition-all focus:outline-none"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
+                <div className="w-10 h-10 rounded-full bg-[#0052ff] flex items-center justify-center text-sm font-black text-white shadow-sm shrink-0">
+                  {userInitials}
+                </div>
+                <div className="hidden sm:flex flex-col items-start mr-1">
+                  <span className="text-sm font-bold text-[#0a2540] leading-none">{userName}</span>
+                  <span className="text-[10px] font-bold text-gray-400 mt-1">{userRole}</span>
+                </div>
+                <ChevronDown className="hidden sm:block w-4 h-4 text-gray-400" />
               </button>
+
+              {/* Popover Menu */}
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2">
+                  <div className="p-4 border-b border-gray-100">
+                    <p className="text-sm font-bold text-[#0a2540]">{userFullName}</p>
+                    <p className="text-xs font-medium text-gray-500 mt-0.5">{userEmail}</p>
+                    <div className="mt-2 inline-flex">
+                      <span className="px-2 py-0.5 bg-blue-50 text-[#0052ff] text-[10px] font-black rounded uppercase tracking-wider">{userRole}</span>
+                    </div>
+                  </div>
+                  <div className="p-2">
+                    <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                      <Building2 className="w-4 h-4 text-gray-400" /> Business Profile
+                    </Link>
+                    <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                      <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
+                    </Link>
+                    <Link href="/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                      <HelpCircle className="w-4 h-4 text-gray-400" /> Documentation & Support
+                    </Link>
+                  </div>
+                  <div className="p-2 border-t border-gray-100">
+                    <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
+                      <LogOut className="w-4 h-4 text-red-500" /> Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
+
           </div>
         </header>
 
