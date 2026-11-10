@@ -6,14 +6,17 @@ import Link from 'next/link';
 import Sidebar from './Sidebar';
 import { ShoppingBag, ChevronDown, Bell, Building2, Store, HelpCircle, LogOut } from 'lucide-react';
 
-// 1. GLOBAL SECURE FETCH INTERCEPTOR
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
+// 1. GLOBAL SECURE FETCH INTERCEPTOR (Now dynamic)
 if (typeof window !== 'undefined' && !(window as any).__fetchIntercepted) {
   const originalFetch = window.fetch;
   window.fetch = async (...args) => {
     let [resource, config] = args;
     const urlString = typeof resource === 'string' ? resource : (resource instanceof Request ? resource.url : '');
     
-    if (urlString.includes('/api/') || urlString.includes('smartcare-flame-seven.vercel.app')) {
+    // Check for relative /api/ or the dynamic API URL domain
+    if (urlString.includes('/api/') || urlString.includes(API_URL.replace('https://', '').replace('http://', ''))) {
       const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId') || '1';
 
@@ -103,12 +106,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         let isNetworkError = false;
 
         try {
-          const res = await fetch('https://smartcare-flame-seven.vercel.app/api/auth/me', {
+          // FIX: Now uses dynamic API_URL so it hits your updated server!
+          const res = await fetch(`${API_URL}/api/auth/me`, {
             headers: { 'x-tenant-id': '1' },
           });
 
           if (res.ok) {
             userData = await res.json();
+            
+            // If the server still returns the old mock string, override it from localStorage cache if possible
+            if (userData?.name === 'Authenticated User' && cachedUserStr) {
+              const cache = JSON.parse(cachedUserStr);
+              if (cache.firstName) userData = cache;
+            }
+            
             localStorage.setItem('smartcare_user', JSON.stringify(userData));
           } else if (res.status === 401 || res.status === 403) {
             handleLogout(); return;
@@ -129,11 +140,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         
         if (isMounted && userData) {
           setProfile(userData);
+          // Safely extract names
           const fName = userData.firstName || userData.name?.split(' ')[0] || 'Pharmacy';
           const lName = userData.lastName || userData.name?.split(' ').slice(1).join(' ') || 'User';
           
-          setUserName(fName); // Display only first name on the button (like "Valary")
-          setUserFullName(`${fName} ${lName}`); // Full name for the dropdown
+          setUserName(fName); 
+          setUserFullName(`${fName} ${lName}`); 
           setUserEmail(userData.email || '');
           setUserRole((userData.role || 'Cashier').toUpperCase().replace(/_/g, ' '));
           setBranchName(userData.branchName || userData.branch || 'Hugo Mart Main Branch');
@@ -183,7 +195,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <main className={`flex-1 transition-all duration-300 ease-in-out flex flex-col min-h-screen w-full ${isCollapsed ? 'lg:ml-[80px]' : 'lg:ml-[280px]'}`}>
         
-        {/* NEW HEADER MATCHING YOUR SCREENSHOT */}
         <header className="h-[72px] bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30 w-full">
           <div className="flex items-center gap-4">
             <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100">
@@ -195,16 +206,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           
           <div className="flex items-center gap-3 sm:gap-5">
-            
-            {/* 1. Open POS Button */}
-            <Link 
-              href="/dashboard/pos" 
-              className="hidden sm:flex items-center gap-2 bg-[#0052ff] hover:bg-blue-700 text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shadow-sm"
-            >
+            <Link href="/dashboard/pos" className="hidden sm:flex items-center gap-2 bg-[#0052ff] hover:bg-blue-700 text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shadow-sm">
               <ShoppingBag className="w-4 h-4" /> Open POS
             </Link>
 
-            {/* 2. Branch Selector */}
             <button className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 transition-colors">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               <Store className="w-4 h-4 text-[#0052ff]" />
@@ -212,18 +217,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </button>
 
-            {/* 3. Notifications Bell */}
             <button className="p-2 text-gray-400 hover:text-[#0a2540] transition-colors relative">
               <Bell className="w-5 h-5" />
               <span className="absolute top-1.5 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
             </button>
 
-            {/* 4. User Profile Dropdown */}
             <div className="relative" ref={userMenuRef}>
-              <button 
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center gap-3 pl-2 pr-3 py-1.5 border-2 border-transparent hover:border-gray-100 rounded-full transition-all focus:outline-none"
-              >
+              <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-3 pl-2 pr-3 py-1.5 border-2 border-transparent hover:border-gray-100 rounded-full transition-all focus:outline-none">
                 <div className="w-10 h-10 rounded-full bg-[#0052ff] flex items-center justify-center text-sm font-black text-white shadow-sm shrink-0">
                   {userInitials}
                 </div>
@@ -234,7 +234,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <ChevronDown className="hidden sm:block w-4 h-4 text-gray-400" />
               </button>
 
-              {/* Popover Menu */}
               {userMenuOpen && (
                 <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2">
                   <div className="p-4 border-b border-gray-100">
@@ -263,7 +262,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               )}
             </div>
-
           </div>
         </header>
 
