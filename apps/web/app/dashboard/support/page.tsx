@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { 
   LifeBuoy, 
   Plus, 
@@ -39,7 +39,6 @@ export default function SupportPage() {
   
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
 
-  // Form state for creating support ticket (matching your modal screenshot)
   const [ticketForm, setTicketForm] = useState({
     category: 'POS & Kitchen Display System',
     severity: 'Medium (Minor Issue)',
@@ -61,10 +60,6 @@ export default function SupportPage() {
     setMessage(null);
 
     try {
-      const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
-      const tenantId = localStorage.getItem('tenantId') || '1';
-
-      // Mock creation / dispatch API call
       const newTicket: SupportTicket = {
         id: Date.now(),
         ...ticketForm,
@@ -90,9 +85,9 @@ export default function SupportPage() {
   };
 
   return (
-    <div className="w-full space-y-6 pb-12 font-sans max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="w-full space-y-6 pb-12 font-sans max-w-7xl mx-auto">
       
-      {/* Top Header matching screenshot */}
+      {/* Top Header - Citation artifact removed */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-1">
@@ -109,7 +104,7 @@ export default function SupportPage() {
             </h1>
           </div>
           <p className="text-sm text-gray-500 mt-2">
-            Access operational documentation, track escalation tickets with SLAs, and generate client hardware diagnostic bundles[cite: 13].
+            Access operational documentation, track escalation tickets with SLAs, and generate client hardware diagnostic bundles.
           </p>
         </div>
 
@@ -153,7 +148,6 @@ export default function SupportPage() {
       {/* Metric Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {/* System Platform Status */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">SYSTEM PLATFORM</p>
@@ -167,7 +161,6 @@ export default function SupportPage() {
           </div>
         </div>
 
-        {/* Active Incidents */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">ACTIVE INCIDENTS</p>
@@ -178,7 +171,6 @@ export default function SupportPage() {
           </div>
         </div>
 
-        {/* Critical Alerts */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">CRITICAL ALERTS</p>
@@ -189,7 +181,6 @@ export default function SupportPage() {
           </div>
         </div>
 
-        {/* Resolution Rate */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">RESOLUTION RATE</p>
@@ -274,7 +265,7 @@ export default function SupportPage() {
           <div className="space-y-4 text-left w-full max-w-2xl">
             <h3 className="text-base font-extrabold text-[#0a2540]">Hardware & Environment Diagnostics</h3>
             <div className="p-4 bg-gray-50 rounded-xl border border-gray-200 font-mono text-xs space-y-2 text-gray-700">
-              <p>🟢 Client Node: Browser Web Worker (Next.js 14)</p>
+              <p>🟢 Client Node: Browser Web Worker (Next.js)</p>
               <p>🟢 Secure Storage: LocalStorage Token Active</p>
               <p>🟢 API Gateway: Connected ({API_URL})</p>
               <p>🟢 Encryption: TLS 1.3 Active</p>
@@ -290,16 +281,15 @@ export default function SupportPage() {
 
       </div>
 
-      {/* OPEN SUPPORT TICKET MODAL (Matching your exact screenshot design) */}
+      {/* OPEN SUPPORT TICKET MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95">
             
-            {/* Modal Header */}
             <div className="p-6 border-b border-gray-100 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-black text-[#0a2540]">Open Enterprise Support Ticket</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Escalate incidents directly to the technical operations team[cite: 12]</p>
+                <p className="text-xs text-gray-500 mt-0.5">Escalate incidents directly to the technical operations team</p>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)}
@@ -309,7 +299,6 @@ export default function SupportPage() {
               </button>
             </div>
 
-            {/* Modal Form */}
             <form onSubmit={handleDispatchTicket} className="p-6 space-y-4">
               
               <div className="grid grid-cols-2 gap-4">
