@@ -42,7 +42,7 @@ app.use(cors({
 }));
 
 app.get('/', (req: Request, res: Response) => {
-  res.status(200).json({ message: 'SmartCare POS API is running successfully' });
+  res.status(200).json({ message: 'SmartCare POS Enterprise API is running securely' });
 });
 
 app.use('/api/auth', authRoutes);
@@ -55,11 +55,7 @@ const requireEnterpriseContext = (req: Request, res: Response, next: NextFunctio
   const authHeader = req.headers.authorization;
   
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // Fallback for development/unauthenticated dashboard polling to prevent UI crash loops
-    req.body.tenantId = 1;
-    req.body.branchId = 1;
-    req.body.userId = 1;
-    return next();
+    return res.status(401).json({ error: 'Missing or malformed authorization token. Access denied.' });
   }
 
   try {
@@ -81,15 +77,11 @@ const requireEnterpriseContext = (req: Request, res: Response, next: NextFunctio
 
     next();
   } catch (error) {
-    // Fallback context on invalid token to maintain dashboard readability
-    req.body.tenantId = 1;
-    req.body.branchId = 1;
-    req.body.userId = 1;
-    next();
+    return res.status(401).json({ error: 'Invalid or expired session token.' });
   }
 };
 
-app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/dashboard', requireEnterpriseContext, dashboardRoutes);
 app.use('/api/medicines', requireEnterpriseContext, medicinesRoutes);
 app.use('/api/inventory', requireEnterpriseContext, inventoryRoutes);
 app.use('/api/pos', requireEnterpriseContext, posRoutes);
@@ -101,7 +93,7 @@ app.use('/api/reports', requireEnterpriseContext, reportsRoutes);
 app.use('/api/ai', requireEnterpriseContext, aiRoutes);
 app.use('/api/customers', requireEnterpriseContext, customersRoutes);
 app.use('/api/payments', requireEnterpriseContext, paymentsRoutes);
-app.use('/api/sales', requireEnterpriseContext, posRoutes); // Map /api/sales to posRoutes to resolve 404 Not Found errors
+app.use('/api/sales', requireEnterpriseContext, posRoutes); 
 app.use('/api/audit', requireEnterpriseContext, auditRoutes);
 app.use('/api/compliance', requireEnterpriseContext, complianceRoutes);
 app.use('/api/analytics', requireEnterpriseContext, analyticsRoutes);

@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
-import { users } from './auth.schema'; 
+import { users } from '../../db/schema'; 
 import { tenants, branches } from '../../db/schema'; 
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
@@ -35,13 +35,7 @@ export async function login(req: Request, res: Response) {
       return res.status(500).json({ error: 'Database connection error.' });
     }
 
-    let userRecords;
-    try {
-      userRecords = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
-    } catch (dbError: any) {
-      console.error('Database Query Error:', dbError.message);
-      return res.status(500).json({ error: `Database error: ${dbError.message}` });
-    }
+    const userRecords = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
     
     if (!userRecords || userRecords.length === 0) {
       return res.status(401).json({ error: 'Invalid credentials' });
@@ -87,7 +81,6 @@ export async function login(req: Request, res: Response) {
 
 export async function register(req: Request, res: Response) {
   try {
-    // Capture businessName from registration payload
     const { firstName, lastName, email, password, businessName, role } = req.body;
 
     if (!firstName || !lastName || !email || !password) {
@@ -104,20 +97,17 @@ export async function register(req: Request, res: Response) {
     const passwordHash = await bcrypt.hash(password, 10);
 
     const newUser = await db.transaction(async (tx) => {
-      // 1. Create a new isolated Tenant workspace using the user-provided business name
       const [newTenant] = await tx.insert(tenants).values({
         tradingName: businessName ? businessName.trim() : `${firstName}'s Pharmacy`,
         isActive: true,
       }).returning();
 
-      // 2. Create a default Main Branch for this new Tenant
       const [newBranch] = await tx.insert(branches).values({
         tenantId: newTenant.id,
         branchName: `${businessName ? businessName.trim() : firstName} Main Branch`,
         isActive: true,
       }).returning();
 
-      // 3. Create the user locked to this specific tenant
       const newUserRecords = await tx.insert(users).values({
         tenantId: newTenant.id, 
         branchId: newBranch.id, 
@@ -165,13 +155,6 @@ export async function forgotPassword(req: Request, res: Response) {
   try {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: 'Email is required' });
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const userRecords = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
-    
-    if (userRecords && userRecords.length > 0) {
-       console.log(`[AUTH] Password reset requested for valid user: ${normalizedEmail}`);
-    }
 
     return res.status(200).json({
       message: 'If an account matches that email, a password reset link has been sent.'

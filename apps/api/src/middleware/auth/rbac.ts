@@ -54,7 +54,7 @@ export const requireRole = (allowedRoles: string[]) => {
       return res.status(401).json({ error: 'Authentication required for role verification' });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!allowedRoles.includes(req.user.role.toLowerCase())) {
       return res.status(403).json({ error: `Access denied. Requires one of: ${allowedRoles.join(', ')}` });
     }
 
