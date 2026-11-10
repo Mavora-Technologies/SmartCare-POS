@@ -20,7 +20,8 @@ async function seed() {
       tradingName: 'SmartCare Pharmacy',
       kraPin: 'P051234567Z',
       ppbLicense: 'PPB/2026/001',
-    } as any).returning();
+      isActive: true,
+    }).returning();
     console.log(`✅ Tenant created: ${tenant.id}`);
 
     // 2. Create Default Branch
@@ -28,7 +29,8 @@ async function seed() {
       tenantId: tenant.id,
       branchName: 'Main Branch (Nairobi)',
       location: 'Moi Avenue, CBD',
-    } as any).returning();
+      isActive: true,
+    }).returning();
     console.log(`✅ Branch created: ${branch.id}`);
 
     // 3. Create a Supplier
@@ -37,8 +39,9 @@ async function seed() {
       companyName: 'Cosmos Pharmaceuticals Ltd',
       contactPerson: 'Supply Manager',
       phone: '+254712345678',
-      email: 'sales@cosmos.co.ke'
-    } as any).returning();
+      email: 'sales@cosmos.co.ke',
+      isActive: true,
+    }).returning();
     console.log(`✅ Supplier created: ${supplier.id}`);
 
     // 4. Create Medicine Categories
@@ -50,7 +53,7 @@ async function seed() {
       { tenantId: tenant.id, name: 'Respiratory', description: 'Asthma and breathing aids' },
       { tenantId: tenant.id, name: 'Antidiabetic', description: 'Chronic blood sugar management' },
       { tenantId: tenant.id, name: 'Antimalarial', description: 'Malaria treatment' },
-    ] as any[]).returning();
+    ]).returning();
     
     const catId = (catName: string) => categories.find((c: any) => c.name === catName)!.id;
     console.log(`✅ Categories seeded.`);
@@ -79,25 +82,25 @@ async function seed() {
         tenantId: tenant.id,
         isArchived: false,
         ...m
-      } as any))
+      }))
     ).returning();
     console.log(`✅ 15 Medicines catalog populated with images.`);
 
-    // 6. Set Selling Prices
+    // 6. Set Selling Prices & Purchase Costs
     const basePrices = ['300.00', '150.00', '1200.00', '250.00', '450.00', '350.00', '100.00', '200.00', '850.00', '750.00', '300.00', '120.00', '150.00', '650.00', '400.00'];
+    const generateCost = (price: string) => (parseFloat(price) * 0.6).toFixed(2);
     
     await db.insert(schema.medicinePrices).values(
       medicines.map((med: any, index: number) => ({
         tenantId: tenant.id,
         medicineId: med.id,
         branchId: branch.id,
-        unitSellingPrice: basePrices[index]
-      } as any))
+        unitSellingPrice: basePrices[index],
+        unitPurchaseCost: generateCost(basePrices[index])
+      }))
     );
 
-    // 7. Receive Initial Inventory Batches
-    const generateCost = (price: string) => (parseFloat(price) * 0.6).toFixed(2);
-
+    // 7. Receive Initial Inventory Batches (Removed invalid purchaseCost field)
     await db.insert(schema.medicineBatches).values(
       medicines.map((med: any, index: number) => ({
         tenantId: tenant.id,
@@ -107,12 +110,11 @@ async function seed() {
         batchNumber: `BAT-${med.medicineName.substring(0, 3).toUpperCase()}-001`,
         initialQuantity: 150,
         currentQuantity: 150,
-        purchaseCost: generateCost(basePrices[index]),
         manufacturingDate: '2026-05-01',
         receivedDate: new Date(),
         expiryDate: index % 3 === 0 ? '2026-12-01' : '2028-05-01',
         isQuarantined: false
-      } as any))
+      }))
     );
     console.log(`✅ Inventory batches received.`);
 
