@@ -87,7 +87,7 @@ export default function SupportPage() {
   return (
     <div className="w-full space-y-6 pb-12 font-sans max-w-7xl mx-auto">
       
-      {/* Top Header - Citation artifact removed */}
+      {/* Top Header */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-1">
