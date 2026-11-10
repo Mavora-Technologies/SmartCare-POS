@@ -62,8 +62,8 @@ export async function login(req: Request, res: Response) {
     const token = jwt.sign(
       { 
         userId: user.id, 
-        tenantId: 1, 
-        branchId: 1, 
+        tenantId: user.tenantId || 1, 
+        branchId: user.branchId || 1, 
         role: user.role 
       },
       JWT_SECRET,
@@ -81,8 +81,8 @@ export async function login(req: Request, res: Response) {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
-        tenantId: 1,
-        branchId: 1
+        tenantId: user.tenantId || 1,
+        branchId: user.branchId || 1
       }
     });
   } catch (error: any) {
@@ -109,19 +109,22 @@ export async function register(req: Request, res: Response) {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
+    // CRITICAL FIX: Explicitly providing tenantId and branchId to satisfy PostgreSQL constraints
     const newUserRecords = await db.insert(users).values({
+      tenantId: 1, 
+      branchId: 1, 
       firstName,
       lastName,
       email: resolvedEmail,
       passwordHash,
-      role: role || 'cashier',
+      role: role || 'admin', // Usually, first user registering acts as admin
     }).returning();
 
     const newUser = newUserRecords[0];
 
     // Auto-login after registration
     const token = jwt.sign(
-      { userId: newUser.id, tenantId: 1, branchId: 1, role: newUser.role },
+      { userId: newUser.id, tenantId: newUser.tenantId, branchId: newUser.branchId, role: newUser.role },
       JWT_SECRET,
       { expiresIn: '12h' }
     );
@@ -139,8 +142,8 @@ export async function register(req: Request, res: Response) {
         lastName: newUser.lastName,
         email: newUser.email,
         role: newUser.role,
-        tenantId: 1,
-        branchId: 1
+        tenantId: newUser.tenantId,
+        branchId: newUser.branchId
       }
     });
   } catch (error: any) {
