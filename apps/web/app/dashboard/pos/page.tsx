@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, JSX } from 'react';
 import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Loader2, CheckCircle2, Banknote, Smartphone, Printer, X } from 'lucide-react';
-import { apiClient } from '@/lib/apiClient'; // Assuming this uses the secure client we fixed earlier
+import { apiClient } from '@/lib/apiClient';
 
 interface Medicine {
   id: number;
@@ -13,7 +13,7 @@ interface Medicine {
 
 interface Batch {
   id: number;
-  medicineId: number; // MADE REQUIRED
+  medicineId: number;
   batchNumber: string;
   currentQuantity: number;
   sellingPrice: number;
@@ -58,7 +58,6 @@ export default function POSPage(): JSX.Element {
   const [processing, setProcessing] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'M-Pesa' | 'Card'>('Cash');
   const [amountTendered, setAmountTendered] = useState<string>('');
-  const [mpesaPhone, setMpesaPhone] = useState<string>('');
   const [isRefundMode, setIsRefundMode] = useState<boolean>(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [paperSize, setPaperSize] = useState<'80mm' | '58mm'>('80mm');
@@ -102,7 +101,6 @@ export default function POSPage(): JSX.Element {
   const getPlaceholderImage = (name: string): string => `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f1f5f9&color=64748b&size=200`;
 
   const addToCart = (batch: Batch) => {
-    // CRITICAL SECURITY FIX: Never fallback to medicine ID 1
     if (!batch.medicineId) {
       alert('CRITICAL ERROR: This batch has a corrupted or missing Medicine ID. It cannot be sold.');
       return;
@@ -217,7 +215,7 @@ export default function POSPage(): JSX.Element {
     };
 
     try {
-      const response = await apiClient('/api/pos/sales', {
+      await apiClient('/api/pos/sales', {
         method: 'POST',
         headers: { 'x-branch-id': '1', 'x-terminal-id': '1' },
         body: JSON.stringify(payload),
@@ -290,10 +288,11 @@ export default function POSPage(): JSX.Element {
 
       <div id="pos-layout" className="flex flex-col lg:flex-row w-full bg-slate-50 relative print:hidden lg:h-[calc(100vh-4rem)]">
         
+        {/* Left Side: Product Grid */}
         <div className="flex flex-col w-full lg:flex-1 h-[55vh] lg:h-full overflow-hidden bg-white border-b-8 border-slate-100 lg:border-b-0 lg:border-r lg:border-slate-200 shrink-0 order-1">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-200 bg-white z-10 shrink-0 shadow-sm flex gap-3">
+          <div className="p-3 sm:p-4 border-b border-slate-200 bg-white z-10 shrink-0 shadow-sm flex gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -301,18 +300,18 @@ export default function POSPage(): JSX.Element {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleBarcodeScan}
-                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#366498] focus:border-[#366498] focus:bg-white transition-all text-sm outline-none placeholder:text-slate-400"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#366498] focus:border-[#366498] focus:bg-white transition-all text-sm outline-none placeholder:text-slate-400"
               />
             </div>
             <button 
               onClick={() => setIsRefundMode(!isRefundMode)}
-              className={`px-4 py-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isRefundMode ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'}`}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${isRefundMode ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'}`}
             >
               {isRefundMode ? '🔴 Refund Mode' : 'Return / Refund'}
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 custom-scrollbar bg-slate-50/50">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar bg-slate-50/50">
             {loading ? (
               <div className="h-full flex items-center justify-center">
                 <Loader2 className="h-10 w-10 animate-spin text-[#366498]" />
@@ -361,14 +360,14 @@ export default function POSPage(): JSX.Element {
                         )}
                       </div>
                       
-                      <div className="p-3 sm:p-4 flex flex-col flex-1 w-full min-w-0">
+                      <div className="p-3 flex flex-col flex-1 w-full min-w-0">
                         <h3 className="font-bold text-sm text-slate-900 line-clamp-2 leading-tight mb-2 w-full">{medName}</h3>
                         <span className={`text-[11px] font-bold shrink-0 ${qty <= 5 ? 'text-red-500' : 'text-slate-500'}`}>
                           Stock: {qty}
                         </span>
-                        <div className="w-full flex items-center justify-between mt-auto pt-3 border-t border-slate-100">
+                        <div className="w-full flex items-center justify-between mt-auto pt-2.5 border-t border-slate-100">
                           <span className="font-extrabold text-sm text-slate-900">KES {itemPrice.toLocaleString('en-US')}</span>
-                          <div className={`h-8 w-8 rounded-full flex items-center justify-center transition-all ${isRefundMode ? 'bg-red-50 text-red-600 group-hover:bg-red-600 group-hover:text-white' : 'bg-[#366498]/10 text-[#366498] group-hover:bg-[#366498] group-hover:text-white'}`}>
+                          <div className={`h-7 w-7 rounded-full flex items-center justify-center transition-all ${isRefundMode ? 'bg-red-50 text-red-600 group-hover:bg-red-600 group-hover:text-white' : 'bg-[#366498]/10 text-[#366498] group-hover:bg-[#366498] group-hover:text-white'}`}>
                             {isRefundMode ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                           </div>
                         </div>
@@ -381,54 +380,57 @@ export default function POSPage(): JSX.Element {
           </div>
         </div>
 
-        <div className="flex flex-col w-full lg:w-[400px] xl:w-[440px] h-auto lg:h-full bg-white lg:shadow-2xl z-20 shrink-0 order-2">
-          <div className={`p-4 lg:p-5 text-white flex justify-between items-center shrink-0 ${isRefundMode ? 'bg-[#4a1c1c]' : 'bg-[#1b2a4a]'}`}>
-            <h2 className="font-bold text-lg flex items-center gap-3">
-              <ShoppingCart className={`h-5 w-5 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`} /> 
+        {/* Right Side: Cart & Checkout */}
+        <div className="flex flex-col w-full lg:w-[380px] xl:w-[420px] h-auto lg:h-full bg-white lg:shadow-2xl z-20 shrink-0 order-2">
+          
+          <div className={`p-3 sm:p-4 text-white flex justify-between items-center shrink-0 ${isRefundMode ? 'bg-[#4a1c1c]' : 'bg-[#1b2a4a]'}`}>
+            <h2 className="font-bold text-base flex items-center gap-2">
+              <ShoppingCart className={`h-4 w-4 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`} /> 
               {isRefundMode ? 'Refund Order' : 'Current Order'}
             </h2>
-            <span className="bg-white/10 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider">{cart.length} items</span>
+            <span className="bg-white/10 px-3 py-1 rounded-lg text-xs font-bold tracking-wider">{cart.length} items</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar bg-slate-50/50 space-y-3">
+          <div className="flex-1 overflow-y-auto p-3 custom-scrollbar bg-slate-50/50 space-y-2">
             {cart.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-slate-400 py-10">
-                <ShoppingCart className="h-16 w-16 mb-4 text-slate-300" />
-                <p className="font-bold text-lg text-slate-500">Cart is empty</p>
+                <ShoppingCart className="h-12 w-12 mb-3 text-slate-300" />
+                <p className="font-bold text-sm text-slate-500">Cart is empty</p>
               </div>
             ) : cart.map(item => (
-              <div key={item.batchId} className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-3 transition-all hover:border-slate-300">
+              <div key={item.batchId} className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-2 transition-all hover:border-slate-300">
                 <div className="flex justify-between items-start gap-3">
                   <h4 className="font-bold text-sm text-slate-900 leading-snug">{item.medicineName}</h4>
-                  <button onClick={() => removeFromCart(item.batchId)} className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-xl transition-colors shrink-0">
+                  <button onClick={() => removeFromCart(item.batchId)} className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-xl transition-colors shrink-0">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="flex justify-between items-center mt-auto border-t border-slate-50 pt-3">
+                <div className="flex justify-between items-center mt-auto border-t border-slate-50 pt-2">
                   <span className={`font-extrabold text-sm ${isRefundMode ? 'text-red-600' : 'text-slate-900'}`}>
                     {isRefundMode ? '-' : ''}KES {item.subtotal.toLocaleString('en-US')}
                   </span>
-                  <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-100">
-                    <button onClick={() => updateQuantity(item.batchId, -1)} className="h-8 w-8 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"><Minus className="h-4 w-4" /></button>
-                    <span className="text-sm font-bold w-8 text-center text-slate-900">{item.quantity}</span>
-                    <button onClick={() => updateQuantity(item.batchId, 1)} className="h-8 w-8 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"><Plus className="h-4 w-4" /></button>
+                  <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1 border border-slate-100">
+                    <button onClick={() => updateQuantity(item.batchId, -1)} className="h-7 w-7 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"><Minus className="h-3 w-3" /></button>
+                    <span className="text-xs font-bold w-6 text-center text-slate-900">{item.quantity}</span>
+                    <button onClick={() => updateQuantity(item.batchId, 1)} className="h-7 w-7 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"><Plus className="h-3 w-3" /></button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-4 sm:p-5 bg-white border-t border-slate-200 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] z-10">
+          {/* COMPACTED CHECKOUT FOOTER */}
+          <div className="p-3 sm:p-4 bg-white border-t border-slate-200 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] z-10">
             {!isRefundMode && (
-              <div className="mb-5">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">Payment Method</p>
+              <div className="mb-3 lg:mb-4">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 lg:mb-2">Payment Method</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['Cash', 'M-Pesa', 'Card'] as const).map(method => (
                     <button key={method} onClick={() => setPaymentMethod(method)}
-                      className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border-2 transition-all ${paymentMethod === method ? 'border-[#366498] bg-[#366498]/10 text-[#366498]' : 'border-slate-100 text-slate-500 hover:bg-slate-50'}`}
+                      className={`flex flex-col items-center justify-center py-1.5 lg:py-2 px-2 rounded-xl border-2 transition-all ${paymentMethod === method ? 'border-[#366498] bg-[#366498]/10 text-[#366498]' : 'border-slate-100 text-slate-500 hover:bg-slate-50'}`}
                     >
-                      {method === 'Cash' ? <Banknote className="h-5 w-5 mb-1.5" /> : method === 'M-Pesa' ? <Smartphone className="h-5 w-5 mb-1.5" /> : <CreditCard className="h-5 w-5 mb-1.5" />}
-                      <span className="text-xs font-bold">{method}</span>
+                      {method === 'Cash' ? <Banknote className="h-4 w-4 mb-1" /> : method === 'M-Pesa' ? <Smartphone className="h-4 w-4 mb-1" /> : <CreditCard className="h-4 w-4 mb-1" />}
+                      <span className="text-[11px] font-bold">{method}</span>
                     </button>
                   ))}
                 </div>
@@ -436,25 +438,25 @@ export default function POSPage(): JSX.Element {
             )}
 
             {!isRefundMode && paymentMethod === 'Cash' && (
-              <div className="flex gap-2 mb-4">
+              <div className="flex gap-2 mb-3 lg:mb-4">
                 <div className="flex-1 relative">
-                  <span className="absolute left-3 top-2 text-[10px] font-bold text-slate-400 uppercase">Tendered</span>
-                  <input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder="0.00" className="w-full pl-20 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:ring-1 focus:ring-[#366498] outline-none" />
+                  <span className="absolute left-3 top-1.5 text-[9px] font-bold text-slate-400 uppercase">Tendered</span>
+                  <input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder="0.00" className="w-full pl-16 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:ring-1 focus:ring-[#366498] outline-none" />
                 </div>
                 {tendered > cartTotal && (
-                  <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-1.5 px-3 flex flex-col justify-center text-right">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Change Due</span>
+                  <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-1 px-3 flex flex-col justify-center text-right">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase">Change Due</span>
                     <span className="text-sm font-black text-[#62C02A]">KES {changeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
               </div>
             )}
 
-            <div className="space-y-2 mb-5 text-sm">
+            <div className="space-y-1 mb-3 lg:mb-4 text-xs lg:text-sm">
               <div className="flex justify-between text-slate-500 font-medium"><span>Taxable Base Net</span><span>KES {taxableBaseNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
               <div className="flex justify-between text-slate-500 font-medium"><span>KRA VAT (16%)</span><span>KES {cartTax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
               <div className="flex justify-between text-slate-500 font-medium"><span>Catering Levy (2%)</span><span>KES {cartLevy.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
-              <div className="flex justify-between text-xl font-black text-slate-900 pt-3 border-t border-slate-200 mt-3">
+              <div className="flex justify-between text-lg lg:text-xl font-black text-slate-900 pt-2 border-t border-slate-200 mt-2">
                 <span>Total Paid</span>
                 <span className={isRefundMode ? 'text-red-600' : 'text-[#62C02A]'}>KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
@@ -463,20 +465,19 @@ export default function POSPage(): JSX.Element {
             <button
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing || isCashShort}
-              className={`w-full py-4 text-white text-base font-bold rounded-2xl flex items-center justify-center gap-3 transition-all active:scale-[0.98] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#62C02A] hover:bg-[#57ad25]'}`}
+              className={`w-full py-3 lg:py-3.5 text-white text-sm font-bold rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#62C02A] hover:bg-[#57ad25]'}`}
             >
-              {processing ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}
-              {processing ? 'Processing Transaction...' : isRefundMode ? 'Process Refund' : 'Complete Checkout'}
+              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {processing ? 'Processing...' : isRefundMode ? 'Process Refund' : 'Complete Checkout'}
             </button>
           </div>
         </div>
       </div>
 
+      {/* RECEIPT OVERLAY - Kept identical */}
       {receipt && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
-          
           <div className="bg-slate-100 border border-slate-300 rounded-3xl p-6 shadow-2xl w-full max-w-sm flex flex-col relative print:border-none print:shadow-none print:p-0 print:bg-white print:max-w-none print:w-auto">
-            
             <div className="flex justify-between items-center mb-6 print:hidden">
               <div className="flex bg-slate-200 p-1 rounded-lg">
                 <button onClick={() => setPaperSize('80mm')} className={`text-[10px] font-bold px-3 py-1.5 rounded-md transition-colors ${paperSize === '80mm' ? 'bg-[#1b2a4a] text-white' : 'text-slate-500'}`}>80mm Roll</button>
@@ -484,7 +485,6 @@ export default function POSPage(): JSX.Element {
               </div>
               <button onClick={() => setReceipt(null)} className="text-slate-400 hover:text-slate-700 bg-white rounded-full p-1.5 shadow-sm border border-slate-200"><X className="h-5 w-5" /></button>
             </div>
-
             <div id="print-receipt-container" className="bg-white rounded-sm border border-slate-200 p-4 font-mono text-[11px] leading-tight text-black mx-auto overflow-hidden shadow-inner print:border-none print:shadow-none print:p-0" style={{ width: paperSize }}>
               <div className="text-center space-y-1 mb-4">
                 <h1 className="font-extrabold text-[13px] uppercase tracking-wide">SMARTCARE PHARMACY</h1>
@@ -537,7 +537,6 @@ export default function POSPage(): JSX.Element {
                 )}
               </div>
             </div>
-
             <div className="flex gap-3 mt-6 print:hidden">
               <button onClick={() => window.print()} className="flex-1 py-3 bg-[#1b2a4a] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors">
                 <Printer className="h-4 w-4" /> Print ({paperSize})
