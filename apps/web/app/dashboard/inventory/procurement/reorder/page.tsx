@@ -29,6 +29,7 @@ export default function ReorderSuggestionsPage() {
       try {
         setLoading(true);
         setError(null);
+        
         const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
         
         const res = await fetch(`${API_URL}/api/inventory/procurement/reorder`, {
@@ -38,7 +39,10 @@ export default function ReorderSuggestionsPage() {
           }
         });
         
-        if (!res.ok) throw new Error('Failed to fetch live reorder recommendations.');
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(`Backend Error: ${errData.error || res.statusText || 'Failed to fetch live reorder recommendations.'}`);
+        }
 
         const data = await res.json();
         setSuggestions(Array.isArray(data) ? data : []);
@@ -95,15 +99,15 @@ export default function ReorderSuggestionsPage() {
                     Analyzing live inventory stock levels and pending purchase orders...
                   </td>
                 </tr>
-              ) : suggestions.length === 0 ? (
+              ) : suggestions.length === 0 && !error ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-gray-500 font-medium">
                     Stock levels are optimal across all active batches. No reorder suggestions found.
                   </td>
                 </tr>
               ) : (
-                suggestions.map(s => (
-                  <tr key={s.medicineId} className="hover:bg-gray-50/50 transition-colors">
+                suggestions.map((s, idx) => (
+                  <tr key={`${s.medicineId}-${idx}`} className="hover:bg-gray-50/50 transition-colors">
                     <td className="py-4 font-bold text-gray-900">{s.medicineName}</td>
                     <td className="py-4 text-red-600 font-black">{s.currentStock} units</td>
                     <td className="py-4 text-gray-600">{s.minThreshold} units</td>
