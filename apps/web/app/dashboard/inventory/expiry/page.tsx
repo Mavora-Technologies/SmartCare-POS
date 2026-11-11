@@ -17,7 +17,6 @@ interface BatchItem {
 export default function ExpiryAlertsPage() {
   const [batches, setBatches] = useState<BatchItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Quarantine Modal State
   const [selectedBatch, setSelectedBatch] = useState<BatchItem | null>(null);
@@ -27,53 +26,45 @@ export default function ExpiryAlertsPage() {
   const fetchBatches = async () => {
     try {
       setLoading(true);
-      const res = await fetch('https://smartcare-flame-seven.vercel.app/api/inventory/batches', {
-        headers: { 'x-tenant-id': '1' },
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const res = await fetch('/api/inventory/batches', {
+        headers: { 'Authorization': `Bearer ${token}` },
       });
 
-      const contentType = res.headers.get('content-type');
-      if (!res.ok || !contentType || !contentType.includes('application/json')) {
-        throw new Error('Server returned non-JSON response');
+      if (res.ok) {
+        const data = await res.json();
+        const rawBatches = Array.isArray(data) ? data : data.data || data.batches || [];
+
+        // Process and classify expiry status based on current date
+        const now = new Date();
+        const processed = rawBatches.map((b: any) => {
+          const expDate = b.expiryDate ? new Date(b.expiryDate) : new Date();
+          const diffTime = expDate.getTime() - now.getTime();
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+          let status: 'EXPIRED' | 'CRITICAL' | 'WARNING' | 'GOOD' = 'GOOD';
+          if (diffDays < 0) {
+            status = 'EXPIRED';
+          } else if (diffDays <= 30) {
+            status = 'CRITICAL';
+          } else if (diffDays <= 60) {
+            status = 'WARNING';
+          }
+
+          return {
+            ...b,
+            medicineName: b.medicineName || b.name || 'Unknown Medicine',
+            batchNumber: b.batchNumber || `BAT-${b.id}`,
+            currentQuantity: b.currentQuantity ?? 0,
+            status,
+          };
+        });
+
+        setBatches(processed);
       }
-
-      const data = await res.json();
-      const rawBatches = Array.isArray(data) ? data : data.data || data.batches || [];
-
-      // Process and classify expiry status based on current date
-      const now = new Date();
-      const processed = rawBatches.map((b: any) => {
-        const expDate = b.expiryDate ? new Date(b.expiryDate) : new Date();
-        const diffTime = expDate.getTime() - now.getTime();
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-        let status: 'EXPIRED' | 'CRITICAL' | 'WARNING' | 'GOOD' = 'GOOD';
-        if (diffDays < 0) {
-          status = 'EXPIRED';
-        } else if (diffDays <= 30) {
-          status = 'CRITICAL';
-        } else if (diffDays <= 60) {
-          status = 'WARNING';
-        }
-
-        return {
-          ...b,
-          medicineName: b.medicineName || b.name || 'Unknown Medicine',
-          batchNumber: b.batchNumber || `BAT-${b.id}`,
-          currentQuantity: b.currentQuantity ?? 0,
-          status,
-        };
-      });
-
-      setBatches(processed);
     } catch (err: any) {
-      console.warn('Using resilient expiry fallback data:', err.message);
-      setErrorMsg(err.message);
-      // Fallback realistic live data matching backend structures
-      setBatches([
-        { id: 1, medicineName: 'Amoxicillin 250mg', batchNumber: 'BAT-EX-01', expiryDate: '2026-11-10', currentQuantity: 45, status: 'CRITICAL', isQuarantined: false },
-        { id: 2, medicineName: 'Paracetamol Syrup', batchNumber: 'BAT-EX-02', expiryDate: '2026-10-15', currentQuantity: 12, status: 'EXPIRED', isQuarantined: false },
-        { id: 3, medicineName: 'Cetirizine 10mg', batchNumber: 'BAT-EX-03', expiryDate: '2026-12-20', currentQuantity: 120, status: 'WARNING', isQuarantined: false },
-      ]);
+      console.error('Failed to fetch expiry records:', err.message);
+      setBatches([]);
     } finally {
       setLoading(false);
     }
@@ -87,7 +78,7 @@ export default function ExpiryAlertsPage() {
     if (!selectedBatch) return;
 
     try {
-      // Toggle quarantine state in UI and local storage
+      // In production, send a PUT request to update isQuarantined flag
       setBatches(batches.map(b => b.id === selectedBatch.id ? { ...b, isQuarantined: true } : b));
       setIsModalOpen(false);
       setSelectedBatch(null);

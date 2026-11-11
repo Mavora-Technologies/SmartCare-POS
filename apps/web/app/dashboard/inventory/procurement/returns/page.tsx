@@ -22,19 +22,30 @@ export default function SupplierReturnsPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    setTimeout(() => {
-      setReturns([
-        { id: '1', reference: 'RET-2026-001', supplier: 'Cosmos Pharmaceuticals', medicineName: 'Amoxicillin 250mg', batchNumber: 'BAT-101', quantity: 20, reason: 'DAMAGED', relatedPO: 'PO-2026-448', returnDate: '2026-11-05', status: 'PENDING_APPROVAL' },
-        { id: '2', reference: 'RET-2026-002', supplier: 'GSK Kenya', medicineName: 'Paracetamol Syrup', batchNumber: 'BAT-EX-02', quantity: 12, reason: 'EXPIRED', relatedPO: 'PO-2025-110', returnDate: '2026-11-02', status: 'DISPATCHED' },
-      ]);
-      setLoading(false);
-    }, 600);
+    const fetchReturns = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        const res = await fetch('/api/inventory/procurement/returns', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setReturns(data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch returns:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchReturns();
   }, []);
 
   const filteredReturns = returns.filter(r => 
-    r.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.supplier.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.medicineName.toLowerCase().includes(searchTerm.toLowerCase())
+    (r.reference || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (r.supplier || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (r.medicineName || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -89,7 +100,7 @@ export default function SupplierReturnsPage() {
                     <tr key={ret.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4">
                         <p className="font-bold font-mono text-gray-900">{ret.reference}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{new Date(ret.returnDate).toLocaleDateString()}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{ret.returnDate ? new Date(ret.returnDate).toLocaleDateString() : 'N/A'}</p>
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-800">{ret.supplier}</p>
@@ -104,12 +115,12 @@ export default function SupplierReturnsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className="text-[10px] font-black tracking-wider uppercase text-gray-600 bg-gray-100 px-2 py-1 rounded-md border border-gray-200">
-                          {ret.reason.replace(/_/g, ' ')}
+                          {(ret.reason || 'UNKNOWN').replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 inline-flex text-[10px] font-black tracking-wider uppercase rounded-full ${statusBadge}`}>
-                          {ret.status.replace('_', ' ')}
+                          {(ret.status || 'PENDING_APPROVAL').replace('_', ' ')}
                         </span>
                       </td>
                     </tr>

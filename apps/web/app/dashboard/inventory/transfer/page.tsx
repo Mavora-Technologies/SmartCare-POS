@@ -21,15 +21,36 @@ export default function BranchTransfersPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    // Simulating database fetch for active transfers
-    setTimeout(() => {
-      setTransfers([
-        { id: 'TRF-2026-001', date: '2026-11-04', sourceBranch: 'Central Pharmacy Store', destinationBranch: 'Westlands Family Clinic', medicineName: 'Amoxicillin 250mg', batchNumber: 'BAT-101', quantity: 50, status: 'RECEIVED', requestedBy: 'Jane Doe' },
-        { id: 'TRF-2026-002', date: '2026-11-05', sourceBranch: 'Central Pharmacy Store', destinationBranch: 'Kilimani Medical Centre', medicineName: 'Paracetamol 500mg', batchNumber: 'BAT-102', quantity: 200, status: 'DISPATCHED', requestedBy: 'John Kamau' },
-        { id: 'TRF-2026-003', date: '2026-11-05', sourceBranch: 'Westlands Family Clinic', destinationBranch: 'Central Pharmacy Store', medicineName: 'Flagyl 400mg', batchNumber: 'BAT-103', quantity: 20, status: 'PENDING', requestedBy: 'Sarah Wangari' },
-      ]);
-      setLoading(false);
-    }, 600);
+    const fetchTransfers = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        // Pointing to movements API to fetch branch_transfer movement types
+        const res = await fetch('/api/inventory/movements?type=branch_transfer', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          const mapped = data.filter((m:any) => m.type === 'branch_transfer').map((m: any) => ({
+             id: m.reference,
+             date: m.timestamp,
+             sourceBranch: 'Central Pharmacy', 
+             destinationBranch: m.notes || 'Destination',
+             medicineName: m.medicineName,
+             batchNumber: m.batchNumber,
+             quantity: Math.abs(m.quantityChange),
+             status: 'DISPATCHED',
+             requestedBy: m.user
+          }));
+          setTransfers(mapped);
+        }
+      } catch (error) {
+        console.error('Failed to fetch transfers:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTransfers();
   }, []);
 
   const filteredTransfers = transfers.filter(t => 

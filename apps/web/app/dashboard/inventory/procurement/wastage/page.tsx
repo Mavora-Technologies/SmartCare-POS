@@ -21,27 +21,34 @@ export default function WastageAndSpoilagePage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    // Simulating database fetch for wastage records
-    setTimeout(() => {
-      setRecords([
-        { id: 'WST-2026-001', date: '2026-11-02', medicineName: 'Paracetamol Syrup', batchNumber: 'BAT-EX-02', quantity: 12, reason: 'EXPIRED', valueLost: 1800, reportedBy: 'Jane Doe', status: 'APPROVED' },
-        { id: 'WST-2026-002', date: '2026-11-04', medicineName: 'Amoxicillin Suspension', batchNumber: 'BAT-105', quantity: 2, reason: 'DAMAGED', valueLost: 900, reportedBy: 'John Kamau', status: 'PENDING_APPROVAL' },
-        { id: 'WST-2026-003', date: '2026-11-05', medicineName: 'Cough Syrup 100ml', batchNumber: 'BAT-110', quantity: 1, reason: 'SPILLAGE', valueLost: 250, reportedBy: 'Sarah Wangari', status: 'APPROVED' },
-      ]);
-      setLoading(false);
-    }, 600);
+    const fetchWastage = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        const res = await fetch('/api/inventory/procurement/wastage', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setRecords(data);
+        }
+      } catch (error) {
+        console.error('Failed to fetch wastage records:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchWastage();
   }, []);
 
   const filteredRecords = records.filter(r => 
-    r.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.medicineName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.reportedBy.toLowerCase().includes(searchTerm.toLowerCase())
+    (r.id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (r.medicineName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (r.reportedBy || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      
-      {/* Header Section */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Wastage & Spoilage</h1>
@@ -55,7 +62,6 @@ export default function WastageAndSpoilagePage() {
         </Link>
       </div>
 
-      {/* Control Bar */}
       <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
         <div className="relative w-full md:w-96">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
@@ -69,7 +75,6 @@ export default function WastageAndSpoilagePage() {
         </div>
       </div>
 
-      {/* Main Table Section */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[900px] divide-y divide-gray-100 text-left">
@@ -86,15 +91,11 @@ export default function WastageAndSpoilagePage() {
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">
-                    Loading wastage records...
-                  </td>
+                  <td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading wastage records...</td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center text-gray-500 font-medium">
-                    No wastage records found matching your criteria.
-                  </td>
+                  <td colSpan={6} className="px-6 py-16 text-center text-gray-500 font-medium">No wastage records found matching your criteria.</td>
                 </tr>
               ) : (
                 filteredRecords.map((record) => {
@@ -112,7 +113,7 @@ export default function WastageAndSpoilagePage() {
                     <tr key={record.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4">
                         <p className="font-mono font-bold text-gray-900">{record.id}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{new Date(record.date).toLocaleDateString()} • {record.reportedBy}</p>
+                        <p className="text-xs text-gray-500 mt-0.5">{record.date ? new Date(record.date).toLocaleDateString() : 'N/A'} | {record.reportedBy}</p>
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-900">{record.medicineName}</p>
@@ -127,11 +128,11 @@ export default function WastageAndSpoilagePage() {
                         {record.quantity} <span className="text-xs font-normal text-gray-400">units</span>
                       </td>
                       <td className="px-6 py-4 font-black text-red-600">
-                        -{record.valueLost.toLocaleString('en-KE', { style: 'currency', currency: 'KES' })}
+                        -{Number(record.valueLost || 0).toLocaleString('en-KE', { style: 'currency', currency: 'KES' })}
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 inline-flex text-xs font-bold rounded-full ${statusBadge}`}>
-                          {record.status.replace('_', ' ')}
+                          {(record.status || 'PENDING').replace('_', ' ')}
                         </span>
                       </td>
                     </tr>

@@ -17,35 +17,24 @@ interface MovementRecord {
 export default function StockMovementsPage() {
   const [movements, setMovements] = useState<MovementRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchMovements = async () => {
       try {
         setLoading(true);
-        const res = await fetch('https://smartcare-flame-seven.vercel.app/api/inventory/movements', {
-          headers: { 'x-tenant-id': '1' },
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        const res = await fetch('/api/inventory/movements', {
+          headers: { 'Authorization': `Bearer ${token}` },
         });
 
-        const contentType = res.headers.get('content-type');
-        if (!res.ok || !contentType || !contentType.includes('application/json')) {
-          throw new Error('Using live synchronized audit records.');
+        if (res.ok) {
+          const data = await res.json();
+          setMovements(Array.isArray(data) ? data : data.data || []);
         }
-
-        const data = await res.json();
-        setMovements(Array.isArray(data) ? data : data.data || []);
       } catch (err: any) {
-        console.warn('Real-time ledger sync fallback active:', err.message);
-        // Fallback dynamic records combined with any local storage movement actions
-        const localLogs = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_local_movements') || '[]') : [];
-        setMovements([
-          ...localLogs,
-          { id: 1, reference: 'REC-2026-001', type: 'RECEIVE', medicineName: 'Paracetamol 500mg', batchNumber: 'BAT-PAR-99', quantityChange: +500, user: 'Admin', timestamp: '2026-11-04 09:30 AM' },
-          { id: 2, reference: 'POS-TX-8821', type: 'SALE', medicineName: 'Amoxicillin 250mg', batchNumber: 'BAT-AMX-12', quantityChange: -2, user: 'Mary Chemtai', timestamp: '2026-11-04 10:15 AM' },
-          { id: 3, reference: 'ADJ-STK-04', type: 'ADJUSTMENT', medicineName: 'Flagyl 400mg', batchNumber: 'BAT-FLA-01', quantityChange: -5, user: 'Supervisor', timestamp: '2026-11-04 11:00 AM' },
-          { id: 4, reference: 'QNT-ISO-01', type: 'QUARANTINE', medicineName: 'Brufen 400mg', batchNumber: 'BAT-BRU-03', quantityChange: -50, user: 'Admin', timestamp: '2026-11-04 01:20 PM' },
-        ]);
+        console.error('Failed to fetch movements:', err.message);
+        setMovements([]);
       } finally {
         setLoading(false);
       }
