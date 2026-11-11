@@ -35,37 +35,26 @@ export default function BranchesPage() {
     isActive: true,
   });
 
-  // Fetch real branches from backend API
+  // Fetch real branches from backend API without hardcoded fallbacks
   const fetchBranches = async () => {
     try {
-      const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
-      const tenantId = localStorage.getItem('tenantId') || '1';
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
       
       const res = await fetch(`${API_URL}/api/branches`, {
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'x-tenant-id': tenantId,
+          'Authorization': `Bearer ${token}`
         }
       });
 
       if (res.ok) {
         const data = await res.json();
-        setBranches(data);
+        setBranches(Array.isArray(data) ? data : []);
       } else {
-        // Fallback default if API endpoint is still pending
-        setBranches([
-          {
-            id: 1,
-            branchName: 'Hugo Mart Main Branch',
-            branchCode: 'HGT-01',
-            location: 'Moi Avenue, CBD, Nairobi',
-            isActive: true,
-            isMain: true,
-          }
-        ]);
+        setBranches([]);
       }
     } catch (err) {
       console.error('Failed to load branches:', err);
+      setBranches([]);
     } finally {
       setLoading(false);
     }
@@ -89,15 +78,13 @@ export default function BranchesPage() {
     setMessage(null);
 
     try {
-      const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
-      const tenantId = localStorage.getItem('tenantId') || '1';
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
 
       const res = await fetch(`${API_URL}/api/branches`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-          'x-tenant-id': tenantId,
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(formData),
       });
@@ -116,9 +103,9 @@ export default function BranchesPage() {
   };
 
   const filteredBranches = branches.filter(b => 
-    b.branchName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (b.location && b.location.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (b.branchCode && b.branchCode.toLowerCase().includes(searchQuery.toLowerCase()))
+    (b.branchName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (b.location || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (b.branchCode || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -173,44 +160,54 @@ export default function BranchesPage() {
 
       {/* Branch Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredBranches.map((branch) => (
-          <div key={branch.id} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between space-y-6 relative hover:shadow-md transition-shadow">
-            
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isMain ? 'bg-blue-50 text-[#0052ff] border border-blue-100' : 'bg-gray-100 text-gray-600'}`}>
-                  {branch.isMain ? 'MAIN' : 'OUTLET'}
-                </span>
-                <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
-                  {branch.isActive ? 'ACTIVE' : 'INACTIVE'}
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-base font-extrabold text-[#0a2540]">{branch.branchName}</h3>
-                {branch.branchCode && <p className="text-xs font-mono text-gray-400 mt-0.5">Code: {branch.branchCode}</p>}
-              </div>
-
-              <div className="flex items-start gap-2 text-xs font-medium text-gray-500 pt-1">
-                <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
-                <span>{branch.location || 'No physical address provided'}</span>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
-              <button className="flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700">
-                <Power className="w-3.5 h-3.5" /> Deactivate
-              </button>
-              <button className="flex items-center gap-1.5 text-xs font-bold text-[#0052ff] hover:text-blue-700">
-                <Edit3 className="w-3.5 h-3.5" /> Edit
-              </button>
-            </div>
-
+        {loading ? (
+          <div className="col-span-full py-12 flex justify-center items-center text-sm font-bold text-gray-400 animate-pulse">
+            Loading active branch network...
           </div>
-        ))}
+        ) : filteredBranches.length === 0 ? (
+          <div className="col-span-full py-12 flex justify-center items-center text-sm font-bold text-gray-500">
+            No registered branches found. Please create one to begin operating.
+          </div>
+        ) : (
+          filteredBranches.map((branch) => (
+            <div key={branch.id} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between space-y-6 relative hover:shadow-md transition-shadow">
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isMain ? 'bg-blue-50 text-[#0052ff] border border-blue-100' : 'bg-gray-100 text-gray-600'}`}>
+                    {branch.isMain ? 'MAIN' : 'OUTLET'}
+                  </span>
+                  <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                    {branch.isActive ? 'ACTIVE' : 'INACTIVE'}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-extrabold text-[#0a2540]">{branch.branchName}</h3>
+                  {branch.branchCode && <p className="text-xs font-mono text-gray-400 mt-0.5">Code: {branch.branchCode}</p>}
+                </div>
+
+                <div className="flex items-start gap-2 text-xs font-medium text-gray-500 pt-1">
+                  <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
+                  <span>{branch.location || 'No physical address provided'}</span>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+                <button className="flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700">
+                  <Power className="w-3.5 h-3.5" /> {branch.isActive ? 'Deactivate' : 'Activate'}
+                </button>
+                <button className="flex items-center gap-1.5 text-xs font-bold text-[#0052ff] hover:text-blue-700">
+                  <Edit3 className="w-3.5 h-3.5" /> Edit
+                </button>
+              </div>
+
+            </div>
+          ))
+        )}
       </div>
 
-      {/* ADD BRANCH MODAL (Matching your design screenshot) */}
+      {/* ADD BRANCH MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95">
