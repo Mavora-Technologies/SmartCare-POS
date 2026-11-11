@@ -23,11 +23,20 @@ export default function ReorderSuggestionsPage() {
     const fetchSuggestions = async () => {
       try {
         setLoading(true);
-        const res = await fetch(`${API_URL}/api/inventory/procurement/reorder`);
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        
+        const res = await fetch(`${API_URL}/api/inventory/procurement/reorder`, {
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
         
         if (res.ok) {
           const data = await res.json();
           setSuggestions(Array.isArray(data) ? data : []);
+        } else {
+          console.error('API Error status:', res.status);
         }
       } catch (error) {
         console.error('Failed to fetch reorder suggestions:', error);
@@ -44,7 +53,7 @@ export default function ReorderSuggestionsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
         <div>
           <h1 className="text-2xl font-black text-gray-900">Reorder Suggestions</h1>
-          <p className="text-sm text-gray-500">System-identified medicines requiring replenishment based on live minimum stock rules.</p>
+          <p className="text-sm text-gray-500">System-identified medicines requiring replenishment based on live stock levels.</p>
         </div>
         <Link 
           href="/dashboard/inventory/procurement/requests"
