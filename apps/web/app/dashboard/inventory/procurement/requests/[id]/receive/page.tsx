@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
+export const runtime = 'edge'; // <-- FIXED: Required by Vercel/Cloudflare for dynamic routes
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
 export default function ReceiveGoodsPage() {
@@ -28,7 +30,7 @@ export default function ReceiveGoodsPage() {
       });
       setFormData(initialForm);
     };
-    fetchOrder();
+    if (id) fetchOrder();
   }, [id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -56,7 +58,7 @@ export default function ReceiveGoodsPage() {
     }
   };
 
-  if (!order) return <div className="p-10 text-center">Loading Order...</div>;
+  if (!order) return <div className="p-10 text-center animate-pulse text-gray-500">Loading Order PO-{id}...</div>;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
