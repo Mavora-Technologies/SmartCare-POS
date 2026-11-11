@@ -1,13 +1,19 @@
 import { Router } from 'express';
-import { getReorderSuggestions, createPurchaseRequest } from './procurement.controller';
-import { requireEnterpriseContext } from '../../middleware/auth/rbac'; 
+import { 
+  getReorderSuggestions, 
+  createPurchaseRequest, 
+  getPurchaseOrders, 
+  updateOrderStatus, 
+  receiveGoods 
+} from './procurement.controller';
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-// Route for Reorder Suggestions
 router.get('/reorder', requireEnterpriseContext, getReorderSuggestions);
-
-// Route for Creating a Purchase Request
+router.get('/requests', requireEnterpriseContext, getPurchaseOrders);
 router.post('/requests', requireEnterpriseContext, createPurchaseRequest);
+router.patch('/requests/:id/status', requireEnterpriseContext, updateOrderStatus);
+router.post('/requests/:id/receive', requireEnterpriseContext, receiveGoods);
 
 export default router;
