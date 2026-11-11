@@ -1,96 +1,121 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useSearchParams, useRouter } from 'next/navigation';
 
-interface PurchaseRequest {
-  id: string;
-  requestNumber: string;
-  supplierName: string;
-  itemsSummary: string;
-  requestedBy: string;
-  status: string;
-}
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
-export default function PurchaseRequestsPage() {
-  const [requests, setRequests] = useState<PurchaseRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function CreatePurchaseRequestPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
 
-  useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/reorder', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          const mapped = data.filter((r:any) => r.status === 'approved').map((r: any) => ({
-             id: r.id,
-             requestNumber: `PR-2026-${String(r.id).padStart(3, '0')}`,
-             supplierName: 'System Assigned Vendor',
-             itemsSummary: `${r.medicineName} (${r.suggestedQuantity || 0} units)`,
-             requestedBy: 'System AI Copilot',
-             status: 'Approved'
-          }));
-          setRequests(mapped);
-        }
-      } catch (error) {
-        console.error('Failed to fetch purchase requests:', error);
-      } finally {
-        setLoading(false);
+  const [formData, setFormData] = useState({
+    medicineId: searchParams.get('medicineId') || '',
+    quantity: searchParams.get('qty') || '',
+    supplierId: searchParams.get('supplierId') || '',
+    notes: 'System-generated request from Low Stock reorder suggestions.'
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      
+      const res = await fetch(`${API_URL}/api/inventory/procurement/requests`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          medicineId: Number(formData.medicineId),
+          quantity: Number(formData.quantity),
+          supplierId: Number(formData.supplierId) || null,
+          notes: formData.notes
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to submit purchase request.');
       }
-    };
-    fetchRequests();
-  }, []);
+
+      // Success! Redirect to the requests list
+      router.push('/dashboard/inventory/procurement/requests');
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
-        <div>
-          <h1 className="text-2xl font-black text-gray-900">Purchase Requests</h1>
-          <p className="text-sm text-gray-500">Internal procurement requests generated from reorder triggers awaiting management approval.</p>
-        </div>
-        <Link 
-          href="/dashboard/inventory/procurement/orders"
-          className="bg-[#366498] text-white px-5 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-blue-800 transition-all flex items-center gap-2"
-        >
-          Approve & Generate Purchase Order &rarr;
-        </Link>
-      </div>
+    <div className="w-full px-4 py-6 max-w-3xl mx-auto space-y-6">
+      <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+        <h1 className="text-2xl font-black text-gray-900 mb-2">Create Purchase Request</h1>
+        <p className="text-sm text-gray-500 mb-6">Verify the pre-filled reorder details below before submitting.</p>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-4 min-h-[200px]">
-        {loading ? (
-          <div className="w-full py-12 flex justify-center items-center text-sm font-bold text-gray-400 animate-pulse">
-            Loading internal requests...
+        {error && <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm font-bold rounded-xl border border-red-200">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Medicine ID</label>
+            <input 
+              type="number" 
+              required
+              readOnly
+              className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600 outline-none"
+              value={formData.medicineId}
+            />
           </div>
-        ) : requests.length === 0 ? (
-          <div className="w-full py-12 flex justify-center items-center text-sm font-bold text-gray-500">
-            No pending purchase requests.
-          </div>
-        ) : (
-          requests.map(req => (
-            <div key={req.id} className="w-full border border-gray-200 rounded-2xl p-5 mb-4 hover:border-blue-200 transition-colors bg-white">
-              <div className="flex justify-between items-center pb-3 border-b border-gray-100">
-                <p className="text-sm font-bold text-gray-900">Request #{req.requestNumber}</p>
-                <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] uppercase tracking-wider font-black rounded-full">
-                  {req.status}
-                </span>
-              </div>
-              <div className="p-4 mt-3 bg-gray-50 rounded-xl border border-gray-100 space-y-2 text-sm text-gray-700">
-                <p><strong>Supplier:</strong> {req.supplierName}</p>
-                <p><strong>Items:</strong> {req.itemsSummary}</p>
-                <p><strong>Requested By:</strong> {req.requestedBy}</p>
-              </div>
-              <div className="flex justify-end pt-4 mt-1 border-t border-gray-50">
-                <Link href="/dashboard/inventory/procurement/orders" className="px-5 py-2 bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-sm hover:bg-emerald-700 transition-colors">
-                  Proceed to Purchase Order (PO) &rarr;
-                </Link>
-              </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Supplier ID</label>
+              <input 
+                type="number" 
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-blue-500"
+                value={formData.supplierId}
+                onChange={(e) => setFormData({...formData, supplierId: e.target.value})}
+              />
             </div>
-          ))
-        )}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Requested Quantity</label>
+              <input 
+                type="number" 
+                required
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm font-black text-emerald-600 outline-none focus:border-blue-500"
+                value={formData.quantity}
+                onChange={(e) => setFormData({...formData, quantity: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Notes</label>
+            <textarea 
+              rows={3}
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-blue-500"
+              value={formData.notes}
+              onChange={(e) => setFormData({...formData, notes: e.target.value})}
+            />
+          </div>
+
+          <div className="pt-4 flex justify-end gap-3">
+            <button type="button" onClick={() => router.back()} className="px-5 py-3 rounded-xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-all">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading} className="px-6 py-3 rounded-xl text-sm font-bold text-white bg-[#366498] hover:bg-blue-800 shadow-md transition-all disabled:opacity-50">
+              {loading ? 'Submitting...' : 'Submit Request'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
