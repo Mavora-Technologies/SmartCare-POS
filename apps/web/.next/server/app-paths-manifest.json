@@ -1,7 +1,7 @@
 {
   "/login/page": "app/login/page.js",
+  "/dashboard/inventory/procurement/requests/page": "app/dashboard/inventory/procurement/requests/page.js",
   "/dashboard/inventory/procurement/reorder/page": "app/dashboard/inventory/procurement/reorder/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/dashboard/inventory/procurement/orders/page": "app/dashboard/inventory/procurement/orders/page.js",
-  "/dashboard/inventory/procurement/requests/page": "app/dashboard/inventory/procurement/requests/page.js"
+  "/dashboard/inventory/procurement/orders/page": "app/dashboard/inventory/procurement/orders/page.js"
 }
