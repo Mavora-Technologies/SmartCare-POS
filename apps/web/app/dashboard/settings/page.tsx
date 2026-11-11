@@ -26,7 +26,7 @@ export default function SettingsPage() {
   const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Dynamic Business & Profile State matching the enterprise design
+  // Dynamic Business & Profile State
   const [formData, setFormData] = useState({
     tradingName: '',
     legalName: '',
@@ -37,7 +37,7 @@ export default function SettingsPage() {
     currency: 'KES - Kenyan Shilling (KES)',
     timezone: 'Africa/Nairobi (EAT - UTC+3)',
     logoUrl: '',
-    branchName: 'Hugo Mart Main Branch'
+    branchName: 'Main Branch'
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -55,38 +55,40 @@ export default function SettingsPage() {
 
   // Fetch real profile and business information on load
   useEffect(() => {
-    const fetchProfile = async () => {
+    const fetchSettings = async () => {
       try {
         const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
-        const res = await fetch(`${API_URL}/api/auth/me`, {
+        
+        // Fetch strictly from the secured settings API we built
+        const res = await fetch(`${API_URL}/api/settings`, {
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'x-tenant-id': localStorage.getItem('tenantId') || '1',
+            'Authorization': `Bearer ${token}`
           }
         });
 
         if (res.ok) {
-          const data = await res.json();
-          const businessName = data.branchName || data.name ? `${data.firstName || 'SmartCare'} Pharmacy` : 'Hugo Mart';
+          const tenantData = await res.json();
+          
+          // Use actual DB values, only falling back to empty strings if strictly undefined
           setFormData(prev => ({
             ...prev,
-            tradingName: businessName,
-            legalName: `${businessName} Limited`,
-            slug: businessName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-            kraPin: data.kraPin || 'P051234567Z',
-            email: data.email || 'contact@smartcare.co.ke',
-            phone: data.phone || '+254 700 000000',
-            branchName: data.branchName || 'Hugo Mart Main Branch'
+            tradingName: tenantData.tradingName || '',
+            legalName: tenantData.legalName || `${tenantData.tradingName || ''} Limited`,
+            slug: (tenantData.tradingName || '').toLowerCase().replace(/[^a-z0-9]/g, '-'),
+            kraPin: tenantData.kraPin || '',
+            email: tenantData.email || '',
+            phone: tenantData.phone || '',
+            branchName: tenantData.branchName || 'Main Branch'
           }));
         }
       } catch (err) {
-        console.error('Failed to load profile data:', err);
+        console.error('Failed to load corporate entity data:', err);
       } finally {
         setFetching(false);
       }
     };
 
-    fetchProfile();
+    fetchSettings();
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -104,13 +106,19 @@ export default function SettingsPage() {
 
     try {
       const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
-      const res = await fetch(`${API_URL}/api/auth/update-profile`, {
+      // Post to the exact update settings handler we secured
+      const res = await fetch(`${API_URL}/api/settings`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          pharmacyName: formData.tradingName, // Maps to the backend Drizzle mapping
+          kraPin: formData.kraPin,
+          email: formData.email,
+          phone: formData.phone
+        }),
       });
 
       if (!res.ok) throw new Error('Failed to update corporate entity profile');
