@@ -22,6 +22,7 @@ import complianceRoutes from './modules/compliance/compliance.routes';
 import analyticsRoutes from './modules/analytics/analytics.routes';
 import settingsRoutes from './modules/settings/settings.routes';
 import branchRoutes from './modules/branches/branches.routes';
+import hrmRoutes from './modules/hrm/hrm.routes';
 
 dotenv.config();
 
@@ -100,6 +101,7 @@ app.use('/api/compliance', requireEnterpriseContext, complianceRoutes);
 app.use('/api/analytics', requireEnterpriseContext, analyticsRoutes);
 app.use('/api/settings', requireEnterpriseContext, settingsRoutes);
 app.use('/api/branches', branchRoutes);
+app.use('/api/hrm', hrmRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
