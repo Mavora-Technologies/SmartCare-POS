@@ -24,7 +24,7 @@ export default function BranchesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // New Branch Form State matching your modal design
+  // New Branch Form State
   const [formData, setFormData] = useState({
     branchName: '',
     branchCode: '',
@@ -39,10 +39,12 @@ export default function BranchesPage() {
   const fetchBranches = async () => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const tenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '1' : '1';
       
       const res = await fetch(`${API_URL}/api/branches`, {
         headers: {
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': tenantId,
         }
       });
 
@@ -79,19 +81,21 @@ export default function BranchesPage() {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const tenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '1' : '1';
 
       const res = await fetch(`${API_URL}/api/branches`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': tenantId,
         },
         body: JSON.stringify(formData),
       });
 
       if (!res.ok) throw new Error('Failed to create branch location');
 
-      setMessage({ type: 'success', text: 'Branch location created successfully!' });
+      setMessage({ type: 'success', text: 'Pharmacy branch created successfully!' });
       setIsModalOpen(false);
       setFormData({ branchName: '', branchCode: '', location: '', phone: '', email: '', isMain: false, isActive: true });
       fetchBranches();
@@ -120,10 +124,10 @@ export default function BranchesPage() {
             <span className="text-[#0a2540]">Multi-Branch Topology</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-[#0a2540] tracking-tight">
-            Branch & Commissary Outlets
+            Pharmacy Branches & Stores
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Configure multi-outlet physical locations, central commissaries, and inventory delivery routes.
+            Configure multi-outlet clinical locations, central dispensaries, and inventory transfer routes.
           </p>
         </div>
 
@@ -131,7 +135,7 @@ export default function BranchesPage() {
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-2 bg-[#0052ff] hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-md transition-all whitespace-nowrap"
         >
-          <Plus className="w-4 h-4" /> Add Branch Location
+          <Plus className="w-4 h-4" /> Add Pharmacy Branch
         </button>
       </div>
 
@@ -162,7 +166,7 @@ export default function BranchesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading ? (
           <div className="col-span-full py-12 flex justify-center items-center text-sm font-bold text-gray-400 animate-pulse">
-            Loading active branch network...
+            Loading active pharmacy network...
           </div>
         ) : filteredBranches.length === 0 ? (
           <div className="col-span-full py-12 flex justify-center items-center text-sm font-bold text-gray-500">
@@ -175,7 +179,7 @@ export default function BranchesPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isMain ? 'bg-blue-50 text-[#0052ff] border border-blue-100' : 'bg-gray-100 text-gray-600'}`}>
-                    {branch.isMain ? 'MAIN' : 'OUTLET'}
+                    {branch.isMain ? 'MAIN STORE' : 'OUTLET'}
                   </span>
                   <span className={`px-2.5 py-0.5 text-[10px] font-black rounded uppercase tracking-wider ${branch.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
                     {branch.isActive ? 'ACTIVE' : 'INACTIVE'}
@@ -219,8 +223,8 @@ export default function BranchesPage() {
                   <Building2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-[#0a2540]">New Branch / Commissary</h3>
-                  <p className="text-xs text-gray-500">Outlet specifications and logistics identity</p>
+                  <h3 className="text-lg font-black text-[#0a2540]">New Pharmacy Branch</h3>
+                  <p className="text-xs text-gray-500">Outlet specifications and clinical identity</p>
                 </div>
               </div>
               <button 
@@ -239,7 +243,7 @@ export default function BranchesPage() {
                   type="text" 
                   name="branchName"
                   required
-                  placeholder="e.g. Westlands Branch & Kitchen"
+                  placeholder="e.g. Westlands Retail Pharmacy"
                   value={formData.branchName}
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff]"
@@ -288,7 +292,7 @@ export default function BranchesPage() {
                   <input 
                     type="email" 
                     name="email"
-                    placeholder="westlands@smartcare.app"
+                    placeholder="branch@smartcare.app"
                     value={formData.email}
                     onChange={handleInputChange}
                     className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff]"
@@ -305,7 +309,7 @@ export default function BranchesPage() {
                     onChange={handleInputChange}
                     className="w-4 h-4 rounded text-[#0052ff] focus:ring-[#0052ff]"
                   />
-                  Central Commissary / Headquarters
+                  Central / Headquarters Store
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-700">
