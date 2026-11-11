@@ -13,12 +13,14 @@ interface AuditSession {
   status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
   totalItemsCounted: number;
   varianceValue: number;
+  newValues?: any;
 }
 
 export default function PhysicalAuditsPage() {
   const [audits, setAudits] = useState<AuditSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedAudit, setSelectedAudit] = useState<AuditSession | null>(null);
 
   useEffect(() => {
     const fetchAudits = async () => {
@@ -47,7 +49,7 @@ export default function PhysicalAuditsPage() {
   );
 
   return (
-    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
+    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Physical Audits & Reconciliation</h1>
@@ -121,7 +123,14 @@ export default function PhysicalAuditsPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedAudit(audit);
+                          }}
+                          className="px-4 py-2 bg-[#366498] hover:bg-[#23456b] text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                        >
                           {audit.status === 'DRAFT' ? 'Resume Audit' : 'View Report'}
                         </button>
                       </td>
@@ -133,6 +142,69 @@ export default function PhysicalAuditsPage() {
           </table>
         </div>
       </div>
+
+      {/* Interactive Audit Report & Summary Modal */}
+      {selectedAudit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-gray-100">
+            <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+              <div>
+                <h3 className="text-xl font-black text-gray-900">Audit Report #AUD-{selectedAudit.id}</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Generated on {new Date(selectedAudit.createdAt).toLocaleString()}</p>
+              </div>
+              <button 
+                onClick={() => setSelectedAudit(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-700 cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Branch Location:</span>
+                <span className="font-bold text-gray-900">{selectedAudit.branch}</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Auditor / Operator:</span>
+                <span className="font-bold text-gray-900">{selectedAudit.auditor}</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Total SKUs Counted:</span>
+                <span className="font-bold text-gray-900">{selectedAudit.totalItemsCounted} Items</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Net Financial Variance:</span>
+                <span className={`font-black ${selectedAudit.varianceValue < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                  {Number(selectedAudit.varianceValue).toLocaleString('en-KE', { style: 'currency', currency: 'KES' })}
+                </span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Session Status:</span>
+                <span className="font-bold text-[#366498]">{selectedAudit.status}</span>
+              </div>
+
+              {selectedAudit.newValues && (
+                <div className="mt-4 p-4 bg-blue-50/50 border border-blue-100 rounded-2xl space-y-2">
+                  <p className="text-xs font-bold text-[#366498] uppercase tracking-wider">Audit Metadata Breakdown</p>
+                  <pre className="text-xs font-mono text-gray-700 bg-white p-3 rounded-xl border border-gray-100 overflow-x-auto">
+                    {JSON.stringify(selectedAudit.newValues, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={() => setSelectedAudit(null)}
+                className="w-full py-3 bg-[#366498] hover:bg-[#23456b] text-white font-bold rounded-xl shadow-md transition-all cursor-pointer"
+              >
+                Close Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
