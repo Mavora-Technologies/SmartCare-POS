@@ -10,14 +10,14 @@ interface SidebarProps {
   setMobileMenuOpen: (open: boolean) => void;
   isCollapsed: boolean;
   setIsCollapsed: (collapsed: boolean) => void;
+  userRole: string; // Dynamic role passed from layout
 }
 
-export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed, setIsCollapsed }: SidebarProps) {
+export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed, setIsCollapsed, userRole }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [procurementOpen, setProcurementOpen] = useState(true);
 
-  // Enterprise SVG Icons mapping exactly to the sub-modules
   const getIcon = (name: string) => {
     switch (name) {
       case 'Inventory Central': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>;
@@ -63,7 +63,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
     }
   };
 
-  const navItems = [
+  const allNavItems = [
     { name: 'Dashboard', href: '/dashboard' },
     { name: 'POS', href: '/dashboard/pos' },
     { name: 'Medicines', href: '/dashboard/medicines' },
@@ -103,6 +103,28 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
     { name: 'Documentation & Support', href: '/dashboard/support' },
     { name: 'Settings', href: '/dashboard/settings' },
   ];
+
+  // RBAC Visual Restrictor: Erase protected routes from the UI for lower privilege users
+  const navItems = allNavItems.filter(item => {
+    if (userRole === 'admin' || userRole === 'manager') return true;
+    
+    if (userRole === 'cashier') {
+      const hiddenForCashier = [
+        'Inventory & Procurement', 
+        'Purchasing', 
+        'Reports', 
+        'Analytics', 
+        'AI Insights', 
+        'Audit', 
+        'Compliance', 
+        'Settings', 
+        'Payments & Treasury',
+        'Prescriptions' // Blocked from clinical verification
+      ];
+      return !hiddenForCashier.includes(item.name);
+    }
+    return true; // Fallback
+  });
 
   const handleSignOut = () => {
     if (typeof window !== 'undefined') {

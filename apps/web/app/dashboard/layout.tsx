@@ -8,14 +8,12 @@ import { ShoppingBag, ChevronDown, Bell, Building2, Store, HelpCircle, LogOut } 
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
-// 1. GLOBAL SECURE FETCH INTERCEPTOR (Now dynamic)
 if (typeof window !== 'undefined' && !(window as any).__fetchIntercepted) {
   const originalFetch = window.fetch;
   window.fetch = async (...args) => {
     let [resource, config] = args;
     const urlString = typeof resource === 'string' ? resource : (resource instanceof Request ? resource.url : '');
     
-    // Check for relative /api/ or the dynamic API URL domain
     if (urlString.includes('/api/') || urlString.includes(API_URL.replace('https://', '').replace('http://', ''))) {
       const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId') || '1';
@@ -56,7 +54,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   
-  // Header Dropdown States
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   
@@ -67,7 +64,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [userName, setUserName] = useState<string>('Loading...');
   const [userFullName, setUserFullName] = useState<string>('Loading...');
   const [userEmail, setUserEmail] = useState<string>('');
+  
+  // Display Role vs Raw Role
   const [userRole, setUserRole] = useState<string>('...');
+  const [rawRole, setRawRole] = useState<string>('cashier'); // Passed to sidebar for RBAC
+  
   const [userInitials, setUserInitials] = useState<string>('--');
   const [branchName, setBranchName] = useState<string>('Loading Context...');
 
@@ -80,7 +81,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.replace('/login');
   };
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
@@ -112,13 +112,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           if (res.ok) {
             userData = await res.json();
-            
-            // If the server still returns the old mock string, override it from localStorage cache if possible
             if (userData?.name === 'Authenticated User' && cachedUserStr) {
               const cache = JSON.parse(cachedUserStr);
               if (cache.firstName) userData = cache;
             }
-            
             localStorage.setItem('smartcare_user', JSON.stringify(userData));
           } else if (res.status === 401 || res.status === 403) {
             handleLogout(); return;
@@ -139,14 +136,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         
         if (isMounted && userData) {
           setProfile(userData);
-          // Safely extract names
           const fName = userData.firstName || userData.name?.split(' ')[0] || 'Pharmacy';
           const lName = userData.lastName || userData.name?.split(' ').slice(1).join(' ') || 'User';
           
           setUserName(fName); 
           setUserFullName(`${fName} ${lName}`); 
           setUserEmail(userData.email || '');
-          setUserRole((userData.role || 'Cashier').toUpperCase().replace(/_/g, ' '));
+          
+          // Securely set roles
+          const dbRole = (userData.role || 'cashier').toLowerCase();
+          setRawRole(dbRole);
+          setUserRole(dbRole.toUpperCase().replace(/_/g, ' '));
+          
           setBranchName(userData.branchName || userData.branch || 'Main Branch');
           setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
         }
@@ -185,11 +186,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity" onClick={() => setMobileMenuOpen(false)} />
       )}
 
+      {/* Passing the secure rawRole down to the sidebar */}
       <Sidebar 
         mobileMenuOpen={mobileMenuOpen} 
         setMobileMenuOpen={setMobileMenuOpen} 
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
+        userRole={rawRole}
       />
 
       <main className={`flex-1 transition-all duration-300 ease-in-out flex flex-col min-h-screen w-full ${isCollapsed ? 'lg:ml-[80px]' : 'lg:ml-[280px]'}`}>
@@ -242,13 +245,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <span className="px-2 py-0.5 bg-blue-50 text-[#0052ff] text-[10px] font-black rounded uppercase tracking-wider">{userRole}</span>
                     </div>
                   </div>
+                  
+                  {/* Hide Settings for Cashiers inside the dropdown */}
                   <div className="p-2">
-                    <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
-                      <Building2 className="w-4 h-4 text-gray-400" /> Business Profile
-                    </Link>
-                    <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
-                      <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
-                    </Link>
+                    {rawRole !== 'cashier' && (
+                      <>
+                        <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                          <Building2 className="w-4 h-4 text-gray-400" /> Business Profile
+                        </Link>
+                        <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                          <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
+                        </Link>
+                      </>
+                    )}
                     <Link href="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                       <HelpCircle className="w-4 h-4 text-gray-400" /> Documentation & Support
                     </Link>
