@@ -106,7 +106,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         let isNetworkError = false;
 
         try {
-          // FIX: Now uses dynamic API_URL so it hits your updated server!
           const res = await fetch(`${API_URL}/api/auth/me`, {
             headers: { 'x-tenant-id': '1' },
           });
@@ -148,7 +147,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           setUserFullName(`${fName} ${lName}`); 
           setUserEmail(userData.email || '');
           setUserRole((userData.role || 'Cashier').toUpperCase().replace(/_/g, ' '));
-          setBranchName(userData.branchName || userData.branch || 'Hugo Mart Main Branch');
+          setBranchName(userData.branchName || userData.branch || 'Main Branch');
           setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
         }
       } catch (error: any) {
@@ -250,7 +249,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                       <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
                     </Link>
-                    <Link href="/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                    <Link href="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                       <HelpCircle className="w-4 h-4 text-gray-400" /> Documentation & Support
                     </Link>
                   </div>
