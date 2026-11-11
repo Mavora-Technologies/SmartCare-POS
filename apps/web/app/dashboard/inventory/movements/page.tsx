@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface MovementRecord {
   id: number;
   reference: string;
@@ -23,10 +25,8 @@ export default function StockMovementsPage() {
     const fetchMovements = async () => {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/movements', {
-          headers: { 'Authorization': `Bearer ${token}` },
-        });
+        // FIX: Point directly to the Vercel API URL so Cloudflare routes it properly
+        const res = await fetch(`${API_URL}/api/inventory/movements`);
 
         if (res.ok) {
           const data = await res.json();
