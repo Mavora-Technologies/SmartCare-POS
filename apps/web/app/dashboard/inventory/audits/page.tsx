@@ -3,9 +3,11 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface AuditSession {
-  id: string;
-  date: string;
+  id: number;
+  createdAt: string;
   branch: string;
   auditor: string;
   status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
@@ -21,26 +23,16 @@ export default function PhysicalAuditsPage() {
   useEffect(() => {
     const fetchAudits = async () => {
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/audits', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        setLoading(true);
+        const res = await fetch(`${API_URL}/api/inventory/audits`);
         
         if (res.ok) {
           const data = await res.json();
-          const mapped = data.map((log: any) => ({
-            id: `AUD-${log.id}`,
-            date: log.createdAt,
-            branch: 'Main Branch', 
-            auditor: 'Admin User', 
-            status: 'APPROVED',
-            totalItemsCounted: log.newValues?.counted || 0,
-            varianceValue: 0
-          }));
-          setAudits(mapped);
+          setAudits(Array.isArray(data) ? data : []);
         }
       } catch (error) {
         console.error('Failed to fetch audits:', error);
+        setAudits([]);
       } finally {
         setLoading(false);
       }
@@ -49,8 +41,9 @@ export default function PhysicalAuditsPage() {
   }, []);
 
   const filteredAudits = audits.filter(a => 
-    a.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    a.auditor.toLowerCase().includes(searchTerm.toLowerCase())
+    String(a.id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+    a.auditor.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    a.branch.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -110,9 +103,9 @@ export default function PhysicalAuditsPage() {
 
                   return (
                     <tr key={audit.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4 font-mono font-bold text-gray-900">{audit.id}</td>
+                      <td className="px-6 py-4 font-mono font-bold text-gray-900">AUD-{audit.id}</td>
                       <td className="px-6 py-4">
-                        <p className="font-bold text-gray-900">{audit.date ? new Date(audit.date).toLocaleDateString() : 'N/A'}</p>
+                        <p className="font-bold text-gray-900">{audit.createdAt ? new Date(audit.createdAt).toLocaleDateString() : 'N/A'}</p>
                         <p className="text-xs text-gray-500 mt-0.5">{audit.branch}</p>
                       </td>
                       <td className="px-6 py-4 font-medium text-gray-700">{audit.auditor}</td>
@@ -124,7 +117,7 @@ export default function PhysicalAuditsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-3 py-1 inline-flex text-xs font-bold rounded-full ${statusBadge}`}>
-                          {audit.status.replace('_', ' ')}
+                          {String(audit.status).replace('_', ' ')}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
