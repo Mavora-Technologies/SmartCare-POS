@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface ReorderSuggestion {
   id: number;
   medicineName: string;
@@ -20,25 +22,16 @@ export default function ReorderSuggestionsPage() {
   useEffect(() => {
     const fetchSuggestions = async () => {
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/reorder', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        setLoading(true);
+        const res = await fetch(`${API_URL}/api/inventory/procurement/reorder`);
         
         if (res.ok) {
           const data = await res.json();
-          setSuggestions(data.map((r: any) => ({
-            id: r.id,
-            medicineName: r.medicineName,
-            currentStock: 0, 
-            minThreshold: 10,
-            suggestedQuantity: r.suggestedQuantity || 0,
-            supplier: 'Preferred Vendor', 
-            status: r.status
-          })));
+          setSuggestions(Array.isArray(data) ? data : []);
         }
       } catch (error) {
         console.error('Failed to fetch reorder suggestions:', error);
+        setSuggestions([]);
       } finally {
         setLoading(false);
       }
@@ -51,11 +44,11 @@ export default function ReorderSuggestionsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
         <div>
           <h1 className="text-2xl font-black text-gray-900">Reorder Suggestions</h1>
-          <p className="text-sm text-gray-500">System-identified medicines requiring replenishment based on minimum stock rules.</p>
+          <p className="text-sm text-gray-500">System-identified medicines requiring replenishment based on live minimum stock rules.</p>
         </div>
         <Link 
           href="/dashboard/inventory/procurement/requests"
-          className="bg-[#366498] text-white px-5 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-blue-800 transition-all flex items-center gap-2"
+          className="bg-[#366498] text-white px-5 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-blue-800 transition-all flex items-center gap-2 cursor-pointer"
         >
           Convert to Purchase Request &rarr;
         </Link>
@@ -76,19 +69,22 @@ export default function ReorderSuggestionsPage() {
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading ? (
-                <tr><td colSpan={6} className="py-8 text-center text-gray-400 font-medium animate-pulse">Running AI Forecast...</td></tr>
+                <tr><td colSpan={6} className="py-16 text-center text-gray-400 font-medium animate-pulse">Running live inventory stock analysis...</td></tr>
               ) : suggestions.length === 0 ? (
-                <tr><td colSpan={6} className="py-8 text-center text-gray-500 font-medium">Stock levels are optimal. No reorder suggestions.</td></tr>
+                <tr><td colSpan={6} className="py-16 text-center text-gray-500 font-medium">Stock levels are optimal across all active batches. No reorder suggestions found.</td></tr>
               ) : (
                 suggestions.map(s => (
-                  <tr key={s.id} className="hover:bg-gray-50/50">
+                  <tr key={s.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="py-4 font-bold text-gray-900">{s.medicineName}</td>
                     <td className="py-4 text-red-600 font-black">{s.currentStock} units</td>
                     <td className="py-4 text-gray-600">{s.minThreshold} units</td>
                     <td className="py-4 text-emerald-600 font-black">{s.suggestedQuantity} units</td>
                     <td className="py-4 text-gray-700">{s.supplier}</td>
                     <td className="py-4 text-right">
-                      <Link href="/dashboard/inventory/procurement/requests" className="px-4 py-2 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold border border-blue-200 shadow-sm">
+                      <Link 
+                        href={`/dashboard/inventory/procurement/requests/new?medicineId=${s.id}&qty=${s.suggestedQuantity}`} 
+                        className="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold border border-blue-200 shadow-sm transition-all"
+                      >
                         Create Request
                       </Link>
                     </td>
