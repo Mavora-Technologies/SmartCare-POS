@@ -17,14 +17,14 @@ import reportsRoutes from './modules/reports/reports.routes';
 import aiRoutes from './modules/ai/ai.routes';
 import customersRoutes from './modules/customers/customers.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
-import auditRoutes from './modules/audit/audit.routes';
+import auditLogRoutes from './modules/audit/audit.routes';
 import complianceRoutes from './modules/compliance/compliance.routes';
 import analyticsRoutes from './modules/analytics/analytics.routes';
 import settingsRoutes from './modules/settings/settings.routes';
 import branchRoutes from './modules/branches/branches.routes';
 import hrmRoutes from './modules/hrm/hrm.routes';
 import movementRoutes from './modules/inventory/movements.routes';
-
+import stockAuditRoutes from './modules/inventory/audits.routes';
 dotenv.config();
 
 const app = express();
@@ -97,13 +97,14 @@ app.use('/api/ai', requireEnterpriseContext, aiRoutes);
 app.use('/api/customers', requireEnterpriseContext, customersRoutes);
 app.use('/api/payments', requireEnterpriseContext, paymentsRoutes);
 app.use('/api/sales', requireEnterpriseContext, posRoutes); 
-app.use('/api/audit', requireEnterpriseContext, auditRoutes);
+app.use('/api/audit', auditLogRoutes);
 app.use('/api/compliance', requireEnterpriseContext, complianceRoutes);
 app.use('/api/analytics', requireEnterpriseContext, analyticsRoutes);
 app.use('/api/settings', requireEnterpriseContext, settingsRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/hrm', hrmRoutes);
 app.use('/api/inventory/movements', movementRoutes);
+app.use('/api/inventory/audits', stockAuditRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
