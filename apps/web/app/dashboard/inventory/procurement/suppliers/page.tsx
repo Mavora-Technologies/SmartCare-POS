@@ -12,7 +12,6 @@ interface Supplier {
   email: string;
   kraPin: string;
   paymentTerms: string;
-  isActive: boolean;
   approvalStatus: 'APPROVED' | 'PENDING' | 'SUSPENDED';
 }
 
@@ -22,20 +21,35 @@ export default function ApprovedSuppliersPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    setTimeout(() => {
-      setSuppliers([
-        { id: 1, code: 'SUP-001', companyName: 'Cosmos Pharmaceuticals', contactPerson: 'David Ochieng', phone: '+254 712 345 678', email: 'sales@cosmos.co.ke', kraPin: 'P012345678X', paymentTerms: 'Net 30', isActive: true, approvalStatus: 'APPROVED' },
-        { id: 2, code: 'SUP-002', companyName: 'GSK Kenya', contactPerson: 'Mary Wanjiku', phone: '+254 722 987 654', email: 'orders.ke@gsk.com', kraPin: 'P098765432Y', paymentTerms: 'Net 60', isActive: true, approvalStatus: 'APPROVED' },
-        { id: 3, code: 'SUP-003', companyName: 'Dawa Limited', contactPerson: 'Peter Kamau', phone: '+254 733 112 233', email: 'info@dawa.co.ke', kraPin: 'P055555555Z', paymentTerms: 'Cash on Delivery', isActive: false, approvalStatus: 'PENDING' },
-      ]);
-      setLoading(false);
-    }, 600);
+    const fetchSuppliers = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        const res = await fetch('/api/inventory/procurement/suppliers', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          const mapped = data.map((s: any) => ({
+            ...s,
+            code: `SUP-${String(s.id).padStart(3, '0')}`,
+            approvalStatus: s.isActive ? 'APPROVED' : 'PENDING'
+          }));
+          setSuppliers(mapped);
+        }
+      } catch (error) {
+        console.error('Failed to fetch suppliers:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchSuppliers();
   }, []);
 
   const filteredSuppliers = suppliers.filter(s => 
-    s.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.contactPerson.toLowerCase().includes(searchTerm.toLowerCase())
+    (s.companyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (s.code || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (s.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -85,11 +99,11 @@ export default function ApprovedSuppliersPage() {
                       <p className="text-xs text-gray-500 font-mono mt-0.5">{supplier.code}</p>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="font-medium text-gray-800">{supplier.contactPerson}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{supplier.phone} • {supplier.email}</p>
+                      <p className="font-medium text-gray-800">{supplier.contactPerson || 'N/A'}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{supplier.phone} | {supplier.email}</p>
                     </td>
-                    <td className="px-6 py-4 font-mono text-gray-600 text-xs">{supplier.kraPin}</td>
-                    <td className="px-6 py-4 text-gray-700 font-medium">{supplier.paymentTerms}</td>
+                    <td className="px-6 py-4 font-mono text-gray-600 text-xs">{supplier.kraPin || 'N/A'}</td>
+                    <td className="px-6 py-4 text-gray-700 font-medium">{supplier.paymentTerms || 'Cash'}</td>
                     <td className="px-6 py-4">
                       <span className={`px-3 py-1 inline-flex text-xs font-bold rounded-full ${
                         supplier.approvalStatus === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :

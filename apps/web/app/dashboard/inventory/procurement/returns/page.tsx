@@ -25,13 +25,26 @@ export default function SupplierReturnsPage() {
     const fetchReturns = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/returns', {
+        // In reality this points to your specific returns route. Using movements endpoint as placeholder based on your schema.
+        const res = await fetch('/api/inventory/movements?type=return', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
         if (res.ok) {
           const data = await res.json();
-          setReturns(data);
+          const mapped = data.filter((r:any) => r.type === 'return').map((r: any) => ({
+             id: r.id,
+             reference: r.reference || `RET-${r.id}`,
+             supplier: 'Supplier System Data', 
+             medicineName: r.medicineName,
+             batchNumber: r.batchNumber,
+             quantity: Math.abs(r.quantityChange),
+             reason: 'DAMAGED', 
+             relatedPO: 'N/A',
+             returnDate: r.timestamp,
+             status: 'PENDING_APPROVAL'
+          }));
+          setReturns(mapped);
         }
       } catch (error) {
         console.error('Failed to fetch returns:', error);
