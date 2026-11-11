@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Clock, Plus, Loader2, CheckCircle2, UserCheck, X, Search, AlertTriangle, FileText, ArrowRight, CheckSquare, MoreHorizontal, Activity } from 'lucide-react';
+import { Clock, Loader2, CheckCircle2, UserCheck, X, AlertTriangle, ArrowRight } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -14,6 +14,7 @@ interface Shift {
   openedAt: string;
   closedAt: string | null;
   openingCashBalance?: string;
+  actualCashAmount?: string | null;
   status: string;
 }
 
@@ -23,10 +24,13 @@ export default function AttendanceLedgerPage() {
   const [error, setError] = useState('');
 
   const [isTerminalModalOpen, setTerminalModalOpen] = useState(false);
+  const [isClockOutModalOpen, setClockOutModalOpen] = useState(false);
+  const [activeShiftToClose, setActiveShiftToClose] = useState<Shift | null>(null);
+  
   const [activeTab, setActiveTab] = useState<'ledger' | 'live'>('ledger');
-
   const [selectedBranch, setSelectedBranch] = useState('1');
   const [openingCash, setOpeningCash] = useState('');
+  const [actualCash, setActualCash] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<{ id: number; name: string; role: string }>({ 
@@ -36,7 +40,6 @@ export default function AttendanceLedgerPage() {
   const fetchShifts = async () => {
     try {
       setLoading(true);
-      // We don't need to manually pass headers; the DashboardLayout interceptor handles x-tenant-id and Authorization
       const response = await fetch(`${API_URL}/api/shifts`);
       if (!response.ok) throw new Error('Failed to fetch shifts');
       const data = await response.json();
@@ -70,9 +73,9 @@ export default function AttendanceLedgerPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          userId: currentUser.id, // Securely locks to logged-in user
+          userId: currentUser.id, 
           branchId: selectedBranch,
-          openingCash: openingCash || '0.00'
+          openingCash: openingCash ? parseFloat(openingCash) : 0
         }),
       });
 
@@ -89,13 +92,40 @@ export default function AttendanceLedgerPage() {
     }
   };
 
+  const handleClockOut = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeShiftToClose) return;
+    setIsSubmitting(true);
+    setError('');
+
+    try {
+      const response = await fetch(`${API_URL}/api/shifts/${activeShiftToClose.id}/end`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actualCash: actualCash ? parseFloat(actualCash) : 0 }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to close shift');
+
+      setClockOutModalOpen(false);
+      setActiveShiftToClose(null);
+      setActualCash('');
+      fetchShifts();
+    } catch (err: any) {
+      setError(err.message || 'Failed to close shift');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const activeStaffCount = shifts.filter(s => s.status === 'open').length;
   const completedCount = shifts.filter(s => s.status === 'closed').length;
 
   return (
     <div className="w-full space-y-6 pb-12 font-sans animate-fadeIn">
       
-      {/* Breadcrumbs & Header */}
+      {/* Header */}
       <div className="flex flex-col mb-2">
         <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <span className="text-blue-600">Workforce Directory</span>
@@ -107,20 +137,18 @@ export default function AttendanceLedgerPage() {
             <h1 className="text-2xl font-extrabold text-[#0a2540] tracking-tight">Workforce Attendance & Time Card</h1>
             <p className="text-sm text-slate-500 mt-1">Audit live on-duty staff, verify shift punctuality, and authorize timesheets.</p>
           </div>
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setTerminalModalOpen(true)}
-              className="flex items-center px-4 py-2 bg-[#0052ff] text-white text-sm font-bold rounded-xl shadow-sm hover:bg-blue-700 transition-colors"
-            >
-              <Clock className="w-4 h-4 mr-2" /> Clock-In Shift
-            </button>
-          </div>
+          <button 
+            onClick={() => setTerminalModalOpen(true)}
+            className="flex items-center px-4 py-2.5 bg-[#0052ff] text-white text-sm font-bold rounded-xl shadow-sm hover:bg-blue-700 transition-colors"
+          >
+            <Clock className="w-4 h-4 mr-2" /> Clock-In Shift
+          </button>
         </div>
       </div>
 
       {error && (
         <div className="bg-red-50 border border-red-200 p-3 rounded-xl flex items-center gap-3 text-red-700 text-sm font-bold">
-          <AlertTriangle className="w-5 h-5" /> {error}
+          <AlertTriangle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
 
@@ -177,19 +205,20 @@ export default function AttendanceLedgerPage() {
                 <th className="px-6 py-4">In / Out Timestamps</th>
                 <th className="px-6 py-4">Opening Float</th>
                 <th className="px-6 py-4">State</th>
+                <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="text-sm font-medium text-slate-700 divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
                     Syncing ledger data...
                   </td>
                 </tr>
               ) : shifts.length === 0 || (activeTab === 'live' && activeStaffCount === 0) ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 italic">
                     No time-card records match the selected criteria.
                   </td>
                 </tr>
@@ -216,12 +245,22 @@ export default function AttendanceLedgerPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-slate-600 font-bold">KSh {Number(shift.openingCashBalance).toLocaleString()}</td>
+                    <td className="px-6 py-4 text-slate-600 font-bold">KSh {Number(shift.openingCashBalance || 0).toLocaleString()}</td>
                     <td className="px-6 py-4">
                       {shift.status === 'closed' ? (
                         <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full uppercase tracking-wide">Closed</span>
                       ) : (
                         <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full uppercase tracking-wide">Shift Open</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {shift.status === 'open' && (
+                        <button 
+                          onClick={() => { setActiveShiftToClose(shift); setClockOutModalOpen(true); }}
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-lg transition-colors shadow-sm"
+                        >
+                          Clock Out
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -263,10 +302,12 @@ export default function AttendanceLedgerPage() {
                 <label className="block text-xs font-extrabold text-slate-700 mb-1.5">Opening Cash Drawer Float (KSh)</label>
                 <input 
                   type="number" 
+                  step="0.01"
+                  required
                   value={openingCash}
                   onChange={(e) => setOpeningCash(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full rounded-xl border border-slate-200 py-3 px-3 font-bold focus:ring-2 focus:ring-[#0052ff] outline-none"
+                  placeholder="50000"
+                  className="w-full rounded-xl border border-slate-200 py-3 px-3 font-bold text-gray-900 focus:ring-2 focus:ring-[#0052ff] outline-none"
                 />
               </div>
 
@@ -276,6 +317,47 @@ export default function AttendanceLedgerPage() {
                 </button>
                 <button type="submit" disabled={isSubmitting} className="flex-[2] py-3 bg-[#0052ff] text-white text-sm font-bold rounded-xl shadow-md hover:bg-blue-700 disabled:opacity-50">
                   {isSubmitting ? 'Authenticating...' : 'Punch In Now'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Clock Out / End Shift */}
+      {isClockOutModalOpen && activeShiftToClose && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95">
+            <div className="flex items-start justify-between p-6 border-b border-slate-100 bg-slate-50/50">
+              <div>
+                <h3 className="text-lg font-black text-[#0a2540]">End Active Shift</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Closing drawer for {activeShiftToClose.firstName} {activeShiftToClose.lastName}</p>
+              </div>
+              <button onClick={() => setClockOutModalOpen(false)} className="text-slate-400 hover:text-slate-700">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleClockOut} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1.5">Actual Cash Count in Drawer (KSh)</label>
+                <input 
+                  type="number" 
+                  step="0.01"
+                  required
+                  value={actualCash}
+                  onChange={(e) => setActualCash(e.target.value)}
+                  placeholder="Enter physical cash total"
+                  className="w-full rounded-xl border border-slate-200 py-3 px-3 font-bold text-gray-900 focus:ring-2 focus:ring-[#0052ff] outline-none"
+                />
+              </div>
+
+              <div className="pt-4 flex items-center justify-between gap-3">
+                <button type="button" onClick={() => setClockOutModalOpen(false)} className="flex-1 py-3 bg-slate-100 text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-200">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmitting} className="flex-[2] py-3 bg-red-600 text-white text-sm font-bold rounded-xl shadow-md hover:bg-red-700 disabled:opacity-50">
+                  {isSubmitting ? 'Closing...' : 'Confirm Clock Out'}
                 </button>
               </div>
             </form>
