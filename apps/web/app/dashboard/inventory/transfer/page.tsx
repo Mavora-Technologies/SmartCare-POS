@@ -14,17 +14,40 @@ interface TransferRecord {
   batchNumber: string;
   quantity: number;
   status: string;
+  notes?: string;
+}
+
+interface BatchItem {
+  id: number;
+  medicineId: number;
+  medicineName: string;
+  batchNumber: string;
+  currentQuantity: number;
+  branchName: string;
+}
+
+interface Branch {
+  id: number;
+  branchName: string;
 }
 
 export default function BranchTransfersPage() {
   const [transfers, setTransfers] = useState<TransferRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Modals state
   const [showModal, setShowModal] = useState(false);
+  const [selectedTransfer, setSelectedTransfer] = useState<TransferRecord | null>(null);
 
-  // Form states for new transfer
+  // Dynamic dropdown lists for modal
+  const [batches, setBatches] = useState<BatchItem[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [fetchingOptions, setFetchingOptions] = useState(false);
+
+  // Form states
+  const [destinationBranchId, setDestinationBranchId] = useState('');
   const [batchId, setBatchId] = useState('');
-  const [medicineId, setMedicineId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -48,25 +71,77 @@ export default function BranchTransfersPage() {
     }
   };
 
+  // Fetch live dropdown options when opening the request modal
+  const openTransferModal = async () => {
+    setShowModal(true);
+    try {
+      setFetchingOptions(true);
+      const [batchRes, branchRes] = await Promise.all([
+        fetch(`${API_URL}/api/inventory/batches`),
+        fetch(`${API_URL}/api/branches`)
+      ]);
+
+      if (batchRes.ok) {
+        const batchData = await batchRes.json();
+        const mappedBatches = (Array.isArray(batchData) ? batchData : batchData.data || []).map((b: any) => ({
+          id: b.id,
+          medicineId: b.medicineId || b.medicine_id,
+          medicineName: b.medicineName || b.name || 'Unknown Medicine',
+          batchNumber: b.batchNumber || b.batch_number || 'BATCH-001',
+          currentQuantity: Number(b.currentQuantity ?? b.current_quantity ?? 0),
+          branchName: b.branchName || 'Central Store'
+        }));
+        setBatches(mappedBatches);
+      }
+
+      if (branchRes.ok) {
+        const branchData = await branchRes.json();
+        setBranches(Array.isArray(branchData) ? branchData : branchData.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to load system dropdown records:', err);
+    } finally {
+      setFetchingOptions(false);
+    }
+  };
+
+  const selectedBatch = batches.find(b => String(b.id) === batchId);
+
   const handleCreateTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedBatch) return;
+
+    const transferQty = Number(quantity);
+    if (transferQty > selectedBatch.currentQuantity) {
+      alert("Error: Transfer quantity exceeds available stock in the selected batch.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(`${API_URL}/api/inventory/transfers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ batchId: Number(batchId), medicineId: Number(medicineId), quantity: Number(quantity), remarks })
+        body: JSON.stringify({
+          batchId: selectedBatch.id,
+          medicineId: selectedBatch.medicineId,
+          quantity: transferQty,
+          destinationBranchId: Number(destinationBranchId),
+          remarks
+        })
       });
-      if (res.ok) {
-        setShowModal(false);
-        setBatchId('');
-        setMedicineId('');
-        setQuantity('');
-        setRemarks('');
-        fetchTransfers();
-      }
-    } catch (err) {
-      console.error('Failed to create transfer:', err);
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to submit transfer.');
+
+      setShowModal(false);
+      setDestinationBranchId('');
+      setBatchId('');
+      setQuantity('');
+      setRemarks('');
+      fetchTransfers();
+    } catch (err: any) {
+      alert(err.message || 'Transfer submission failed');
     } finally {
       setSubmitting(false);
     }
@@ -86,7 +161,7 @@ export default function BranchTransfersPage() {
           <p className="text-gray-500 text-xs sm:text-sm mt-1">Manage and track internal medicine transfers between pharmacy branches.</p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={openTransferModal}
           className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           <span>📦</span> Request New Transfer
@@ -145,7 +220,14 @@ export default function BranchTransfersPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedTransfer(t);
+                        }}
+                        className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                      >
                         View Details
                       </button>
                     </td>
@@ -157,77 +239,153 @@ export default function BranchTransfersPage() {
         </div>
       </div>
 
-      {/* Request New Transfer Modal */}
+      {/* Request New Transfer Modal with System Dropdowns */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-gray-100">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-gray-100">
             <div className="flex justify-between items-center border-b border-gray-100 pb-4">
               <h3 className="text-xl font-black text-gray-900">Request Branch Transfer</h3>
               <button onClick={() => setShowModal(false)} className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-700 cursor-pointer">&times;</button>
             </div>
 
-            <form onSubmit={handleCreateTransfer} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Medicine ID</label>
-                <input
-                  type="number"
-                  required
-                  value={medicineId}
-                  onChange={(e) => setMedicineId(e.target.value)}
-                  placeholder="e.g. 1"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
-                />
+            {fetchingOptions ? (
+              <div className="py-12 text-center text-gray-400 font-medium animate-pulse">
+                Loading system batches and branches...
               </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Batch ID</label>
-                <input
-                  type="number"
-                  required
-                  value={batchId}
-                  onChange={(e) => setBatchId(e.target.value)}
-                  placeholder="e.g. 1"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Transfer Quantity</label>
-                <input
-                  type="number"
-                  required
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  placeholder="e.g. 50"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Remarks / Reason</label>
-                <input
-                  type="text"
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="e.g. Stock replenishment for Kilimani branch"
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
-                />
-              </div>
+            ) : (
+              <form onSubmit={handleCreateTransfer} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Destination Branch (To) *</label>
+                  <select
+                    required
+                    value={destinationBranchId}
+                    onChange={(e) => setDestinationBranchId(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
+                  >
+                    <option value="">-- Select Destination Branch --</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>{b.branchName}</option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="pt-2 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 py-3 bg-[#366498] hover:bg-[#23456b] text-white font-bold rounded-xl shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? 'Submitting...' : 'Send Transfer'}
-                </button>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">System Inventory Batch *</label>
+                  <select
+                    required
+                    value={batchId}
+                    onChange={(e) => setBatchId(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
+                  >
+                    <option value="">-- Select Medicine & Batch --</option>
+                    {batches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.medicineName} (Batch: {b.batchNumber}) — Available: {b.currentQuantity} units
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Transfer Quantity *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    max={selectedBatch?.currentQuantity || 9999}
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    placeholder="e.g. 50"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
+                  />
+                  {selectedBatch && (
+                    <p className={`text-xs mt-1.5 font-bold ${Number(quantity) > selectedBatch.currentQuantity ? 'text-red-600' : 'text-emerald-600'}`}>
+                      Remaining in batch after transfer: {Math.max(0, selectedBatch.currentQuantity - (Number(quantity) || 0))} units
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Remarks / Reason</label>
+                  <input
+                    type="text"
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="e.g. Stock replenishment for branch"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#366498]"
+                  />
+                </div>
+
+                <div className="pt-3 flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || (selectedBatch && Number(quantity) > selectedBatch.currentQuantity)}
+                    className="flex-1 py-3 bg-[#366498] hover:bg-[#23456b] text-white font-bold rounded-xl shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    {submitting ? 'Sending...' : 'Send Transfer'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* View Details Modal */}
+      {selectedTransfer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-gray-100">
+            <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+              <div>
+                <h3 className="text-xl font-black text-gray-900">Transfer Details #{selectedTransfer.transferId}</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Executed on {new Date(selectedTransfer.date).toLocaleString()}</p>
               </div>
-            </form>
+              <button 
+                onClick={() => setSelectedTransfer(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-700 cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Route:</span>
+                <span className="font-bold text-gray-900">{selectedTransfer.routeFrom} &rarr; {selectedTransfer.routeTo}</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Medicine Item:</span>
+                <span className="font-bold text-gray-900">{selectedTransfer.medicineName}</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Batch Reference:</span>
+                <span className="font-mono font-bold text-gray-900">{selectedTransfer.batchNumber}</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Transferred Quantity:</span>
+                <span className="font-black text-gray-900">{selectedTransfer.quantity} units</span>
+              </div>
+              <div className="flex justify-between p-3 bg-gray-50 rounded-xl">
+                <span className="text-gray-500 font-medium">Transfer Status:</span>
+                <span className="font-bold text-emerald-700">{selectedTransfer.status}</span>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={() => setSelectedTransfer(null)}
+                className="w-full py-3 bg-[#366498] hover:bg-[#23456b] text-white font-bold rounded-xl shadow-md transition-all cursor-pointer"
+              >
+                Close Details
+              </button>
+            </div>
           </div>
         </div>
       )}
