@@ -29,14 +29,13 @@ export default function NewBranchTransferPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
 
   const [formData, setFormData] = useState({
-    sourceBranchId: '',
     destinationBranchId: '',
     batchId: '',
     quantity: '',
     remarks: ''
   });
 
-  // Fetch live branches and medicine batches directly from backend API
+  // Fetch live branches and live inventory batches from your backend API
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -64,7 +63,7 @@ export default function NewBranchTransferPage() {
           setBranches(Array.isArray(branchData) ? branchData : branchData.data || []);
         }
       } catch (err) {
-        console.error('Failed to load dynamic system records:', err);
+        console.error('Failed to load system records:', err);
       } finally {
         setFetchingData(false);
       }
@@ -131,7 +130,7 @@ export default function NewBranchTransferPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
-            {/* Destination Branch */}
+            {/* Destination Branch Dropdown */}
             <div className="md:col-span-2">
               <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Destination Branch (To) *</label>
               <select

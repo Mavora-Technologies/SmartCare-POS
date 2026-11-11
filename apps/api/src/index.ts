@@ -25,6 +25,8 @@ import branchRoutes from './modules/branches/branches.routes';
 import hrmRoutes from './modules/hrm/hrm.routes';
 import movementRoutes from './modules/inventory/movements.routes';
 import stockAuditRoutes from './modules/inventory/audits.routes';
+import transferRoutes from './modules/inventory/transfers.routes';
+
 dotenv.config();
 
 const app = express();
@@ -105,6 +107,7 @@ app.use('/api/branches', branchRoutes);
 app.use('/api/hrm', hrmRoutes);
 app.use('/api/inventory/movements', movementRoutes);
 app.use('/api/inventory/audits', stockAuditRoutes);
+app.use('/api/inventory/transfers', requireEnterpriseContext, transferRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
