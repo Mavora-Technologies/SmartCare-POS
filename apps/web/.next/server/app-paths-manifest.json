@@ -1,8 +1,7 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
-  "/dashboard/medicines/page": "app/dashboard/medicines/page.js",
   "/dashboard/medicines/new/page": "app/dashboard/medicines/new/page.js",
-  "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js",
+  "/dashboard/medicines/page": "app/dashboard/medicines/page.js",
+  "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js",
   "/dashboard/pos/page": "app/dashboard/pos/page.js",
-  "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js"
+  "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js"
 }

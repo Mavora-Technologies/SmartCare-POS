@@ -4,6 +4,8 @@ import { useState, JSX } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 export default function NewCustomerPage(): JSX.Element {
   const router = useRouter();
   const [fullName, setFullName] = useState('');
@@ -12,31 +14,46 @@ export default function NewCustomerPage(): JSX.Element {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const getHeaders = () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
+    return {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'x-tenant-id': String(user.tenantId || '1'),
+      'x-branch-id': String(user.branchId || '1')
+    };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/customers', {
+      const response = await fetch(`${API_URL}/api/customers`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-tenant-id': '1',
-        },
+        headers: getHeaders(),
         body: JSON.stringify({ fullName, phone, email }),
       });
 
-      const data = await response.json();
+      const text = await response.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Server returned unexpected format (${response.status}).`);
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create customer profile.');
+        throw new Error(data.error || 'Failed to create customer and patient profile.');
       }
 
       router.push('/dashboard/customers');
+      router.refresh();
     } catch (err: any) {
       console.error('Error creating customer:', err);
-      setError(err.message || 'Something went wrong.');
+      setError(err.message || 'Something went wrong connecting to server.');
     } finally {
       setLoading(false);
     }
@@ -47,8 +64,8 @@ export default function NewCustomerPage(): JSX.Element {
       {/* Header */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 tracking-tight">Register New Customer</h1>
-          <p className="text-sm text-gray-500 mt-1">Add a new patient or retail customer profile.</p>
+          <h1 className="text-2xl font-black text-gray-900 tracking-tight">Register New Customer & Patient</h1>
+          <p className="text-sm text-gray-500 mt-1">Automatically creates unified profile across customer directory and clinical patient records.</p>
         </div>
         <Link 
           href="/dashboard/customers"
@@ -114,7 +131,7 @@ export default function NewCustomerPage(): JSX.Element {
               disabled={loading}
               className="px-8 py-3 bg-[#62C02A] hover:bg-[#57ad25] text-white text-sm font-bold rounded-xl shadow-md transition-all disabled:opacity-50"
             >
-              {loading ? 'Saving Profile...' : 'Save Customer'}
+              {loading ? 'Syncing Profile...' : 'Save Customer & Patient'}
             </button>
           </div>
         </form>

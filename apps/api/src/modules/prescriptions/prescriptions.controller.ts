@@ -14,9 +14,8 @@ export async function getPrescriptions(req: Request, res: Response) {
       .where(eq(schema.prescriptions.tenantId, tenantId))
       .orderBy(desc(schema.prescriptions.createdAt));
 
-    const allPatients = await db.select()
-      .from(schema.patients)
-      .where(eq(schema.patients.tenantId, tenantId));
+    const allPatients = await db.select().from(schema.patients).where(eq(schema.patients.tenantId, tenantId));
+    const allCustomers = await db.select().from(schema.customers).where(eq(schema.customers.tenantId, tenantId));
 
     const allItems = await db.select({
       id: schema.prescriptionItems.id,
@@ -31,14 +30,17 @@ export async function getPrescriptions(req: Request, res: Response) {
 
     const enrichedPrescriptions = allPrescriptions.map((rx: any) => {
       const items = allItems.filter((item: any) => item.prescriptionId === rx.id);
+      
       const rawPatient = allPatients.find((p: any) => p.id === rx.patientId);
+      const rawCustomer = allCustomers.find((c: any) => c.id === rx.patientId);
       
       let pName = rx.patientName || 'Unknown Patient';
       if (rawPatient) {
         const p = rawPatient as Record<string, any>;
-        if (p.name) pName = p.name;
-        else if (p.fullName) pName = p.fullName;
-        else if (p.firstName && p.lastName) pName = `${p.firstName} ${p.lastName}`;
+        pName = p.name || p.fullName || 'Patient';
+      } else if (rawCustomer) {
+        const c = rawCustomer as Record<string, any>;
+        pName = c.fullName || c.name || 'Customer';
       }
 
       return {
@@ -68,24 +70,23 @@ export async function createPrescription(req: Request, res: Response) {
     let resolvedPatientName = patientName || 'Walk-in Patient';
 
     await db.transaction(async (tx) => {
-      // 1. Resolve Patient
       if (isNewPatient) {
-        const patientPayload: Record<string, any> = {
+        const [newPat] = await tx.insert(schema.patients).values({
           tenantId,
-          name: resolvedPatientName, 
-        };
+          name: resolvedPatientName,
+          patientIdentifier: `PAT-${Date.now().toString().slice(-6)}`
+        } as any).returning();
 
-        const [newPat] = await tx.insert(schema.patients).values(patientPayload as any).returning();
+        await tx.insert(schema.customers).values({
+          tenantId,
+          fullName: resolvedPatientName,
+          phone: '',
+          customerType: 'patient-retail'
+        } as any);
+
         finalPatientId = newPat.id;
-      } else if (patientId) {
-        // Fetch patient name if existing ID was provided
-        const patQuery = await tx.select().from(schema.patients).where(eq(schema.patients.id, Number(patientId)));
-        if (patQuery.length > 0) {
-          resolvedPatientName = (patQuery[0] as any).name || (patQuery[0] as any).fullName || resolvedPatientName;
-        }
       }
 
-      // 2. Create Prescription matching exact database schema columns
       const [newRx] = await tx.insert(schema.prescriptions).values({
         tenantId,
         branchId: Number(branchId),
@@ -98,7 +99,6 @@ export async function createPrescription(req: Request, res: Response) {
         dispensingStatus: 'PENDING'
       } as any).returning();
 
-      // 3. Attach Items
       if (items && items.length > 0) {
         const rxItems = items.map((item: any) => ({
           prescriptionId: newRx.id,
@@ -109,7 +109,6 @@ export async function createPrescription(req: Request, res: Response) {
         await tx.insert(schema.prescriptionItems).values(rxItems);
       }
 
-      // 4. Record Audit creation
       await recordAuditLog({
         tenantId,
         branchId: Number(branchId),
