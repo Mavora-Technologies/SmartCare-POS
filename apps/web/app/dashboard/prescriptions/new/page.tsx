@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface Patient {
   id: number;
   firstName?: string;
@@ -26,8 +28,8 @@ export default function NewPrescriptionPage() {
   const [formData, setFormData] = useState({
     patientId: '',
     patientName: '',
-    prescriberName: '', // Now purely dynamic text
-    facility: '',       // Now purely dynamic text
+    prescriberName: '',
+    facility: '',
     medicineId: '',
     prescribedQuantity: '',
     directions: ''
@@ -48,8 +50,8 @@ export default function NewPrescriptionPage() {
     const fetchSystemData = async () => {
       try {
         const [patRes, medRes] = await Promise.all([
-          fetch('https://smartcare-flame-seven.vercel.app/api/patients', { headers: getHeaders() }).catch(() => null),
-          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: getHeaders() }).catch(() => null),
+          fetch(`${API_URL}/api/patients`, { headers: getHeaders() }).catch(() => null),
+          fetch(`${API_URL}/api/medicines`, { headers: getHeaders() }).catch(() => null),
         ]);
 
         if (patRes && patRes.ok) {
@@ -62,7 +64,7 @@ export default function NewPrescriptionPage() {
           setMedicines(Array.isArray(medData) ? medData : medData.data || []);
         }
       } catch (err) {
-        console.warn('Silent fetch fail. User must create new patient.');
+        console.warn('Fetch failed. Backend might be unreachable.');
       }
     };
     fetchSystemData();
@@ -88,15 +90,23 @@ export default function NewPrescriptionPage() {
     };
 
     try {
-      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/prescriptions', {
+      const response = await fetch(`${API_URL}/api/prescriptions`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(payload),
       });
 
+      // Safe HTML-crash prevention
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Failed to capture prescription');
+        const text = await response.text();
+        let errorMessage = 'Failed to capture prescription';
+        try {
+          const errObj = JSON.parse(text);
+          errorMessage = errObj.error || errorMessage;
+        } catch {
+          errorMessage = `Server returned an error (${response.status}). Ensure backend is deployed.`;
+        }
+        throw new Error(errorMessage);
       }
       
       router.push('/dashboard/prescriptions');
@@ -159,7 +169,6 @@ export default function NewPrescriptionPage() {
             )}
           </div>
 
-          {/* Fully Dynamic Inputs - No Mock Data */}
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Prescriber Name *</label>
             <input required type="text" name="prescriberName" placeholder="e.g. Dr. Jane Doe" value={formData.prescriberName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none" />
