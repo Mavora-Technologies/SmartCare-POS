@@ -30,6 +30,7 @@ import procurementRoutes from './modules/inventory/procurement.routes';
 import notificationsRoutes from './modules/notifications/notifications.routes';
 import patientsRoutes from './modules/patients/patients.routes';
 import employeesRoutes from './modules/employees/employees.routes';
+import rolesRoutes from './modules/roles/roles.routes';
 
 dotenv.config();
 
@@ -116,6 +117,7 @@ app.use('/api/inventory/procurement', procurementRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
 app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
+app.use('/api/roles', requireEnterpriseContext, rolesRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, ChevronLeft, ChevronRight, Users, UserCheck } from 'lucide-react';
+import { LogOut, ChevronLeft, ChevronRight, Users, UserCheck, ShieldCheck } from 'lucide-react';
 
 interface SidebarProps {
   mobileMenuOpen: boolean;
@@ -36,6 +36,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
       case 'Supplier Invoices': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>;
       case 'Supplier Returns': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" /></svg>;
       case 'Employee Directory & Roster': return <Users className="w-5 h-5 shrink-0" />;
+      case 'Role-Based Access Control & Permissions': return <ShieldCheck className="w-5 h-5 shrink-0" />;
       default: return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
     }
   };
@@ -102,6 +103,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
       sectionHeader: 'HUMAN CAPITAL & SYSTEM SETTINGS',
       subItems: [
         { name: 'Employee Directory & Roster', href: '/dashboard/staff/employees' },
+        { name: 'Role-Based Access Control & Permissions', href: '/dashboard/staff/roles' },
       ]
     },
     { name: 'Staff & HRM', href: '/dashboard/hrm' },

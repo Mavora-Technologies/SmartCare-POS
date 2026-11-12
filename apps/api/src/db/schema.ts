@@ -69,6 +69,28 @@ export const employees = pgTable('employees', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
+// RBAC & Custom Roles Schema
+export const roles = pgTable('roles', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  roleName: varchar('role_name', { length: 100 }).notNull(),
+  description: text('description'),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const rolePermissions = pgTable('role_permissions', {
+  id: serial('id').primaryKey(),
+  roleId: integer('role_id').references(() => roles.id, { onDelete: 'cascade' }).notNull(),
+  moduleName: varchar('module_name', { length: 100 }).notNull(),
+  canCreate: boolean('can_create').default(false),
+  canRead: boolean('can_read').default(true),
+  canUpdate: boolean('can_update').default(false),
+  canDelete: boolean('can_delete').default(false),
+  canApprove: boolean('can_approve').default(false),
+  canExport: boolean('can_export').default(false),
+});
+
 // 2. Catalog & Pricing
 export const medicineCategories = pgTable('medicine_categories', {
   id: serial('id').primaryKey(),
