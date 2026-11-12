@@ -112,7 +112,7 @@ app.use('/api/inventory/audits', stockAuditRoutes);
 app.use('/api/inventory/transfers', requireEnterpriseContext, transferRoutes);
 app.use('/api/inventory/procurement', procurementRoutes);
 app.use('/api/notifications', notificationsRoutes);
-app.use('/api/patients', patientsRoutes);
+app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
