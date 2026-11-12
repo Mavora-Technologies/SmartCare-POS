@@ -7,8 +7,7 @@ import { recordAuditLog } from '../../utils/audit.logger';
 // --- GET ALL MEDICINES ---
 export async function getMedicines(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
 
     const statusQuery = typeof req.query.status === 'string' ? req.query.status : 'ACTIVE';
     const isArchived = statusQuery === 'ARCHIVED';
@@ -36,7 +35,6 @@ export async function getMedicines(req: Request, res: Response) {
     )
     .orderBy(desc(schema.medicines.createdAt));
 
-    // Map back to the UI's expected 'status' string
     const formattedData = data.map(med => ({
       ...med,
       status: med.isArchived ? 'ARCHIVED' : 'ACTIVE'
@@ -52,14 +50,17 @@ export async function getMedicines(req: Request, res: Response) {
 // --- CREATE MEDICINE ---
 export async function createMedicine(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
     const userId = req.user?.userId || (req.user as any)?.id || 1;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
-
+    
     const branchIdRaw = req.headers['x-branch-id'];
     const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
 
     const { medicineName, genericName, category, sku, price, stock, imageUrl } = req.body;
+
+    if (!medicineName) {
+      return res.status(400).json({ error: 'Medicine name is required' });
+    }
 
     // 1. Smart Category Lookup (Find or Create)
     let categoryId = null;
@@ -89,7 +90,7 @@ export async function createMedicine(req: Request, res: Response) {
     } as any).returning();
 
     // 3. Insert Pricing
-    if (price) {
+    if (price !== undefined && price !== '') {
       await db.insert(schema.medicinePrices).values({
         medicineId: newMed.id,
         tenantId,
@@ -99,7 +100,7 @@ export async function createMedicine(req: Request, res: Response) {
     }
 
     // 4. Insert Initial Stock
-    if (stock) {
+    if (stock !== undefined && stock !== '') {
       await db.insert(schema.inventoryBalances).values({
         medicineId: newMed.id,
         tenantId,
@@ -108,7 +109,7 @@ export async function createMedicine(req: Request, res: Response) {
       });
     }
 
-    // DYNAMIC AUDIT TRAIL RECORDING
+    // Explicit application-level audit logging backup
     await recordAuditLog({
       tenantId,
       branchId,
@@ -122,17 +123,16 @@ export async function createMedicine(req: Request, res: Response) {
     return res.status(201).json({ success: true, medicine: newMed });
   } catch (error: any) {
     console.error('CREATE MEDICINE ERROR:', error);
-    return res.status(500).json({ error: 'Failed to add medicine' });
+    return res.status(500).json({ error: error.message || 'Failed to add medicine' });
   }
 }
 
 // --- UPDATE MEDICINE & STOCK ---
 export async function updateMedicine(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || 1;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
     const userId = req.user?.userId || (req.user as any)?.id || 1;
     
-    // Safely extract branchId from headers to update local branch stock
     const branchIdRaw = req.headers['x-branch-id'];
     const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
 
@@ -140,7 +140,6 @@ export async function updateMedicine(req: Request, res: Response) {
     const medicineId = Number(id);
     const { medicineName, genericName, category, sku, price, stock, imageUrl, status } = req.body;
 
-    // Smart Category Lookup for Updates
     let categoryId = null;
     if (category) {
       const existingCats = await db.select().from(schema.medicineCategories).where(
@@ -156,20 +155,17 @@ export async function updateMedicine(req: Request, res: Response) {
       }
     }
 
-    // Update base medicine details
     const isArchived = status === 'ARCHIVED';
     await db.update(schema.medicines)
       .set({ medicineName, genericName, categoryId, sku, imageUrl, isArchived } as any)
       .where(eq(schema.medicines.id, medicineId));
 
-    // Update pricing if provided
     if (price !== undefined && price !== null) {
       await db.update(schema.medicinePrices)
         .set({ unitSellingPrice: String(price) })
         .where(eq(schema.medicinePrices.medicineId, medicineId));
     }
 
-    // Update Stock Level (Stock Take)
     if (stock !== undefined && stock !== null) {
       const existingInventory = await db.select().from(schema.inventoryBalances).where(
         and(
@@ -197,7 +193,6 @@ export async function updateMedicine(req: Request, res: Response) {
       }
     }
 
-    // DYNAMIC AUDIT TRAIL RECORDING
     await recordAuditLog({
       tenantId: Number(tenantId),
       branchId,
@@ -211,14 +206,14 @@ export async function updateMedicine(req: Request, res: Response) {
     return res.json({ success: true, message: 'Medicine and inventory updated successfully' });
   } catch (error: any) {
     console.error('UPDATE MEDICINE ERROR:', error);
-    return res.status(500).json({ error: 'Failed to update medicine details and stock.' });
+    return res.status(500).json({ error: error.message || 'Failed to update medicine details and stock.' });
   }
 }
 
 // --- DELETE / ARCHIVE MEDICINE ---
 export async function deleteMedicine(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || 1;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
     const userId = req.user?.userId || (req.user as any)?.id || 1;
     const branchIdRaw = req.headers['x-branch-id'];
     const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
@@ -226,13 +221,11 @@ export async function deleteMedicine(req: Request, res: Response) {
     const { id } = req.params;
     const medicineId = Number(id);
     
-    // Check if sales exist (Archiving logic)
     const existingSales = await db.select().from(schema.saleItems).where(eq(schema.saleItems.medicineId, medicineId));
     
     if (existingSales.length > 0) {
       await db.update(schema.medicines).set({ isArchived: true } as any).where(eq(schema.medicines.id, medicineId));
       
-      // Audit trail for archival action
       await recordAuditLog({
         tenantId: Number(tenantId),
         branchId,
@@ -246,12 +239,10 @@ export async function deleteMedicine(req: Request, res: Response) {
       return res.status(400).json({ message: "Action Denied: This medicine is linked to past sales transactions and has been safely archived instead of deleted." });
     }
 
-    // Hard delete if no sales exist
     await db.delete(schema.inventoryBalances).where(eq(schema.inventoryBalances.medicineId, medicineId));
     await db.delete(schema.medicinePrices).where(eq(schema.medicinePrices.medicineId, medicineId));
     await db.delete(schema.medicines).where(eq(schema.medicines.id, medicineId));
 
-    // Audit trail for permanent deletion
     await recordAuditLog({
       tenantId: Number(tenantId),
       branchId,
@@ -265,6 +256,6 @@ export async function deleteMedicine(req: Request, res: Response) {
     return res.json({ success: true, message: 'Medicine deleted permanently' });
   } catch (error: any) {
     console.error('DELETE MEDICINE ERROR:', error);
-    return res.status(500).json({ error: 'Failed to delete medicine' });
+    return res.status(500).json({ error: error.message || 'Failed to delete medicine' });
   }
 }
