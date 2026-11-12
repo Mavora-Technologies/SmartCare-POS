@@ -2124,6 +2124,9 @@ video {
 .pt-8 {
   padding-top: 2rem;
 }
+.pl-9 {
+  padding-left: 2.25rem;
+}
 .text-left {
   text-align: left;
 }
@@ -2551,6 +2554,9 @@ video {
 }
 .opacity-85 {
   opacity: 0.85;
+}
+.opacity-80 {
+  opacity: 0.8;
 }
 .mix-blend-multiply {
   mix-blend-mode: multiply;
@@ -3375,6 +3381,10 @@ body {
   .sm\:w-fit {
     width: -moz-fit-content;
     width: fit-content;
+  }
+
+  .sm\:w-64 {
+    width: 16rem;
   }
 
   .sm\:flex-none {

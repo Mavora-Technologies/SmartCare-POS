@@ -9,18 +9,15 @@ export async function getPrescriptions(req: Request, res: Response) {
     const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    // 1. Safely fetch basic prescriptions
     const allPrescriptions = await db.select()
       .from(schema.prescriptions)
       .where(eq(schema.prescriptions.tenantId, tenantId))
       .orderBy(desc(schema.prescriptions.createdAt));
 
-    // 2. Fetch patients separately
     const allPatients = await db.select()
       .from(schema.patients)
       .where(eq(schema.patients.tenantId, tenantId));
 
-    // 3. Fetch items mapped to their medicines
     const allItems = await db.select({
       id: schema.prescriptionItems.id,
       prescriptionId: schema.prescriptionItems.prescriptionId,
@@ -32,19 +29,17 @@ export async function getPrescriptions(req: Request, res: Response) {
     .from(schema.prescriptionItems)
     .leftJoin(schema.medicines, eq(schema.prescriptionItems.medicineId, schema.medicines.id));
 
-    // 4. Bulletproof in-memory stitching with TS strictness bypassed
     const enrichedPrescriptions = allPrescriptions.map((rx: any) => {
       const items = allItems.filter((item: any) => item.prescriptionId === rx.id);
       const rawPatient = allPatients.find((p: any) => p.id === rx.patientId);
       
       let pName = 'Unknown Patient';
       if (rawPatient) {
-        // Cast to Record<string, any> to completely silence TypeScript property errors
         const p = rawPatient as Record<string, any>;
-        
-        if (p.firstName && p.lastName) pName = `${p.firstName} ${p.lastName}`;
+        // Safely extract whatever name format is actually in the database
+        if (p.name) pName = p.name;
         else if (p.fullName) pName = p.fullName;
-        else if (p.name) pName = p.name;
+        else if (p.firstName && p.lastName) pName = `${p.firstName} ${p.lastName}`;
         else if (p.firstName) pName = p.firstName;
       }
 
@@ -74,15 +69,11 @@ export async function createPrescription(req: Request, res: Response) {
     let finalPatientId = patientId;
 
     await db.transaction(async (tx) => {
-      // 1. Resolve Patient
+      // 1. Resolve Patient (USING EXACT SCHEMA: `name`)
       if (isNewPatient) {
-        const names = (patientName || 'Unknown Patient').split(' ');
-        
-        // Define the payload as Record<string, any> to bypass Drizzle's strict insert types
         const patientPayload: Record<string, any> = {
           tenantId,
-          firstName: names[0],
-          lastName: names.slice(1).join(' ') || ' ',
+          name: patientName || 'Unknown Patient', 
         };
 
         const [newPat] = await tx.insert(schema.patients).values(patientPayload as any).returning();
@@ -140,18 +131,15 @@ export async function dispensePrescription(req: Request, res: Response) {
     const rxId = Number(id);
 
     await db.transaction(async (tx) => {
-      // 1. Verify Status and Lock Row
       const rxQuery = await tx.execute(sql`SELECT status FROM prescriptions WHERE id = ${rxId} AND tenant_id = ${tenantId} FOR UPDATE`);
       const rx = rxQuery.rows[0] as any;
       
       if (!rx) throw new Error('Prescription not found');
       if (rx.status === 'DISPENSED') throw new Error('Prescription has already been dispensed.');
 
-      // 2. Fetch Prescribed Items
       const itemsQuery = await tx.execute(sql`SELECT medicine_id, prescribed_quantity FROM prescription_items WHERE prescription_id = ${rxId}`);
       const items = itemsQuery.rows as any[];
 
-      // 3. Deduct Global Branch Stock
       for (const item of items) {
         await tx.execute(sql`
           UPDATE inventory_balances 
@@ -160,12 +148,10 @@ export async function dispensePrescription(req: Request, res: Response) {
         `);
       }
 
-      // 4. Update Status to Dispensed
       await tx.update(schema.prescriptions)
         .set({ status: 'DISPENSED' } as any)
         .where(eq(schema.prescriptions.id, rxId));
 
-      // 5. Explicit Dispense Audit Tracking
       await recordAuditLog({
         tenantId,
         branchId,
