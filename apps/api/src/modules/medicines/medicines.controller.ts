@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import * as schema from '../../db/schema';
 import { eq, and, desc, ilike } from 'drizzle-orm';
+import { recordAuditLog } from '../../utils/audit.logger';
 
 // --- GET ALL MEDICINES ---
 export async function getMedicines(req: Request, res: Response) {
@@ -52,6 +53,7 @@ export async function getMedicines(req: Request, res: Response) {
 export async function createMedicine(req: Request, res: Response) {
   try {
     const tenantId = req.user?.tenantId;
+    const userId = req.user?.userId || (req.user as any)?.id || 1;
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
     const branchIdRaw = req.headers['x-branch-id'];
@@ -106,6 +108,17 @@ export async function createMedicine(req: Request, res: Response) {
       });
     }
 
+    // DYNAMIC AUDIT TRAIL RECORDING
+    await recordAuditLog({
+      tenantId,
+      branchId,
+      userId: Number(userId),
+      action: 'CREATE',
+      recordType: 'MEDICINE',
+      recordId: newMed.id,
+      details: { medicineName, genericName, category, sku, price, stock }
+    });
+
     return res.status(201).json({ success: true, medicine: newMed });
   } catch (error: any) {
     console.error('CREATE MEDICINE ERROR:', error);
@@ -117,12 +130,14 @@ export async function createMedicine(req: Request, res: Response) {
 export async function updateMedicine(req: Request, res: Response) {
   try {
     const tenantId = req.user?.tenantId || 1;
+    const userId = req.user?.userId || (req.user as any)?.id || 1;
     
     // Safely extract branchId from headers to update local branch stock
     const branchIdRaw = req.headers['x-branch-id'];
     const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
 
     const { id } = req.params;
+    const medicineId = Number(id);
     const { medicineName, genericName, category, sku, price, stock, imageUrl, status } = req.body;
 
     // Smart Category Lookup for Updates
@@ -145,44 +160,53 @@ export async function updateMedicine(req: Request, res: Response) {
     const isArchived = status === 'ARCHIVED';
     await db.update(schema.medicines)
       .set({ medicineName, genericName, categoryId, sku, imageUrl, isArchived } as any)
-      .where(eq(schema.medicines.id, Number(id)));
+      .where(eq(schema.medicines.id, medicineId));
 
     // Update pricing if provided
     if (price !== undefined && price !== null) {
       await db.update(schema.medicinePrices)
         .set({ unitSellingPrice: String(price) })
-        .where(eq(schema.medicinePrices.medicineId, Number(id)));
+        .where(eq(schema.medicinePrices.medicineId, medicineId));
     }
 
     // Update Stock Level (Stock Take)
     if (stock !== undefined && stock !== null) {
       const existingInventory = await db.select().from(schema.inventoryBalances).where(
         and(
-          eq(schema.inventoryBalances.medicineId, Number(id)),
+          eq(schema.inventoryBalances.medicineId, medicineId),
           eq(schema.inventoryBalances.branchId, branchId)
         )
       );
 
       if (existingInventory.length > 0) {
-        // Update existing stock
         await db.update(schema.inventoryBalances)
           .set({ totalQuantity: Number(stock) })
           .where(
             and(
-              eq(schema.inventoryBalances.medicineId, Number(id)),
+              eq(schema.inventoryBalances.medicineId, medicineId),
               eq(schema.inventoryBalances.branchId, branchId)
             )
           );
       } else {
-        // Create initial stock record if it didn't exist
         await db.insert(schema.inventoryBalances).values({
-          medicineId: Number(id),
+          medicineId,
           tenantId,
           branchId,
           totalQuantity: Number(stock),
         });
       }
     }
+
+    // DYNAMIC AUDIT TRAIL RECORDING
+    await recordAuditLog({
+      tenantId: Number(tenantId),
+      branchId,
+      userId: Number(userId),
+      action: 'UPDATE',
+      recordType: 'MEDICINE',
+      recordId: medicineId,
+      details: { medicineName, genericName, category, sku, price, stock, status }
+    });
 
     return res.json({ success: true, message: 'Medicine and inventory updated successfully' });
   } catch (error: any) {
@@ -194,20 +218,49 @@ export async function updateMedicine(req: Request, res: Response) {
 // --- DELETE / ARCHIVE MEDICINE ---
 export async function deleteMedicine(req: Request, res: Response) {
   try {
+    const tenantId = req.user?.tenantId || 1;
+    const userId = req.user?.userId || (req.user as any)?.id || 1;
+    const branchIdRaw = req.headers['x-branch-id'];
+    const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
+
     const { id } = req.params;
+    const medicineId = Number(id);
     
     // Check if sales exist (Archiving logic)
-    const existingSales = await db.select().from(schema.saleItems).where(eq(schema.saleItems.medicineId, Number(id)));
+    const existingSales = await db.select().from(schema.saleItems).where(eq(schema.saleItems.medicineId, medicineId));
     
     if (existingSales.length > 0) {
-      await db.update(schema.medicines).set({ isArchived: true } as any).where(eq(schema.medicines.id, Number(id)));
+      await db.update(schema.medicines).set({ isArchived: true } as any).where(eq(schema.medicines.id, medicineId));
+      
+      // Audit trail for archival action
+      await recordAuditLog({
+        tenantId: Number(tenantId),
+        branchId,
+        userId: Number(userId),
+        action: 'UPDATE',
+        recordType: 'MEDICINE_ARCHIVE',
+        recordId: medicineId,
+        details: { reason: 'Linked to past sales transactions, safely archived.' }
+      });
+
       return res.status(400).json({ message: "Action Denied: This medicine is linked to past sales transactions and has been safely archived instead of deleted." });
     }
 
     // Hard delete if no sales exist
-    await db.delete(schema.inventoryBalances).where(eq(schema.inventoryBalances.medicineId, Number(id)));
-    await db.delete(schema.medicinePrices).where(eq(schema.medicinePrices.medicineId, Number(id)));
-    await db.delete(schema.medicines).where(eq(schema.medicines.id, Number(id)));
+    await db.delete(schema.inventoryBalances).where(eq(schema.inventoryBalances.medicineId, medicineId));
+    await db.delete(schema.medicinePrices).where(eq(schema.medicinePrices.medicineId, medicineId));
+    await db.delete(schema.medicines).where(eq(schema.medicines.id, medicineId));
+
+    // Audit trail for permanent deletion
+    await recordAuditLog({
+      tenantId: Number(tenantId),
+      branchId,
+      userId: Number(userId),
+      action: 'DELETE',
+      recordType: 'MEDICINE',
+      recordId: medicineId,
+      details: { actionType: 'Permanent deletion' }
+    });
 
     return res.json({ success: true, message: 'Medicine deleted permanently' });
   } catch (error: any) {
