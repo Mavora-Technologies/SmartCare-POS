@@ -23,15 +23,12 @@ export default function NewPrescriptionPage() {
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [isNewPatient, setIsNewPatient] = useState(false);
 
-  const prescribersList = ['Dr. Robert Mwenesi', 'Dr. Amina Mohamed', 'Dr. James Ochieng', 'Dr. Sarah Wangari', 'Dr. David Kiprono'];
-  const facilitiesList = ['Nairobi Hospital', 'Kenyatta National Hospital', 'Aga Khan University Hospital', 'MP Shah Hospital', 'Westlands Family Clinic', 'Kilimani Medical Centre'];
-
   const [formData, setFormData] = useState({
     patientId: '',
     patientName: '',
-    prescriberName: '',
-    facility: '',
-    medicineId: '', // Added explicitly to link accurately
+    prescriberName: '', // Now purely dynamic text
+    facility: '',       // Now purely dynamic text
+    medicineId: '',
     prescribedQuantity: '',
     directions: ''
   });
@@ -162,20 +159,15 @@ export default function NewPrescriptionPage() {
             )}
           </div>
 
+          {/* Fully Dynamic Inputs - No Mock Data */}
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Prescriber Name *</label>
-            <select required name="prescriberName" value={formData.prescriberName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
-              <option value="">-- Select Doctor / Prescriber --</option>
-              {prescribersList.map((doc, idx) => <option key={idx} value={doc}>{doc}</option>)}
-            </select>
+            <input required type="text" name="prescriberName" placeholder="e.g. Dr. Jane Doe" value={formData.prescriberName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none" />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Clinic / Facility *</label>
-            <select required name="facility" value={formData.facility} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
-              <option value="">-- Select Clinic / Facility --</option>
-              {facilitiesList.map((fac, idx) => <option key={idx} value={fac}>{fac}</option>)}
-            </select>
+            <input required type="text" name="facility" placeholder="e.g. City General Hospital" value={formData.facility} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none" />
           </div>
 
           <div className="md:col-span-2 pt-2 border-t border-gray-100">
