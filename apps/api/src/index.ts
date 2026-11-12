@@ -27,6 +27,7 @@ import movementRoutes from './modules/inventory/movements.routes';
 import stockAuditRoutes from './modules/inventory/audits.routes';
 import transferRoutes from './modules/inventory/transfers.routes';
 import procurementRoutes from './modules/inventory/procurement.routes';
+import notificationsRoutes from './modules/notifications/notifications.routes';
 
 dotenv.config();
 
@@ -110,6 +111,7 @@ app.use('/api/inventory/movements', movementRoutes);
 app.use('/api/inventory/audits', stockAuditRoutes);
 app.use('/api/inventory/transfers', requireEnterpriseContext, transferRoutes);
 app.use('/api/inventory/procurement', procurementRoutes);
+app.use('/api/notifications', notificationsRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

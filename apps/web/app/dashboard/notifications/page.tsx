@@ -1,65 +1,89 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-// Mock data for pharmacy notifications
-const initialNotifications = [
-  {
-    id: 1,
-    type: 'inventory',
-    title: 'Low Stock Alert: Amoxicillin 500mg',
-    message: 'Current stock is below the minimum threshold (12 strips remaining). Please reorder soon to avoid stockouts.',
-    time: '10 minutes ago',
-    isRead: false,
-  },
-  {
-    id: 2,
-    type: 'warning',
-    title: 'Expiring Medicines Detected',
-    message: 'Batch #B7739 (Paracetamol Syrup) is set to expire in 30 days. Action required.',
-    time: '2 hours ago',
-    isRead: false,
-  },
-  {
-    id: 3,
-    type: 'sales',
-    title: 'Large Prescription Order Processed',
-    message: 'An order totaling KES 24,500 was processed at the Main Branch terminal.',
-    time: '5 hours ago',
-    isRead: true,
-  },
-  {
-    id: 4,
-    type: 'system',
-    title: 'System Backup Completed',
-    message: 'Daily automated cloud backup of inventory and sales records was successful.',
-    time: 'Yesterday',
-    isRead: true,
-  },
-  {
-    id: 5,
-    type: 'insurance',
-    title: 'NHIF Claim Approved',
-    message: 'Claim #CLM-99201 for patient John Doe has been successfully verified and approved.',
-    time: 'Yesterday',
-    isRead: true,
-  },
-];
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
+interface Notification {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  time: string;
+  createdAt?: string;
+  isRead: boolean;
+}
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState('all');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        setLoading(true);
+        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+        const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+        const user = userStr ? JSON.parse(userStr) : {};
+        const tenantId = user.tenantId || '1';
+        const branchId = user.branchId || '1';
+
+        const response = await fetch(`${API_URL}/api/notifications`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'x-tenant-id': String(tenantId),
+            'x-branch-id': String(branchId)
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setNotifications(Array.isArray(data) ? data : data.data || []);
+        }
+      } catch (error) {
+        console.error('Failed to fetch notifications:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchNotifications();
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
-  const markAllAsRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, isRead: true })));
+  const markAllAsRead = async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      // Optimistic UI update
+      setNotifications(notifications.map(n => ({ ...n, isRead: true })));
+      
+      await fetch(`${API_URL}/api/notifications/read-all`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+    } catch (error) {
+      console.error('Failed to mark all as read', error);
+    }
   };
 
-  const toggleReadStatus = (id: number) => {
-    setNotifications(notifications.map(n => 
-      n.id === id ? { ...n, isRead: !n.isRead } : n
-    ));
+  const toggleReadStatus = async (id: number) => {
+    const target = notifications.find(n => n.id === id);
+    if (!target) return;
+
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      // Optimistic UI update
+      setNotifications(notifications.map(n => n.id === id ? { ...n, isRead: !n.isRead } : n));
+      
+      await fetch(`${API_URL}/api/notifications/${id}/toggle-read`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+    } catch (error) {
+      console.error('Failed to toggle read status', error);
+    }
   };
 
   const filteredNotifications = notifications.filter(n => {
@@ -81,7 +105,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="w-full space-y-6 sm:space-y-8">
+    <div className="w-full space-y-6 sm:space-y-8 p-3 sm:p-6 lg:p-8 min-h-screen bg-gray-50">
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-8 lg:p-10 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full">
         <div className="w-full">
@@ -92,7 +116,7 @@ export default function NotificationsPage() {
         </div>
         <button 
           onClick={markAllAsRead}
-          disabled={unreadCount === 0}
+          disabled={unreadCount === 0 || loading}
           className="w-full md:w-auto px-6 py-3.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-sm sm:text-base font-bold rounded-xl border border-gray-200 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
         >
           ✓ Mark all as read
@@ -118,7 +142,9 @@ export default function NotificationsPage() {
 
       {/* Notifications Feed */}
       <div className="bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 overflow-hidden w-full">
-        {filteredNotifications.length === 0 ? (
+        {loading ? (
+          <div className="p-12 sm:p-20 text-center text-gray-400 font-bold animate-pulse">Loading notifications...</div>
+        ) : filteredNotifications.length === 0 ? (
           <div className="p-12 sm:p-20 text-center flex flex-col items-center justify-center w-full">
             <span className="text-5xl sm:text-6xl mb-4 opacity-50">📭</span>
             <h3 className="text-xl sm:text-2xl font-bold text-gray-900">All caught up!</h3>
@@ -147,7 +173,7 @@ export default function NotificationsPage() {
                       {notification.title}
                     </h4>
                     <span className="text-xs sm:text-sm font-medium text-gray-400 whitespace-nowrap">
-                      {notification.time}
+                      {notification.time || (notification.createdAt ? new Date(notification.createdAt).toLocaleDateString() : 'Recent')}
                     </span>
                   </div>
                   <p className={`text-sm sm:text-base leading-relaxed ${!notification.isRead ? 'text-gray-700' : 'text-gray-500'}`}>
@@ -164,15 +190,10 @@ export default function NotificationsPage() {
                     >
                       {notification.isRead ? 'Mark as unread' : 'Mark as read'}
                     </button>
-                    {notification.type === 'inventory' && (
-                      <button className="text-xs sm:text-sm font-bold text-[#62C02A] hover:text-[#4d9921] transition-colors">
-                        View Inventory →
-                      </button>
-                    )}
                   </div>
                 </div>
 
-                {/* Unread Indicator Dot (Mobile hidden, desktop visible) */}
+                {/* Unread Indicator Dot */}
                 {!notification.isRead && (
                   <div className="hidden sm:flex flex-shrink-0 items-center justify-center w-4 lg:w-6">
                     <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#366498] rounded-full shadow-sm"></div>

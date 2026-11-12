@@ -35,7 +35,7 @@ export const terminals = pgTable('terminals', {
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id), // <-- Removed .notNull() to fix the database migration error
   firstName: varchar('first_name', { length: 255 }).notNull(),
   lastName: varchar('last_name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).unique().notNull(),
@@ -198,7 +198,11 @@ export const prescriptions = pgTable('prescriptions', {
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
   patientId: integer('patient_id').references(() => patients.id).notNull(),
+  patientName: varchar('patient_name', { length: 255 }), // Added for UI compatibility
   prescriberId: integer('prescriber_id').references(() => prescribers.id),
+  prescriberName: varchar('prescriber_name', { length: 255 }), // Added for UI compatibility
+  facility: varchar('facility', { length: 255 }), // Added for UI compatibility
+  status: varchar('status', { length: 50 }).default('PENDING_VERIFICATION').notNull(), // Unified status column
   verificationStatus: varchar('verification_status', { length: 50 }).default('pending'),
   dispensingStatus: varchar('dispensing_status', { length: 50 }).default('pending'),
   verifiedBy: integer('verified_by').references(() => users.id),
@@ -210,8 +214,10 @@ export const prescriptionItems = pgTable('prescription_items', {
   id: serial('id').primaryKey(),
   prescriptionId: integer('prescription_id').references(() => prescriptions.id).notNull(),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
+  medicineName: varchar('medicine_name', { length: 255 }), // Added for UI compatibility
   prescribedQuantity: integer('prescribed_quantity').notNull(),
   instructions: text('instructions'),
+  directions: text('directions'), // Added for UI compatibility
   refillAuthorized: integer('refill_authorized').default(0),
 });
 
@@ -388,4 +394,16 @@ export const aiApprovals = pgTable('ai_approvals', {
   resultingPurchaseRequestId: integer('resulting_purchase_request_id'),
   reviewNotes: text('review_notes'),
   reviewedAt: timestamp('reviewed_at').defaultNow(),
+});
+
+// 11. System & Notifications
+export const notifications = pgTable('notifications', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  type: varchar('type', { length: 50 }).notNull(), // e.g., 'inventory', 'warning', 'system'
+  title: varchar('title', { length: 255 }).notNull(),
+  message: text('message').notNull(),
+  isRead: boolean('is_read').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });

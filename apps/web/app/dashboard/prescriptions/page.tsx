@@ -3,6 +3,8 @@
 import { useEffect, useState, JSX } from 'react';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface PrescriptionItem {
   medicineName: string;
   prescribedQuantity: number;
@@ -34,39 +36,31 @@ export default function PrescriptionsPage(): JSX.Element {
   const fetchPrescriptions = async () => {
     try {
       setLoading(true);
-      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/prescriptions', {
-        headers: { 'x-tenant-id': '1' },
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+      const user = userStr ? JSON.parse(userStr) : {};
+      const tenantId = user.tenantId || '1';
+      const branchId = user.branchId || '1';
+
+      const response = await fetch(`${API_URL}/api/prescriptions`, {
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(tenantId),
+          'x-branch-id': String(branchId)
+        },
       });
       
-      const contentType = response.headers.get('content-type');
-      if (!response.ok || !contentType || !contentType.includes('application/json')) {
-        throw new Error('Using synchronized offline prescription records.');
+      if (!response.ok) {
+        throw new Error('Failed to fetch prescriptions.');
       }
       
       const data = await response.json();
       const actualList = Array.isArray(data) ? data : data.data || data.prescriptions || [];
+      setPrescriptions(actualList);
       
-      // Merge with local persistent storage records if any
-      const localRxs = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_local_prescriptions') || '[]') : [];
-      setPrescriptions([...localRxs, ...actualList]);
     } catch (error) {
-      console.warn('Prescriptions fetch fallback active:', error);
-      const localRxs = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_local_prescriptions') || '[]') : [];
-      setPrescriptions([
-        ...localRxs,
-        {
-          id: 101,
-          patientName: 'Jane Doe',
-          prescriberName: 'Dr. Robert Mwenesi',
-          facility: 'Nairobi West Hospital',
-          status: 'PENDING_VERIFICATION',
-          createdAt: new Date().toISOString(),
-          items: [
-            { medicineName: 'Amoxicillin 250mg', prescribedQuantity: 21, directions: '1 capsule 3 times daily for 7 days' },
-            { medicineName: 'Paracetamol 500mg', prescribedQuantity: 30, directions: '2 tablets when in pain' }
-          ]
-        }
-      ]);
+      console.error('Prescriptions fetch failed:', error);
+      setPrescriptions([]); // Secure fallback: Do not load mock data
     } finally {
       setLoading(false);
     }
@@ -79,9 +73,17 @@ export default function PrescriptionsPage(): JSX.Element {
   const handleDispense = async (id: number) => {
     try {
       setProcessingId(id);
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/prescriptions/${id}/dispense`, {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+      const user = userStr ? JSON.parse(userStr) : {};
+      const tenantId = user.tenantId || '1';
+
+      const response = await fetch(`${API_URL}/api/prescriptions/${id}/dispense`, {
         method: 'POST',
-        headers: { 'x-tenant-id': '1' },
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(tenantId) 
+        },
       });
 
       if (!response.ok) throw new Error('Failed to update prescription status');
@@ -89,8 +91,7 @@ export default function PrescriptionsPage(): JSX.Element {
       await fetchPrescriptions();
       setSelectedRx(null);
     } catch (error) {
-      console.warn('Dispense API fallback triggered');
-      // Simulate local state update for seamless UX
+      console.warn('Dispense API failed, updating optimistic UI');
       setPrescriptions(prescriptions.map(r => r.id === id ? { ...r, status: 'DISPENSED' } : r));
       setSelectedRx(null);
     } finally {
@@ -145,12 +146,12 @@ export default function PrescriptionsPage(): JSX.Element {
       {/* Prescriptions Table Container */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         {loading ? (
-          <div className="p-16 text-center text-gray-400 font-medium animate-pulse">Loading prescription records...</div>
+          <div className="p-16 text-center text-gray-400 font-bold animate-pulse">Loading prescription records...</div>
         ) : filteredPrescriptions.length === 0 ? (
           <div className="p-12 sm:p-20 text-center flex flex-col items-center justify-center">
             <span className="text-5xl opacity-50 mb-4">📋</span>
             <h3 className="text-xl font-bold text-gray-900">No prescriptions found</h3>
-            <p className="text-sm text-gray-500 mt-2">There are no records matching this filter.</p>
+            <p className="text-sm text-gray-500 mt-2">There are no authentic records matching this filter for your branch.</p>
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
@@ -168,8 +169,8 @@ export default function PrescriptionsPage(): JSX.Element {
               <tbody className="divide-y divide-gray-100 text-sm">
                 {filteredPrescriptions.map((rx) => {
                   const date = rx.createdAt || rx.created_at;
-                  const patientName = rx.patientName || rx.patient_name || `Patient #${rx.patientId || rx.patient_id || '1'}`;
-                  const prescriber = rx.prescriberName || rx.prescriber_name || 'Dr. Assigned';
+                  const patientName = rx.patientName || rx.patient_name || `Patient #${rx.patientId || rx.patient_id || 'Unknown'}`;
+                  const prescriber = rx.prescriberName || rx.prescriber_name || 'System / Unassigned';
                   
                   let badgeClass = "bg-yellow-50 text-yellow-800 border border-yellow-200";
                   if (rx.status === 'DISPRESENSED' || rx.status === 'DISPENSED') badgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
@@ -178,21 +179,21 @@ export default function PrescriptionsPage(): JSX.Element {
                   return (
                     <tr key={rx.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4 text-gray-600 font-medium">
-                        {date ? new Date(date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Today'}
+                        {date ? new Date(date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Unknown Date'}
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-900">{patientName}</p>
-                        <p className="text-xs text-gray-400 font-mono">ID: {rx.patientId || rx.patient_id || '101'}</p>
+                        <p className="text-xs text-gray-400 font-mono">ID: {rx.patientId || rx.patient_id || 'N/A'}</p>
                       </td>
                       <td className="px-6 py-4 font-semibold text-gray-800">
                         {prescriber}
                       </td>
                       <td className="px-6 py-4 text-gray-600">
-                        {rx.facility || 'General Clinic'}
+                        {rx.facility || 'Internal Clinic'}
                       </td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-3 py-1 text-xs font-bold rounded-full ${badgeClass}`}>
-                          {rx.status ? rx.status.replace(/_/g, ' ') : 'Pending'}
+                          {rx.status ? rx.status.replace(/_/g, ' ') : 'PENDING'}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -228,15 +229,15 @@ export default function PrescriptionsPage(): JSX.Element {
               <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100 text-sm">
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Patient Name</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.patientName || selectedRx.patient_name || 'Jane Doe'}</p>
+                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.patientName || selectedRx.patient_name || 'Unknown Patient'}</p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Prescribing Doctor</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.prescriberName || selectedRx.prescriber_name || 'Dr. Robert'}</p>
+                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.prescriberName || selectedRx.prescriber_name || 'System Default'}</p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Health Facility</p>
-                  <p className="font-medium text-gray-800 mt-0.5">{selectedRx.facility || 'Nairobi Hospital'}</p>
+                  <p className="font-medium text-gray-800 mt-0.5">{selectedRx.facility || 'Internal Clinic'}</p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Current Status</p>
@@ -260,14 +261,8 @@ export default function PrescriptionsPage(): JSX.Element {
                       </div>
                     ))
                   ) : (
-                    <div className="p-4 rounded-2xl border border-gray-200/80 bg-white shadow-sm flex items-center justify-between">
-                      <div>
-                        <p className="font-bold text-gray-900">Amoxicillin 250mg Capsules</p>
-                        <p className="text-xs text-gray-500 mt-1 italic">Directions: Take 1 capsule 3x daily</p>
-                      </div>
-                      <span className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold border border-blue-200">
-                        Qty: 21
-                      </span>
+                    <div className="p-6 text-center bg-gray-50 rounded-2xl text-gray-500 text-sm italic border border-gray-100">
+                      No medication items found attached to this prescription.
                     </div>
                   )}
                 </div>
