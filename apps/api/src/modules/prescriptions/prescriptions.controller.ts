@@ -33,14 +33,12 @@ export async function getPrescriptions(req: Request, res: Response) {
       const items = allItems.filter((item: any) => item.prescriptionId === rx.id);
       const rawPatient = allPatients.find((p: any) => p.id === rx.patientId);
       
-      let pName = 'Unknown Patient';
+      let pName = rx.patientName || 'Unknown Patient';
       if (rawPatient) {
         const p = rawPatient as Record<string, any>;
-        // Safely extract whatever name format is actually in the database
         if (p.name) pName = p.name;
         else if (p.fullName) pName = p.fullName;
         else if (p.firstName && p.lastName) pName = `${p.firstName} ${p.lastName}`;
-        else if (p.firstName) pName = p.firstName;
       }
 
       return {
@@ -67,26 +65,37 @@ export async function createPrescription(req: Request, res: Response) {
     const { patientId, patientName, prescriberName, facility, items, isNewPatient } = req.body;
     
     let finalPatientId = patientId;
+    let resolvedPatientName = patientName || 'Walk-in Patient';
 
     await db.transaction(async (tx) => {
-      // 1. Resolve Patient (USING EXACT SCHEMA: `name`)
+      // 1. Resolve Patient
       if (isNewPatient) {
         const patientPayload: Record<string, any> = {
           tenantId,
-          name: patientName || 'Unknown Patient', 
+          name: resolvedPatientName, 
         };
 
         const [newPat] = await tx.insert(schema.patients).values(patientPayload as any).returning();
         finalPatientId = newPat.id;
+      } else if (patientId) {
+        // Fetch patient name if existing ID was provided
+        const patQuery = await tx.select().from(schema.patients).where(eq(schema.patients.id, Number(patientId)));
+        if (patQuery.length > 0) {
+          resolvedPatientName = (patQuery[0] as any).name || (patQuery[0] as any).fullName || resolvedPatientName;
+        }
       }
 
-      // 2. Create Prescription
+      // 2. Create Prescription matching exact database schema columns
       const [newRx] = await tx.insert(schema.prescriptions).values({
         tenantId,
+        branchId: Number(branchId),
         patientId: Number(finalPatientId),
+        patientName: resolvedPatientName,
         prescriberName,
         facility,
-        status: 'PENDING_VERIFICATION'
+        status: 'PENDING_VERIFICATION',
+        verificationStatus: 'PENDING',
+        dispensingStatus: 'PENDING'
       } as any).returning();
 
       // 3. Attach Items
@@ -103,7 +112,7 @@ export async function createPrescription(req: Request, res: Response) {
       // 4. Record Audit creation
       await recordAuditLog({
         tenantId,
-        branchId,
+        branchId: Number(branchId),
         userId: Number(userId),
         action: 'CREATE',
         recordType: 'PRESCRIPTION',
@@ -149,12 +158,12 @@ export async function dispensePrescription(req: Request, res: Response) {
       }
 
       await tx.update(schema.prescriptions)
-        .set({ status: 'DISPENSED' } as any)
+        .set({ status: 'DISPENSED', dispensingStatus: 'DISPENSED' } as any)
         .where(eq(schema.prescriptions.id, rxId));
 
       await recordAuditLog({
         tenantId,
-        branchId,
+        branchId: Number(branchId),
         userId: Number(userId),
         action: 'DISPENSE',
         recordType: 'PRESCRIPTION',
