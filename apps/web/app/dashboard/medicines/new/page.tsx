@@ -3,17 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Package, ImagePlus, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
+import { Package, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 
-const MEDICINE_CATEGORIES = [
-  'Analgesics', 'Antibiotics', 'Antimalarial', 'Antihistamines', 
-  'Antidiabetic', 'Gastrointestinal', 'Vitamins & Supplements', 
-  'Cardiovascular', 'Dermatological', 'Uncategorized'
-];
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+const MEDICINE_CATEGORIES = ['Analgesics', 'Antibiotics', 'Antimalarial', 'Antihistamines', 'Antidiabetic', 'Gastrointestinal', 'Vitamins & Supplements', 'Cardiovascular', 'Dermatological', 'Uncategorized'];
 
 export default function NewMedicinePage() {
   const router = useRouter();
-  
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   
@@ -27,16 +23,6 @@ export default function NewMedicinePage() {
     imageUrl: '',
   });
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string>('');
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setSelectedFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -48,36 +34,23 @@ export default function NewMedicinePage() {
     setError('');
 
     try {
-      // Using FormData to support file upload if selected, or falling back to auto-path
-      const data = new FormData();
-      data.append('name', formData.medicineName);
-      data.append('medicineName', formData.medicineName);
-      data.append('genericName', formData.genericName);
-      data.append('category', formData.category);
-      data.append('sellingPrice', formData.price);
-      data.append('price', formData.price);
-      data.append('stock', formData.stock || '0');
-      data.append('status', 'ACTIVE');
-      if (formData.sku) data.append('sku', formData.sku);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
 
-      if (selectedFile) {
-        data.append('file', selectedFile);
-      } else {
-        // Fallback auto-mapping to public folder asset
-        data.append('imageUrl', `/${formData.medicineName.trim()}.jpg`);
-      }
-
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines`, {
+      const response = await fetch(`${API_URL}/api/medicines`, {
         method: 'POST',
         headers: {
-          'x-tenant-id': '1'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(user.tenantId || '1'),
+          'x-branch-id': String(user.branchId || '1')
         },
-        body: data
+        body: JSON.stringify(formData)
       });
 
       if (!response.ok) {
         const resData = await response.json().catch(() => ({}));
-        throw new Error(resData.message || resData.error || 'Failed to add medicine');
+        throw new Error(resData.error || 'Failed to add medicine');
       }
 
       router.push('/dashboard/medicines');
@@ -91,12 +64,7 @@ export default function NewMedicinePage() {
   return (
     <div className="w-full min-h-[100dvh] bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-6">
-        
-        {/* Back Link */}
-        <Link 
-          href="/dashboard/medicines" 
-          className="inline-flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors"
-        >
+        <Link href="/dashboard/medicines" className="inline-flex items-center text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Catalog
         </Link>
 
@@ -114,134 +82,46 @@ export default function NewMedicinePage() {
           )}
 
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
-            
-            {/* Image Upload Section */}
-            <div>
-              <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image</label>
-              <div className="flex items-center gap-4">
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleFileChange} 
-                  disabled={saving} 
-                  className="hidden" 
-                  id="image-upload-new" 
-                />
-                <label 
-                  htmlFor="image-upload-new" 
-                  className="cursor-pointer flex items-center justify-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100 transition-all text-sm font-bold text-slate-700 shadow-sm"
-                >
-                  <ImagePlus className="h-5 w-5 text-slate-600 mr-2" /> Upload Image
-                </label>
-                {imagePreview ? (
-                  <img src={imagePreview} alt="Preview" className="h-14 w-14 object-cover rounded-xl shadow-sm border border-slate-200" />
-                ) : (
-                  <span className="text-xs text-slate-400 italic">Optional (auto-links by name if empty)</span>
-                )}
-              </div>
-            </div>
-
-            {/* Product Name */}
             <div>
               <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Name</label>
-              <input 
-                required 
-                type="text" 
-                name="medicineName"
-                value={formData.medicineName} 
-                onChange={handleChange} 
-                className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
-                placeholder="e.g., Panadol Advance" 
-              />
+              <input required type="text" name="medicineName" value={formData.medicineName} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none" placeholder="e.g., Panadol Advance" />
             </div>
 
-            {/* Generic Name */}
             <div>
               <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Generic Name</label>
-              <input 
-                type="text" 
-                name="genericName"
-                value={formData.genericName} 
-                onChange={handleChange} 
-                className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
-                placeholder="e.g., Paracetamol" 
-              />
+              <input type="text" name="genericName" value={formData.genericName} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none" placeholder="e.g., Paracetamol" />
             </div>
 
-            {/* Price & Stock Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Price (KES)</label>
-                <input 
-                  required 
-                  type="number" 
-                  step="0.01" 
-                  min="0"
-                  name="price"
-                  value={formData.price} 
-                  onChange={handleChange} 
-                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
-                  placeholder="0.00" 
-                />
+                <input required type="number" step="0.01" min="0" name="price" value={formData.price} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none" placeholder="0.00" />
               </div>
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Initial Stock</label>
-                <input 
-                  required 
-                  type="number" 
-                  min="0"
-                  name="stock"
-                  value={formData.stock} 
-                  onChange={handleChange} 
-                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm" 
-                  placeholder="0" 
-                />
+                <input required type="number" min="0" name="stock" value={formData.stock} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none" placeholder="0" />
               </div>
             </div>
 
-            {/* Category & SKU Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Category</label>
-                <select 
-                  name="category"
-                  value={formData.category} 
-                  onChange={handleChange} 
-                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm bg-white"
-                >
+                <select name="category" value={formData.category} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none bg-white">
                   {MEDICINE_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">SKU Code</label>
-                <input 
-                  type="text" 
-                  name="sku"
-                  value={formData.sku} 
-                  onChange={handleChange} 
-                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-mono" 
-                  placeholder="e.g., PAN-001" 
-                />
+                <input type="text" name="sku" value={formData.sku} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none font-mono" placeholder="e.g., PAN-001" />
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-4">
-              <Link 
-                href="/dashboard/medicines" 
-                className="w-full sm:w-auto px-6 py-3.5 text-center text-sm sm:text-base font-bold text-slate-700 hover:bg-slate-100 rounded-2xl transition-colors"
-              >
-                Cancel
-              </Link>
-              <button 
-                type="submit" 
-                disabled={saving} 
-                className="w-full sm:w-auto px-6 py-3.5 text-sm sm:text-base font-bold text-white bg-green-600 hover:bg-green-700 disabled:opacity-70 rounded-2xl flex items-center justify-center transition-colors shadow-md shadow-green-600/20"
-              >
+              <Link href="/dashboard/medicines" className="w-full sm:w-auto px-6 py-3.5 text-center text-sm font-bold text-slate-700 hover:bg-slate-100 rounded-2xl transition-colors">Cancel</Link>
+              <button type="submit" disabled={saving} className="w-full sm:w-auto px-6 py-3.5 text-sm font-bold text-white bg-green-600 hover:bg-green-700 disabled:opacity-70 rounded-2xl flex items-center justify-center transition-colors">
                 {saving ? <Loader2 className="animate-spin h-5 w-5 mr-2" /> : <CheckCircle2 className="mr-2 h-5 w-5" />} Save Product
               </button>
             </div>
-
           </form>
         </div>
       </div>
