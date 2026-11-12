@@ -29,6 +29,8 @@ import transferRoutes from './modules/inventory/transfers.routes';
 import procurementRoutes from './modules/inventory/procurement.routes';
 import notificationsRoutes from './modules/notifications/notifications.routes';
 import patientsRoutes from './modules/patients/patients.routes';
+import employeesRoutes from './modules/employees/employees.routes';
+
 dotenv.config();
 
 const app = express();
@@ -113,6 +115,7 @@ app.use('/api/inventory/transfers', requireEnterpriseContext, transferRoutes);
 app.use('/api/inventory/procurement', procurementRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
+app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

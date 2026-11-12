@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
+import { LogOut, ChevronLeft, ChevronRight, Users, UserCheck } from 'lucide-react';
 
 interface SidebarProps {
   mobileMenuOpen: boolean;
@@ -17,6 +17,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
   const pathname = usePathname();
   const router = useRouter();
   const [procurementOpen, setProcurementOpen] = useState(true);
+  const [staffManagementOpen, setStaffManagementOpen] = useState(true);
 
   const getIcon = (name: string) => {
     switch (name) {
@@ -34,6 +35,7 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
       case 'Goods Inward (GRN)': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>;
       case 'Supplier Invoices': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>;
       case 'Supplier Returns': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 15v-1a4 4 0 00-4-4H8m0 0l3 3m-3-3l3-3m9 14V5a2 2 0 00-2-2H6a2 2 0 00-2 2v16l4-2 4 2 4-2 4 2z" /></svg>;
+      case 'Employee Directory & Roster': return <Users className="w-5 h-5 shrink-0" />;
       default: return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
     }
   };
@@ -44,10 +46,12 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
       case 'POS': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>;
       case 'Medicines': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>;
       case 'Inventory & Procurement': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>;
+      case 'Patients': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>;
       case 'Prescriptions': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>;
       case 'Purchasing': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>;
       case 'Insurance': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>;
       case 'Shifts': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
+      case 'Staff & Shift Management': return <UserCheck className="w-5 h-5 shrink-0" />;
       case 'Staff & HRM': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>;
       case 'Reports': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>;
       case 'Analytics': return <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg>;
@@ -87,10 +91,19 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
         { name: 'Supplier Returns', href: '/dashboard/inventory/procurement/returns' },
       ]
     },
+    { name: 'Patients', href: '/dashboard/patients' },
     { name: 'Prescriptions', href: '/dashboard/prescriptions' },
     { name: 'Purchasing', href: '/dashboard/purchasing' },
     { name: 'Insurance', href: '/dashboard/insurance' },
     { name: 'Shifts', href: '/dashboard/shifts' },
+    { 
+      name: 'Staff & Shift Management', 
+      href: '/dashboard/staff/employees',
+      sectionHeader: 'HUMAN CAPITAL & SYSTEM SETTINGS',
+      subItems: [
+        { name: 'Employee Directory & Roster', href: '/dashboard/staff/employees' },
+      ]
+    },
     { name: 'Staff & HRM', href: '/dashboard/hrm' },
     { name: 'Reports', href: '/dashboard/reports' },
     { name: 'Analytics', href: '/dashboard/analytics' },
@@ -119,7 +132,8 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
         'Compliance', 
         'Settings', 
         'Payments & Treasury',
-        'Prescriptions' // Blocked from clinical verification
+        'Prescriptions',
+        'Staff & Shift Management'
       ];
       return !hiddenForCashier.includes(item.name);
     }
@@ -186,58 +200,96 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
         {navItems.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(`${item.href}`));
           const isProcurementGroup = item.name === 'Inventory & Procurement';
+          const isStaffGroup = item.name === 'Staff & Shift Management';
 
           return (
-            <div key={item.name} className="relative group">
-              <Link
-                href={item.href}
-                onClick={(e) => {
-                  if (isProcurementGroup) {
-                    e.preventDefault();
-                    if (isCollapsed) setIsCollapsed(false); 
-                    setProcurementOpen(!procurementOpen);
-                  } else {
-                    setMobileMenuOpen(false);
-                  }
-                }}
-                className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
-                  isActive || (isProcurementGroup && pathname?.startsWith('/dashboard/inventory'))
-                    ? 'bg-blue-600 text-white shadow-md font-bold'
-                    : 'text-gray-300 hover:bg-white/10 hover:text-white'
-                } ${isCollapsed ? 'justify-center' : 'justify-between'}`}
-                title={isCollapsed ? item.name : undefined}
-              >
-                <div className="flex items-center">
-                  {getMainIcon(item.name)}
-                  {!isCollapsed && <span className="ml-3 whitespace-nowrap">{item.name}</span>}
-                </div>
-                
-                {!isCollapsed && item.subItems && (
-                  <span className="text-[10px] text-gray-400">{procurementOpen ? '▼' : '▶'}</span>
-                )}
-              </Link>
-
-              {/* Sub-Items Menu */}
-              {!isCollapsed && isProcurementGroup && item.subItems && procurementOpen && (
-                <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
-                  {item.subItems.map((sub) => {
-                    const isSubActive = pathname === sub.href;
-                    return (
-                      <Link
-                        key={sub.name}
-                        href={sub.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors ${
-                          isSubActive ? 'bg-blue-500/20 text-blue-400 font-bold shadow-sm' : 'text-gray-300 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        {getIcon(sub.name)}
-                        {sub.name}
-                      </Link>
-                    );
-                  })}
+            <div key={item.name}>
+              {/* Optional Section Header */}
+              {!isCollapsed && item.sectionHeader && (
+                <div className="pt-5 pb-2 px-3 text-[11px] font-bold text-[#8BCBF0] tracking-wider uppercase">
+                  {item.sectionHeader}
                 </div>
               )}
+
+              <div className="relative group">
+                <Link
+                  href={item.href}
+                  onClick={(e) => {
+                    if (isProcurementGroup) {
+                      e.preventDefault();
+                      if (isCollapsed) setIsCollapsed(false); 
+                      setProcurementOpen(!procurementOpen);
+                    } else if (isStaffGroup) {
+                      e.preventDefault();
+                      if (isCollapsed) setIsCollapsed(false);
+                      setStaffManagementOpen(!staffManagementOpen);
+                    } else {
+                      setMobileMenuOpen(false);
+                    }
+                  }}
+                  className={`flex items-center px-3 py-3 rounded-lg text-sm font-medium transition-colors ${
+                    isActive || (isProcurementGroup && pathname?.startsWith('/dashboard/inventory')) || (isStaffGroup && pathname?.startsWith('/dashboard/staff'))
+                      ? 'bg-blue-600 text-white shadow-md font-bold'
+                      : 'text-gray-300 hover:bg-white/10 hover:text-white'
+                  } ${isCollapsed ? 'justify-center' : 'justify-between'}`}
+                  title={isCollapsed ? item.name : undefined}
+                >
+                  <div className="flex items-center">
+                    {getMainIcon(item.name)}
+                    {!isCollapsed && <span className="ml-3 whitespace-nowrap">{item.name}</span>}
+                  </div>
+                  
+                  {!isCollapsed && item.subItems && (
+                    <span className="text-[10px] text-gray-400">
+                      {isProcurementGroup ? (procurementOpen ? '▼' : '▶') : isStaffGroup ? (staffManagementOpen ? '▼' : '▶') : ''}
+                    </span>
+                  )}
+                </Link>
+
+                {/* Sub-Items Menu for Procurement */}
+                {!isCollapsed && isProcurementGroup && item.subItems && procurementOpen && (
+                  <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
+                    {item.subItems.map((sub) => {
+                      const isSubActive = pathname === sub.href;
+                      return (
+                        <Link
+                          key={sub.name}
+                          href={sub.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors ${
+                            isSubActive ? 'bg-blue-500/20 text-blue-400 font-bold shadow-sm' : 'text-gray-300 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          {getIcon(sub.name)}
+                          {sub.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Sub-Items Menu for Staff & Shift Management */}
+                {!isCollapsed && isStaffGroup && item.subItems && staffManagementOpen && (
+                  <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
+                    {item.subItems.map((sub) => {
+                      const isSubActive = pathname === sub.href;
+                      return (
+                        <Link
+                          key={sub.name}
+                          href={sub.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors ${
+                            isSubActive ? 'bg-blue-500/20 text-blue-400 font-bold shadow-sm' : 'text-gray-300 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          {getIcon(sub.name)}
+                          {sub.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}

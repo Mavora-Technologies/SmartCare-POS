@@ -35,13 +35,38 @@ export const terminals = pgTable('terminals', {
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id), // Made optional to fix DB push
+  branchId: integer('branch_id').references(() => branches.id),
   firstName: varchar('first_name', { length: 255 }).notNull(),
   lastName: varchar('last_name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).unique().notNull(),
   passwordHash: varchar('password_hash', { length: 255 }).notNull(),
   role: varchar('role', { length: 50 }).notNull().default('cashier'),
   createdAt: timestamp('created_at').defaultNow(),
+});
+
+// Staff & Employees Module Schema
+export const employees = pgTable('employees', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  employeeIdentifier: varchar('employee_identifier', { length: 50 }).notNull(),
+  firstName: varchar('first_name', { length: 100 }).notNull(),
+  lastName: varchar('last_name', { length: 100 }).notNull(),
+  email: varchar('email', { length: 255 }).notNull(),
+  phone: varchar('phone', { length: 50 }),
+  jobTitle: varchar('job_title', { length: 100 }),
+  department: varchar('department', { length: 100 }),
+  employmentType: varchar('employment_type', { length: 50 }).default('FULL_TIME'),
+  systemRole: varchar('system_role', { length: 100 }).default('CASHIER'),
+  status: varchar('status', { length: 50 }).default('ACTIVE'),
+  shiftStatus: varchar('shift_status', { length: 50 }).default('OFF_SHIFT'),
+  posPinHash: varchar('pos_pin_hash', { length: 255 }),
+  professionalRegistrationNumber: varchar('professional_registration_number', { length: 100 }),
+  startDate: date('start_date'),
+  emergencyContact: varchar('emergency_contact', { length: 255 }),
+  suspensionReason: text('suspension_reason'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
 });
 
 // 2. Catalog & Pricing
@@ -272,7 +297,7 @@ export const insuranceClaims = pgTable('insurance_claims', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
-  saleId: integer('sale_id').references(() => sales.id), // Optional for standalone claims
+  saleId: integer('sale_id').references(() => sales.id),
   providerId: integer('provider_id').references(() => insuranceProviders.id).notNull(),
   patientId: integer('patient_id').references(() => patients.id).notNull(),
   policyNumber: varchar('policy_number', { length: 100 }).notNull(),
