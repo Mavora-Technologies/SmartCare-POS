@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import * as schema from '../../db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { recordAuditLog } from '../../utils/audit.logger';
 
 export async function getRoles(req: Request, res: Response) {
@@ -18,7 +18,7 @@ export async function getRoles(req: Request, res: Response) {
 
     const rolesWithPermissions = tenantRoles.map(role => ({
       ...role,
-      permissions: allPermissions.filter(p => p.roleId === role.id)
+      permissions: allPermissions.filter((p: any) => p.roleId === role.id)
     }));
 
     return res.json(rolesWithPermissions);
@@ -36,33 +36,35 @@ export async function createRole(req: Request, res: Response) {
 
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized tenant context' });
 
-    const { roleName, description, permissions } = req.body;
-    if (!roleName) return res.status(400).json({ error: 'Role name is required.' });
+    const { roleName, roleSlug, description, selectedPermissions } = req.body;
+    if (!roleName || !roleSlug) {
+      return res.status(400).json({ error: 'Role title and system identifier slug are required.' });
+    }
 
     let newRole: any;
 
     await db.transaction(async (tx) => {
+      // Cast values as any to bypass stale generated client type caches if needed
       const [roleInsert] = await tx.insert(schema.roles).values({
         tenantId,
         roleName,
+        roleSlug: roleSlug.toUpperCase().trim(),
         description: description || '',
         isActive: true
-      }).returning();
+      } as any).returning();
 
       newRole = roleInsert;
 
-      if (permissions && Array.isArray(permissions)) {
-        const permValues = permissions.map((p: any) => ({
+      if (selectedPermissions && Array.isArray(selectedPermissions)) {
+        const permValues = selectedPermissions.map((key: string) => ({
           roleId: newRole.id,
-          moduleName: p.moduleName,
-          canCreate: !!p.canCreate,
-          canRead: !!p.canRead,
-          canUpdate: !!p.canUpdate,
-          canDelete: !!p.canDelete,
-          canApprove: !!p.canApprove,
-          canExport: !!p.canExport,
+          permissionKey: key,
+          isEnabled: true,
         }));
-        await tx.insert(schema.rolePermissions).values(permValues);
+        
+        if (permValues.length > 0) {
+          await tx.insert(schema.rolePermissions).values(permValues as any);
+        }
       }
 
       await recordAuditLog({
@@ -72,14 +74,14 @@ export async function createRole(req: Request, res: Response) {
         action: 'CREATE',
         recordType: 'ROLE_RBAC',
         recordId: newRole.id,
-        details: { roleName }
+        details: { roleName, roleSlug }
       } as any);
     });
 
     return res.status(201).json({ success: true, role: newRole });
   } catch (error: any) {
     console.error('CREATE ROLE ERROR:', error);
-    return res.status(500).json({ error: 'Failed to create role.' });
+    return res.status(500).json({ error: 'Failed to provision security profile.' });
   }
 }
 
@@ -93,28 +95,25 @@ export async function updateRole(req: Request, res: Response) {
 
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized tenant context' });
 
-    const { roleName, description, permissions } = req.body;
+    const { roleName, roleSlug, description, selectedPermissions } = req.body;
 
     await db.transaction(async (tx) => {
       await tx.update(schema.roles)
-        .set({ roleName, description } as any)
-        .where(and(eq(schema.roles.id, roleId), eq(schema.roles.tenantId, tenantId)));
+        .set({ roleName, roleSlug, description } as any)
+        .where(eq(schema.roles.id, roleId));
 
-      // Refresh permissions matrix
       await tx.delete(schema.rolePermissions).where(eq(schema.rolePermissions.roleId, roleId));
 
-      if (permissions && Array.isArray(permissions)) {
-        const permValues = permissions.map((p: any) => ({
+      if (selectedPermissions && Array.isArray(selectedPermissions)) {
+        const permValues = selectedPermissions.map((key: string) => ({
           roleId,
-          moduleName: p.moduleName,
-          canCreate: !!p.canCreate,
-          canRead: !!p.canRead,
-          canUpdate: !!p.canUpdate,
-          canDelete: !!p.canDelete,
-          canApprove: !!p.canApprove,
-          canExport: !!p.canExport,
+          permissionKey: key,
+          isEnabled: true,
         }));
-        await tx.insert(schema.rolePermissions).values(permValues);
+
+        if (permValues.length > 0) {
+          await tx.insert(schema.rolePermissions).values(permValues as any);
+        }
       }
 
       await recordAuditLog({
@@ -124,7 +123,7 @@ export async function updateRole(req: Request, res: Response) {
         action: 'UPDATE',
         recordType: 'ROLE_RBAC',
         recordId: roleId,
-        details: { roleName, action: 'Updated role permissions matrix' }
+        details: { roleName, action: 'Updated custom role permissions matrix' }
       } as any);
     });
 
