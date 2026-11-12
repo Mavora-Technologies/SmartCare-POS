@@ -58,8 +58,8 @@ export default function AuditPage(): JSX.Element {
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Audit Logs & Trails</h1>
-          <p className="text-gray-500 text-sm mt-1">Dynamically track system activity, multi-user actions, and database modifications across branches.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Database Audit Logs & Trails</h1>
+          <p className="text-gray-500 text-sm mt-1">Automatic, database-level tracking capturing absolute every change across tables.</p>
         </div>
         <div className="flex items-center gap-3">
           <button 
@@ -79,34 +79,32 @@ export default function AuditPage(): JSX.Element {
 
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="w-full overflow-x-auto">
-          <table className="min-w-[850px] w-full divide-y divide-gray-100 text-left">
+          <table className="min-w-[950px] w-full divide-y divide-gray-100 text-left">
             <thead className="bg-gray-50/80">
               <tr>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Timestamp</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">User ID</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Record Type</th>
+                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Database Table</th>
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Record ID</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Change Details</th>
+                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Row State Snapshot / Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center text-gray-400 font-bold animate-pulse">Loading secure audit trails...</td>
+                  <td colSpan={5} className="px-6 py-16 text-center text-gray-400 font-bold animate-pulse">Loading database audit trails...</td>
                 </tr>
               ) : safeLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-20 text-center text-gray-500">
                     <span className="text-4xl opacity-50 block mb-2">📋</span>
-                    <h3 className="font-bold text-gray-900">No database audit trails recorded yet</h3>
-                    <p className="text-xs text-gray-400 mt-1">Actions performed across POS sales, inventory updates, and prescriptions will appear here automatically.</p>
+                    <h3 className="font-bold text-gray-900">No database activity recorded yet</h3>
+                    <p className="text-xs text-gray-400 mt-1">Any inserts, updates, or deletes on medicines, sales, users, or inventory will be logged here automatically.</p>
                   </td>
                 </tr>
               ) : (
                 safeLogs.map((log) => {
                   const date = log.createdAt || log.created_at;
-                  const userId = log.userId || log.user_id;
                   const recordType = log.recordType || log.record_type;
                   const recordId = log.recordId || log.record_id;
 
@@ -115,29 +113,25 @@ export default function AuditPage(): JSX.Element {
                   if (action === 'CREATE') badgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
                   if (action === 'UPDATE') badgeClass = "bg-blue-50 text-blue-700 border border-blue-200";
                   if (action === 'DELETE') badgeClass = "bg-red-50 text-red-700 border border-red-200";
-                  if (action === 'DISPENSE') badgeClass = "bg-purple-50 text-purple-700 border border-purple-200";
 
                   return (
                     <tr key={log.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4 text-gray-600 font-medium whitespace-nowrap">
                         {date ? new Date(date).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' }) : '-'}
                       </td>
-                      <td className="px-6 py-4 font-bold text-gray-900 whitespace-nowrap">
-                        User #{userId || 'System'}
-                      </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`px-3 py-1 inline-flex text-xs font-bold rounded-full ${badgeClass}`}>
                           {action}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-gray-700 font-semibold whitespace-nowrap">
-                        {recordType ? recordType.replace(/_/g, ' ') : '-'}
+                      <td className="px-6 py-4 text-gray-900 font-bold uppercase tracking-wide whitespace-nowrap">
+                        {recordType || '-'}
                       </td>
                       <td className="px-6 py-4 font-mono text-gray-500 whitespace-nowrap">
                         #{recordId || 'N/A'}
                       </td>
-                      <td className="px-6 py-4 text-xs text-gray-500 font-mono truncate max-w-xs">
-                        {log.details ? JSON.stringify(log.details) : 'Standard transaction commit'}
+                      <td className="px-6 py-4 text-xs text-gray-600 font-mono max-w-md truncate">
+                        {log.details ? JSON.stringify(log.details) : 'No payload snapshot'}
                       </td>
                     </tr>
                   );
