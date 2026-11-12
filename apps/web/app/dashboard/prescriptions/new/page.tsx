@@ -3,8 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
-
+const API_URL = 'https://smartcare-flame-seven.vercel.app';
 interface Patient {
   id: number;
   firstName?: string;
