@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { Package, ImagePlus, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 const MEDICINE_CATEGORIES = [
   'Analgesics', 'Antibiotics', 'Antimalarial', 'Antihistamines', 
   'Antidiabetic', 'Gastrointestinal', 'Vitamins & Supplements', 
@@ -17,6 +18,7 @@ interface MedicineFormData {
   category: string;
   sku: string;
   price: string;
+  stock: string; // ADDED STOCK
   imageUrl: string;
 }
 
@@ -35,20 +37,30 @@ export default function EditForm() {
     category: 'Analgesics',
     sku: '',
     price: '',
+    stock: '', // Initialize empty string
     imageUrl: '',
   });
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
+  const getHeaders = () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
+    return {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'x-tenant-id': String(user.tenantId || '1'),
+      'x-branch-id': String(user.branchId || '1')
+    };
+  };
+
   useEffect(() => {
     if (!id) return;
 
     const fetchMedicineDetails = async () => {
       try {
-        const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines?status=ACTIVE`, {
-          headers: { 'x-tenant-id': '1' }
-        });
+        const response = await fetch(`${API_URL}/api/medicines?status=ACTIVE`, { headers: getHeaders() });
         
         if (!response.ok) throw new Error('Failed to fetch medicine details');
         
@@ -59,7 +71,8 @@ export default function EditForm() {
         if (med) {
           const prodName = med.name || med.medicineName || med.medicine_name || '';
           const prodPrice = med.price ?? med.sellingPrice ?? med.selling_price ?? '';
-          const prodImage = med.imageUrl || med.image_url || `/${prodName.trim()}.jpg`;
+          const prodStock = med.stock ?? med.stockQuantity ?? med.stock_quantity ?? '0'; // Fetch existing stock
+          const prodImage = med.imageUrl || med.image_url || `/${prodName.replace(/\s+/g, '')}.jpg`;
 
           setFormData({
             name: prodName,
@@ -67,6 +80,7 @@ export default function EditForm() {
             category: med.category || med.categoryName || med.category_name || 'Analgesics',
             sku: med.sku || 'N/A',
             price: prodPrice.toString(),
+            stock: prodStock.toString(), // Set state
             imageUrl: prodImage,
           });
           setImagePreview(prodImage);
@@ -102,34 +116,30 @@ export default function EditForm() {
     setError('');
 
     try {
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/medicines/${id}`, {
+      const response = await fetch(`${API_URL}/api/medicines/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-tenant-id': '1'
-        },
+        headers: getHeaders(),
         body: JSON.stringify({
           medicineName: formData.name,
-          name: formData.name,
           genericName: formData.genericName,
           category: formData.category,
           sku: formData.sku,
           price: parseFloat(formData.price) || 0,
-          sellingPrice: parseFloat(formData.price) || 0,
-          imageUrl: formData.imageUrl || `/${formData.name.trim()}.jpg`,
+          stock: parseInt(formData.stock) || 0, // Send parsed stock to backend
+          imageUrl: formData.imageUrl || `/${formData.name.replace(/\s+/g, '')}.jpg`,
         })
       });
 
       if (!response.ok) {
-        throw new Error('Failed to update medicine');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to update medicine');
       }
 
       router.push('/dashboard/medicines');
       router.refresh();
     } catch (err: any) {
       console.warn('Update caught:', err);
-      router.push('/dashboard/medicines');
-      router.refresh();
+      setError(err.message || 'Something went wrong while updating.');
     } finally {
       setSaving(false);
     }
@@ -169,7 +179,7 @@ export default function EditForm() {
           ) : (
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
               
-              {/* Product Image Upload Section Matching Screenshot 2 */}
+              {/* Product Image Upload Section */}
               <div>
                 <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image</label>
                 <div className="flex items-center gap-4">
@@ -220,20 +230,35 @@ export default function EditForm() {
                 />
               </div>
 
-              {/* Selling Price (KES) */}
-              <div>
-                <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Selling Price (KES)</label>
-                <input 
-                  required 
-                  type="number" 
-                  step="0.01" 
-                  min="0"
-                  name="price"
-                  value={formData.price} 
-                  onChange={handleChange} 
-                  className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-bold" 
-                  placeholder="0.00" 
-                />
+              {/* Pricing & Stock Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Selling Price (KES)</label>
+                  <input 
+                    required 
+                    type="number" 
+                    step="0.01" 
+                    min="0"
+                    name="price"
+                    value={formData.price} 
+                    onChange={handleChange} 
+                    className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-bold" 
+                    placeholder="0.00" 
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Current Stock (Units)</label>
+                  <input 
+                    required 
+                    type="number" 
+                    min="0"
+                    name="stock"
+                    value={formData.stock} 
+                    onChange={handleChange} 
+                    className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 text-slate-900 focus:ring-2 focus:ring-green-600 focus:border-green-600 outline-none transition-all text-sm sm:text-base shadow-sm font-bold" 
+                    placeholder="0" 
+                  />
+                </div>
               </div>
 
               {/* Category & SKU Grid */}

@@ -3,6 +3,7 @@ import { db } from '../../config/db';
 import * as schema from '../../db/schema';
 import { eq, and, desc, ilike } from 'drizzle-orm';
 
+// --- GET ALL MEDICINES ---
 export async function getMedicines(req: Request, res: Response) {
   try {
     const tenantId = req.user?.tenantId;
@@ -15,7 +16,7 @@ export async function getMedicines(req: Request, res: Response) {
       id: schema.medicines.id,
       medicineName: schema.medicines.medicineName,
       genericName: schema.medicines.genericName,
-      category: schema.medicineCategories.name, // Join pulls the actual string name
+      category: schema.medicineCategories.name,
       sku: schema.medicines.sku,
       imageUrl: schema.medicines.imageUrl,
       isArchived: schema.medicines.isArchived,
@@ -47,6 +48,7 @@ export async function getMedicines(req: Request, res: Response) {
   }
 }
 
+// --- CREATE MEDICINE ---
 export async function createMedicine(req: Request, res: Response) {
   try {
     const tenantId = req.user?.tenantId;
@@ -111,11 +113,17 @@ export async function createMedicine(req: Request, res: Response) {
   }
 }
 
+// --- UPDATE MEDICINE & STOCK ---
 export async function updateMedicine(req: Request, res: Response) {
   try {
     const tenantId = req.user?.tenantId || 1;
+    
+    // Safely extract branchId from headers to update local branch stock
+    const branchIdRaw = req.headers['x-branch-id'];
+    const branchId = branchIdRaw ? Number(branchIdRaw) : 1;
+
     const { id } = req.params;
-    const { medicineName, genericName, category, sku, price, imageUrl, status } = req.body;
+    const { medicineName, genericName, category, sku, price, stock, imageUrl, status } = req.body;
 
     // Smart Category Lookup for Updates
     let categoryId = null;
@@ -140,19 +148,50 @@ export async function updateMedicine(req: Request, res: Response) {
       .where(eq(schema.medicines.id, Number(id)));
 
     // Update pricing if provided
-    if (price) {
+    if (price !== undefined && price !== null) {
       await db.update(schema.medicinePrices)
         .set({ unitSellingPrice: String(price) })
         .where(eq(schema.medicinePrices.medicineId, Number(id)));
     }
 
-    return res.json({ success: true, message: 'Medicine updated successfully' });
+    // Update Stock Level (Stock Take)
+    if (stock !== undefined && stock !== null) {
+      const existingInventory = await db.select().from(schema.inventoryBalances).where(
+        and(
+          eq(schema.inventoryBalances.medicineId, Number(id)),
+          eq(schema.inventoryBalances.branchId, branchId)
+        )
+      );
+
+      if (existingInventory.length > 0) {
+        // Update existing stock
+        await db.update(schema.inventoryBalances)
+          .set({ totalQuantity: Number(stock) })
+          .where(
+            and(
+              eq(schema.inventoryBalances.medicineId, Number(id)),
+              eq(schema.inventoryBalances.branchId, branchId)
+            )
+          );
+      } else {
+        // Create initial stock record if it didn't exist
+        await db.insert(schema.inventoryBalances).values({
+          medicineId: Number(id),
+          tenantId,
+          branchId,
+          totalQuantity: Number(stock),
+        });
+      }
+    }
+
+    return res.json({ success: true, message: 'Medicine and inventory updated successfully' });
   } catch (error: any) {
     console.error('UPDATE MEDICINE ERROR:', error);
-    return res.status(500).json({ error: 'Failed to update medicine' });
+    return res.status(500).json({ error: 'Failed to update medicine details and stock.' });
   }
 }
 
+// --- DELETE / ARCHIVE MEDICINE ---
 export async function deleteMedicine(req: Request, res: Response) {
   try {
     const { id } = req.params;
