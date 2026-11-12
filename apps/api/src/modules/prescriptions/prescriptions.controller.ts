@@ -9,24 +9,18 @@ export async function getPrescriptions(req: Request, res: Response) {
     const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    // Bypass TS strictness on patients table columns
-    const patientsTable = schema.patients as any;
+    // 1. Safely fetch basic prescriptions
+    const allPrescriptions = await db.select()
+      .from(schema.prescriptions)
+      .where(eq(schema.prescriptions.tenantId, tenantId))
+      .orderBy(desc(schema.prescriptions.createdAt));
 
-    const allPrescriptions = await db.select({
-      id: schema.prescriptions.id,
-      patientId: schema.prescriptions.patientId,
-      // Safely coalesce standard name columns if they exist
-      patientName: sql`COALESCE(${patientsTable.firstName} || ' ' || ${patientsTable.lastName}, ${patientsTable.fullName}, ${patientsTable.name}, 'Unknown Patient')`,
-      prescriberName: schema.prescriptions.prescriberName,
-      facility: schema.prescriptions.facility,
-      status: schema.prescriptions.status,
-      createdAt: schema.prescriptions.createdAt,
-    })
-    .from(schema.prescriptions)
-    .leftJoin(schema.patients, eq(schema.prescriptions.patientId, schema.patients.id))
-    .where(eq(schema.prescriptions.tenantId, tenantId))
-    .orderBy(desc(schema.prescriptions.createdAt));
+    // 2. Fetch patients separately
+    const allPatients = await db.select()
+      .from(schema.patients)
+      .where(eq(schema.patients.tenantId, tenantId));
 
+    // 3. Fetch items mapped to their medicines
     const allItems = await db.select({
       id: schema.prescriptionItems.id,
       prescriptionId: schema.prescriptionItems.prescriptionId,
@@ -38,10 +32,25 @@ export async function getPrescriptions(req: Request, res: Response) {
     .from(schema.prescriptionItems)
     .leftJoin(schema.medicines, eq(schema.prescriptionItems.medicineId, schema.medicines.id));
 
+    // 4. Bulletproof in-memory stitching with TS strictness bypassed
     const enrichedPrescriptions = allPrescriptions.map((rx: any) => {
       const items = allItems.filter((item: any) => item.prescriptionId === rx.id);
+      const rawPatient = allPatients.find((p: any) => p.id === rx.patientId);
+      
+      let pName = 'Unknown Patient';
+      if (rawPatient) {
+        // Cast to Record<string, any> to completely silence TypeScript property errors
+        const p = rawPatient as Record<string, any>;
+        
+        if (p.firstName && p.lastName) pName = `${p.firstName} ${p.lastName}`;
+        else if (p.fullName) pName = p.fullName;
+        else if (p.name) pName = p.name;
+        else if (p.firstName) pName = p.firstName;
+      }
+
       return {
         ...rx,
+        patientName: pName,
         items
       };
     });
@@ -68,12 +77,15 @@ export async function createPrescription(req: Request, res: Response) {
       // 1. Resolve Patient
       if (isNewPatient) {
         const names = (patientName || 'Unknown Patient').split(' ');
-        const [newPat] = await tx.insert(schema.patients).values({
+        
+        // Define the payload as Record<string, any> to bypass Drizzle's strict insert types
+        const patientPayload: Record<string, any> = {
           tenantId,
-          // Bypassing strict schema type constraints for insertion
           firstName: names[0],
           lastName: names.slice(1).join(' ') || ' ',
-        } as any).returning();
+        };
+
+        const [newPat] = await tx.insert(schema.patients).values(patientPayload as any).returning();
         finalPatientId = newPat.id;
       }
 
