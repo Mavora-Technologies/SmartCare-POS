@@ -3,11 +3,15 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-const API_URL = 'https://smartcare-flame-seven.vercel.app';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface Patient {
   id: number;
+  name?: string;
+  fullName?: string;
   firstName?: string;
   lastName?: string;
+  phone?: string;
 }
 
 interface Medicine {
@@ -95,7 +99,6 @@ export default function NewPrescriptionPage() {
         body: JSON.stringify(payload),
       });
 
-      // Safe HTML-crash prevention
       if (!response.ok) {
         const text = await response.text();
         let errorMessage = 'Failed to capture prescription';
@@ -103,7 +106,7 @@ export default function NewPrescriptionPage() {
           const errObj = JSON.parse(text);
           errorMessage = errObj.error || errorMessage;
         } catch {
-          errorMessage = `Server returned an error (${response.status}). Ensure backend is deployed.`;
+          errorMessage = `Server returned an error (${response.status}).`;
         }
         throw new Error(errorMessage);
       }
@@ -127,7 +130,8 @@ export default function NewPrescriptionPage() {
         setIsNewPatient(false);
         const selected = patients.find(p => String(p.id) === value);
         if (selected) {
-          setFormData({ ...formData, patientId: String(selected.id), patientName: `${selected.firstName} ${selected.lastName}` });
+          const resolvedName = selected.name || selected.fullName || `${selected.firstName || ''} ${selected.lastName || ''}`.trim() || 'Patient';
+          setFormData({ ...formData, patientId: String(selected.id), patientName: resolvedName });
         }
       }
     } else {
@@ -147,7 +151,7 @@ export default function NewPrescriptionPage() {
           
           <div className="md:col-span-2">
             <div className="flex justify-between items-center mb-2">
-              <label className="block text-xs font-bold text-gray-700 uppercase">Patient *</label>
+              <label className="block text-xs font-bold text-gray-700 uppercase">Patient / Customer *</label>
               <button type="button" onClick={() => setIsNewPatient(!isNewPatient)} className="text-xs font-bold text-[#366498] hover:underline">
                 {isNewPatient ? '← Pick Existing Patient' : '+ Add New Patient'}
               </button>
@@ -155,10 +159,15 @@ export default function NewPrescriptionPage() {
 
             {!isNewPatient ? (
               <select name="patientSelect" onChange={handleChange} required className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
-                <option value="">-- Select Existing Patient --</option>
-                {patients.map(p => (
-                  <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
-                ))}
+                <option value="">-- Select Existing Patient or Customer --</option>
+                {patients.map(p => {
+                  const displayName = p.name || p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || `Patient #${p.id}`;
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {displayName} {p.phone ? `(${p.phone})` : ''}
+                    </option>
+                  );
+                })}
               </select>
             ) : (
               <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200">
