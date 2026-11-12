@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Package, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
+import { Package, ImagePlus, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 const MEDICINE_CATEGORIES = ['Analgesics', 'Antibiotics', 'Antimalarial', 'Antihistamines', 'Antidiabetic', 'Gastrointestinal', 'Vitamins & Supplements', 'Cardiovascular', 'Dermatological', 'Uncategorized'];
@@ -23,6 +23,16 @@ export default function NewMedicinePage() {
     imageUrl: '',
   });
 
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -37,6 +47,8 @@ export default function NewMedicinePage() {
       const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
       const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
 
+      const computedImageUrl = formData.imageUrl || (formData.medicineName ? `/${formData.medicineName.replace(/\s+/g, '')}.jpg` : '');
+
       const response = await fetch(`${API_URL}/api/medicines`, {
         method: 'POST',
         headers: {
@@ -45,7 +57,10 @@ export default function NewMedicinePage() {
           'x-tenant-id': String(user.tenantId || '1'),
           'x-branch-id': String(user.branchId || '1')
         },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          imageUrl: computedImageUrl
+        })
       });
 
       if (!response.ok) {
@@ -82,6 +97,33 @@ export default function NewMedicinePage() {
           )}
 
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
+            
+            {/* Product Image Upload Section Added */}
+            <div>
+              <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Image</label>
+              <div className="flex items-center gap-4">
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleFileChange} 
+                  disabled={saving} 
+                  className="hidden" 
+                  id="image-upload-new" 
+                />
+                <label 
+                  htmlFor="image-upload-new" 
+                  className="cursor-pointer flex items-center justify-center px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl hover:bg-slate-100 transition-all text-sm font-bold text-slate-700 shadow-sm"
+                >
+                  <ImagePlus className="h-5 w-5 text-slate-600 mr-2" /> Upload Image
+                </label>
+                {imagePreview ? (
+                  <img src={imagePreview} alt="Preview" className="h-14 w-14 object-cover rounded-xl shadow-sm border border-slate-200" />
+                ) : (
+                  <span className="text-xs text-slate-400 italic">Optional (auto-links by name if empty)</span>
+                )}
+              </div>
+            </div>
+
             <div>
               <label className="block text-sm sm:text-base font-bold text-slate-700 mb-2">Product Name</label>
               <input required type="text" name="medicineName" value={formData.medicineName} onChange={handleChange} className="w-full rounded-2xl border border-slate-200 py-3.5 px-4 focus:ring-2 focus:ring-green-600 outline-none" placeholder="e.g., Panadol Advance" />
