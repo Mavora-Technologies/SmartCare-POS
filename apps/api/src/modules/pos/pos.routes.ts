@@ -3,15 +3,17 @@ import { db } from '../../config/db';
 import * as schema from '../../db/schema';
 import { sql } from 'drizzle-orm';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac'; 
+import { recordAuditLog } from '../../utils/audit.logger'; // AUDIT LOGGER INCLUDED
 
 const router = Router();
 
 router.post('/sales', requireEnterpriseContext, async (req: Request, res: Response) => {
   const { receiptNumber, paymentMethod, items, isRefund } = req.body;
   
+  // 1. DYNAMIC SESSION EXTRACTION
   const tenantId = req.user?.tenantId;
   const branchId = req.user?.branchId || 1;
-  const cashierId = req.user?.userId;
+  const cashierId = req.user?.userId || 1;
   const terminalId = req.user?.terminalId || 1;
 
   if (!tenantId || !cashierId) {
@@ -23,12 +25,13 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
   }
 
   try {
+    // 2. SECURE TRANSACTION INSERTS
     await db.transaction(async (tx) => {
       
       let calculatedSubtotal = 0;
       const validatedItems = [];
 
-      // 1. Authoritative Backend Validation & Row Locking
+      // Authoritative Backend Validation & Row Locking
       for (const item of items) {
         if (!item.medicineId || !item.batchId || !item.quantity) {
           throw new Error('Invalid cart item structure.');
@@ -75,14 +78,14 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         });
       }
 
-      // 2. Calculate Final Totals
+      // Calculate Final Totals
       const taxRate = 0.16;
       const levyRate = 0.02;
       const combinedRate = taxRate + levyRate;
       const taxableBaseNet = calculatedSubtotal / (1 + combinedRate);
       const calculatedTax = taxableBaseNet * taxRate;
 
-      // 3. Create the Sale Record
+      // Create the Sale Record
       const [newSale] = await tx.insert(schema.sales).values({
         tenantId,
         branchId,
@@ -95,7 +98,7 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         paymentStatus: isRefund ? 'refunded' : 'completed'
       }).returning();
 
-      // 4. Record Items & Decrement/Increment Inventory safely
+      // Record Items & Decrement/Increment Inventory safely
       for (const vItem of validatedItems) {
         await tx.insert(schema.saleItems).values({
           saleId: newSale.id,
@@ -106,14 +109,21 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
           subtotal: vItem.itemSubtotal.toString(),
         });
 
-        // Safe Inventory Update mapping the correct direction
+        // Update medicine batches stock
         await tx.execute(
           sql`UPDATE medicine_batches 
               SET current_quantity = current_quantity - ${vItem.quantity} 
               WHERE id = ${vItem.batchId} AND tenant_id = ${tenantId}` 
         );
 
-        // 5. Create Audit/Stock Movement Record
+        // 3. AUTOMATIC INVENTORY_BALANCES DEDUCTION IN REAL-TIME
+        await tx.execute(
+          sql`UPDATE inventory_balances 
+              SET total_quantity = total_quantity - ${vItem.quantity} 
+              WHERE medicine_id = ${vItem.medicineId} AND tenant_id = ${tenantId} AND branch_id = ${branchId}` 
+        );
+
+        // Create Stock Movement Record
         await tx.insert(schema.stockMovements).values({
           tenantId,
           branchId,
@@ -127,12 +137,29 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         });
       }
 
-      // 6. Record Payment
+      // Record Payment
       await tx.insert(schema.payments).values({
         saleId: newSale.id,
         paymentMethod: paymentMethod || 'Cash',
         amount: Math.abs(calculatedSubtotal).toString(),
         status: isRefund ? 'refunded' : 'completed'
+      });
+
+      // 4. FIRE AUDIT UTILITY FOR POS SALE
+      await recordAuditLog({
+        tenantId: Number(tenantId),
+        branchId: Number(branchId),
+        userId: Number(cashierId),
+        action: 'CREATE',
+        recordType: 'POS_SALE',
+        recordId: newSale.id,
+        details: { 
+          receiptNumber: newSale.receiptNumber, 
+          totalAmount: newSale.total, 
+          paymentMethod,
+          isRefund,
+          itemsSold: validatedItems.length 
+        }
       });
     });
 

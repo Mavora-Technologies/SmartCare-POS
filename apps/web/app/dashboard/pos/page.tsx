@@ -39,7 +39,6 @@ interface ReceiptData {
   subtotal: number;
   taxableBase: number;
   tax: number;
-  cateringLevy: number;
   method: string;
   amountTendered?: number;
   change?: number;
@@ -48,6 +47,8 @@ interface ReceiptData {
   cashierName: string;
   customerName: string;
   isRefund: boolean;
+  businessName: string;
+  branchName: string;
 }
 
 export default function POSPage(): JSX.Element {
@@ -62,16 +63,23 @@ export default function POSPage(): JSX.Element {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [paperSize, setPaperSize] = useState<'80mm' | '58mm'>('80mm');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [cashierName, setCashierName] = useState<string>('Cashier');
+  
+  // Dynamic Tenant Info
+  const [cashierName, setCashierName] = useState<string>('System Admin');
+  const [businessName, setBusinessName] = useState<string>('SmartCare POS');
+  const [branchName, setBranchName] = useState<string>('Main Branch');
   
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Dynamically load the multi-tenant context for the receipt
     const storedUser = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
     if (storedUser) {
       try {
         const userObj = JSON.parse(storedUser);
         if (userObj.name) setCashierName(userObj.name);
+        if (userObj.tenantName) setBusinessName(userObj.tenantName);
+        if (userObj.branchName) setBranchName(userObj.branchName);
       } catch (e) {}
     }
 
@@ -180,13 +188,10 @@ export default function POSPage(): JSX.Element {
   const rawSubtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const cartSubtotal = isRefundMode ? -Math.abs(rawSubtotal) : rawSubtotal;
   
-  const taxRate = 0.16;
-  const levyRate = 0.02;
-  const combinedRate = taxRate + levyRate;
-  
-  const taxableBaseNet = cartSubtotal / (1 + combinedRate);
+  // Cleaned up restaurant logic - using standard VAT if applicable
+  const taxRate = 0.16; 
+  const taxableBaseNet = cartSubtotal / (1 + taxRate);
   const cartTax = taxableBaseNet * taxRate;
-  const cartLevy = taxableBaseNet * levyRate;
   const cartTotal = cartSubtotal; 
   
   const tendered = parseFloat(amountTendered) || 0;
@@ -202,7 +207,7 @@ export default function POSPage(): JSX.Element {
     
     setProcessing(true);
 
-    const receiptNum = `SRV-${Math.floor(Math.random() * 900000) + 100000}`;
+    const receiptNum = `TRX-${Math.floor(Math.random() * 900000) + 100000}`;
     const payload = {
       receiptNumber: receiptNum,
       paymentMethod: paymentMethod.toLowerCase(),
@@ -229,15 +234,16 @@ export default function POSPage(): JSX.Element {
         subtotal: Math.abs(cartSubtotal),
         taxableBase: Math.abs(taxableBaseNet),
         tax: Math.abs(cartTax),
-        cateringLevy: Math.abs(cartLevy),
         method: paymentMethod,
         amountTendered: tendered,
         change: changeDue,
         date: now.toLocaleDateString('en-GB'),
         time: now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
         cashierName,
-        customerName: 'Walk-in Customer',
-        isRefund: isRefundMode
+        customerName: 'Walk-in Patient',
+        isRefund: isRefundMode,
+        businessName,
+        branchName
       });
       
       setCart([]);
@@ -419,7 +425,6 @@ export default function POSPage(): JSX.Element {
             ))}
           </div>
 
-          {/* COMPACTED CHECKOUT FOOTER */}
           <div className="p-3 sm:p-4 bg-white border-t border-slate-200 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] z-10">
             {!isRefundMode && (
               <div className="mb-3 lg:mb-4">
@@ -455,7 +460,6 @@ export default function POSPage(): JSX.Element {
             <div className="space-y-1 mb-3 lg:mb-4 text-xs lg:text-sm">
               <div className="flex justify-between text-slate-500 font-medium"><span>Taxable Base Net</span><span>KES {taxableBaseNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
               <div className="flex justify-between text-slate-500 font-medium"><span>KRA VAT (16%)</span><span>KES {cartTax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
-              <div className="flex justify-between text-slate-500 font-medium"><span>Catering Levy (2%)</span><span>KES {cartLevy.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
               <div className="flex justify-between text-lg lg:text-xl font-black text-slate-900 pt-2 border-t border-slate-200 mt-2">
                 <span>Total Paid</span>
                 <span className={isRefundMode ? 'text-red-600' : 'text-[#62C02A]'}>KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
@@ -474,7 +478,7 @@ export default function POSPage(): JSX.Element {
         </div>
       </div>
 
-      {/* RECEIPT OVERLAY - Kept identical */}
+      {/* DYNAMIC RECEIPT OVERLAY */}
       {receipt && (
         <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
           <div className="bg-slate-100 border border-slate-300 rounded-3xl p-6 shadow-2xl w-full max-w-sm flex flex-col relative print:border-none print:shadow-none print:p-0 print:bg-white print:max-w-none print:w-auto">
@@ -487,17 +491,15 @@ export default function POSPage(): JSX.Element {
             </div>
             <div id="print-receipt-container" className="bg-white rounded-sm border border-slate-200 p-4 font-mono text-[11px] leading-tight text-black mx-auto overflow-hidden shadow-inner print:border-none print:shadow-none print:p-0" style={{ width: paperSize }}>
               <div className="text-center space-y-1 mb-4">
-                <h1 className="font-extrabold text-[13px] uppercase tracking-wide">SMARTCARE PHARMACY</h1>
-                <p className="font-bold text-[10px]">Servora Retail Limited</p>
-                <p className="font-medium text-[10px]">Main Branch & Pharmacy</p>
-                <p className="font-medium text-[10px] mt-1">VAT PIN: P051234567Z</p>
-                <p className="font-medium text-[10px]">eTIMS CU Serial: KRA-ETIMS-0082914-2026</p>
+                <h1 className="font-extrabold text-[13px] uppercase tracking-wide">{receipt.businessName}</h1>
+                <p className="font-bold text-[10px]">{receipt.branchName}</p>
                 <p className="font-bold text-[11px] mt-3">{receipt.receiptNumber}</p>
                 <p className="font-medium text-[10px]">{receipt.date} {receipt.time} Terminal 1</p>
               </div>
+              
               <div className="flex justify-between font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
                 <div className="flex flex-col">
-                  <span>Guest:</span>
+                  <span>Patient:</span>
                   <span>Served by:</span>
                 </div>
                 <div className="flex flex-col text-right font-bold">
@@ -505,7 +507,9 @@ export default function POSPage(): JSX.Element {
                   <span>{receipt.cashierName}</span>
                 </div>
               </div>
+
               {receipt.isRefund && <div className="text-center font-bold text-red-600 mb-2 uppercase tracking-widest text-[12px]">*** REFUND ***</div>}
+              
               <div className="space-y-1.5 mb-3 border-b border-dashed border-black pb-3">
                 {receipt.items.map((item, index) => (
                   <div key={index} className="flex justify-between items-start font-medium text-[10px]">
@@ -518,15 +522,17 @@ export default function POSPage(): JSX.Element {
                   </div>
                 ))}
               </div>
+              
               <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
                 <div className="flex justify-between"><span>Taxable Base Net:</span> <span>KES {receipt.taxableBase.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
                 <div className="flex justify-between"><span>KRA VAT (16%):</span> <span>KES {receipt.tax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
-                <div className="flex justify-between"><span>Catering Levy (2%):</span> <span>KES {receipt.cateringLevy.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
               </div>
+              
               <div className="flex justify-between font-extrabold text-[12px] pb-2 border-b border-dashed border-black mb-2 uppercase">
                 <span>TOTAL PAID:</span>
                 <span>KES {receipt.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
+              
               <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-3 mb-4">
                 <div className="flex justify-between"><span>Tender Type:</span> <span className="uppercase font-bold">{receipt.method}</span></div>
                 {receipt.method === 'Cash' && !receipt.isRefund && (
@@ -536,7 +542,13 @@ export default function POSPage(): JSX.Element {
                   </>
                 )}
               </div>
+              
+              {/* Clean Pharmacy Return Policy */}
+              <div className="text-center font-medium text-[9px] mt-4 opacity-80 leading-relaxed">
+                Thank you for your visit. Please retain this receipt. For health and safety reasons, dispensed medications cannot be returned.
+              </div>
             </div>
+            
             <div className="flex gap-3 mt-6 print:hidden">
               <button onClick={() => window.print()} className="flex-1 py-3 bg-[#1b2a4a] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors">
                 <Printer className="h-4 w-4" /> Print ({paperSize})
