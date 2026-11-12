@@ -4,6 +4,8 @@ import { useState, JSX } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 export default function NewInsuranceClaimPage(): JSX.Element {
   const router = useRouter();
   const [patientName, setPatientName] = useState('');
@@ -19,11 +21,16 @@ export default function NewInsuranceClaimPage(): JSX.Element {
     setError('');
 
     try {
-      const response = await fetch('http://localhost:5000/api/insurance', {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
+
+      const response = await fetch(`${API_URL}/api/insurance/claims`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-tenant-id': '1',
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(user.tenantId || '1'),
+          'x-branch-id': String(user.branchId || '1')
         },
         body: JSON.stringify({ 
           patientName, 

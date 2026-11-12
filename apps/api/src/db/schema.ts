@@ -35,7 +35,7 @@ export const terminals = pgTable('terminals', {
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id), // <-- Removed .notNull() to fix the database migration error
+  branchId: integer('branch_id').references(() => branches.id), // Made optional to fix DB push
   firstName: varchar('first_name', { length: 255 }).notNull(),
   lastName: varchar('last_name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).unique().notNull(),
@@ -198,11 +198,11 @@ export const prescriptions = pgTable('prescriptions', {
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
   patientId: integer('patient_id').references(() => patients.id).notNull(),
-  patientName: varchar('patient_name', { length: 255 }), // Added for UI compatibility
+  patientName: varchar('patient_name', { length: 255 }), 
   prescriberId: integer('prescriber_id').references(() => prescribers.id),
-  prescriberName: varchar('prescriber_name', { length: 255 }), // Added for UI compatibility
-  facility: varchar('facility', { length: 255 }), // Added for UI compatibility
-  status: varchar('status', { length: 50 }).default('PENDING_VERIFICATION').notNull(), // Unified status column
+  prescriberName: varchar('prescriber_name', { length: 255 }), 
+  facility: varchar('facility', { length: 255 }), 
+  status: varchar('status', { length: 50 }).default('PENDING_VERIFICATION').notNull(), 
   verificationStatus: varchar('verification_status', { length: 50 }).default('pending'),
   dispensingStatus: varchar('dispensing_status', { length: 50 }).default('pending'),
   verifiedBy: integer('verified_by').references(() => users.id),
@@ -214,10 +214,10 @@ export const prescriptionItems = pgTable('prescription_items', {
   id: serial('id').primaryKey(),
   prescriptionId: integer('prescription_id').references(() => prescriptions.id).notNull(),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
-  medicineName: varchar('medicine_name', { length: 255 }), // Added for UI compatibility
+  medicineName: varchar('medicine_name', { length: 255 }), 
   prescribedQuantity: integer('prescribed_quantity').notNull(),
   instructions: text('instructions'),
-  directions: text('directions'), // Added for UI compatibility
+  directions: text('directions'), 
   refillAuthorized: integer('refill_authorized').default(0),
 });
 
@@ -272,16 +272,13 @@ export const insuranceClaims = pgTable('insurance_claims', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
-  saleId: integer('sale_id').references(() => sales.id).notNull(),
+  saleId: integer('sale_id').references(() => sales.id), // Optional for standalone claims
   providerId: integer('provider_id').references(() => insuranceProviders.id).notNull(),
-  policyId: integer('policy_id').references(() => insurancePolicies.id).notNull(),
-  claimReference: varchar('claim_reference', { length: 100 }).unique(),
-  totalClaimAmount: decimal('total_claim_amount', { precision: 10, scale: 2 }).notNull(),
-  approvedAmount: decimal('approved_amount', { precision: 10, scale: 2 }),
-  status: varchar('status', { length: 50 }).default('prepared'),
-  submittedAt: timestamp('submitted_at'),
-  reconciledAt: timestamp('reconciled_at'),
-  notes: text('notes'),
+  patientId: integer('patient_id').references(() => patients.id).notNull(),
+  policyNumber: varchar('policy_number', { length: 100 }).notNull(),
+  claimAmount: decimal('claim_amount', { precision: 12, scale: 2 }).notNull(),
+  status: varchar('status', { length: 50 }).default('PENDING'),
+  submittedAt: timestamp('submitted_at').defaultNow(),
   createdAt: timestamp('created_at').defaultNow(),
 });
 
@@ -401,7 +398,7 @@ export const notifications = pgTable('notifications', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
-  type: varchar('type', { length: 50 }).notNull(), // e.g., 'inventory', 'warning', 'system'
+  type: varchar('type', { length: 50 }).notNull(), 
   title: varchar('title', { length: 255 }).notNull(),
   message: text('message').notNull(),
   isRead: boolean('is_read').default(false).notNull(),

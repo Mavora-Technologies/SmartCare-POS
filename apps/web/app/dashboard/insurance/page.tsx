@@ -3,6 +3,8 @@
 import { useEffect, useState, JSX } from 'react';
 import Link from 'next/link';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
 interface Claim {
   id: number;
   patientName: string;
@@ -21,8 +23,15 @@ export default function InsurancePage(): JSX.Element {
   const fetchClaims = async () => {
     try {
       setLoading(true);
-      const response = await fetch('https://smartcare-flame-seven.vercel.app/api/insurance', {
-        headers: { 'x-tenant-id': '1' },
+      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
+      
+      const response = await fetch(`${API_URL}/api/insurance/claims`, {
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(user.tenantId || '1'),
+          'x-branch-id': String(user.branchId || '1')
+        },
       });
       
       if (!response.ok) throw new Error('Failed to fetch insurance claims');
@@ -41,7 +50,6 @@ export default function InsurancePage(): JSX.Element {
   }, []);
 
   const safeClaims = Array.isArray(claims) ? claims : [];
-
   const filteredClaims = safeClaims.filter(claim => {
     if (activeTab === 'pending') return claim.status === 'PENDING';
     if (activeTab === 'approved') return claim.status === 'APPROVED';
@@ -90,7 +98,7 @@ export default function InsurancePage(): JSX.Element {
           <div className="p-12 sm:p-20 text-center flex flex-col items-center justify-center">
             <span className="text-5xl opacity-50 mb-4">🛡️</span>
             <h3 className="text-xl font-bold text-gray-900">No claims found</h3>
-            <p className="text-sm text-gray-500 mt-2">There are no records matching this category.</p>
+            <p className="text-sm text-gray-500 mt-2">There are no authentic records matching this category.</p>
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
@@ -113,25 +121,17 @@ export default function InsurancePage(): JSX.Element {
 
                   return (
                     <tr key={claim.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-5 text-sm font-bold text-gray-900">
-                        {claim.patientName}
-                      </td>
-                      <td className="px-6 py-5 text-sm font-semibold text-gray-800">
-                        {claim.insuranceProvider}
-                      </td>
-                      <td className="px-6 py-5 text-sm font-medium text-gray-600 font-mono">
-                        {claim.policyNumber}
-                      </td>
-                      <td className="px-6 py-5 text-sm font-black text-[#366498]">
-                        KES {parseFloat(claim.claimAmount).toLocaleString()}
-                      </td>
+                      <td className="px-6 py-5 text-sm font-bold text-gray-900">{claim.patientName}</td>
+                      <td className="px-6 py-5 text-sm font-semibold text-gray-800">{claim.insuranceProvider}</td>
+                      <td className="px-6 py-5 text-sm font-medium text-gray-600 font-mono">{claim.policyNumber}</td>
+                      <td className="px-6 py-5 text-sm font-black text-[#366498]">KES {parseFloat(claim.claimAmount).toLocaleString()}</td>
                       <td className="px-6 py-5">
                         <span className={`inline-flex items-center px-3 py-1 text-xs font-bold rounded-full shadow-sm ${badgeClass}`}>
                           {claim.status}
                         </span>
                       </td>
                       <td className="px-6 py-5 text-sm text-gray-500 text-right">
-                        {new Date(claim.submittedAt).toLocaleDateString()}
+                        {claim.submittedAt ? new Date(claim.submittedAt).toLocaleDateString() : 'Today'}
                       </td>
                     </tr>
                   );
