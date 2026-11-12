@@ -78,13 +78,16 @@ export async function createMedicine(req: Request, res: Response) {
       }
     }
 
+    // Sanitize SKU: Convert 'N/A' or empty strings to null to avoid unique constraint crashes
+    const sanitizedSku = (!sku || sku.trim() === '' || sku.trim() === 'N/A') ? null : sku.trim();
+
     // 2. Insert Medicine
     const [newMed] = await db.insert(schema.medicines).values({
       tenantId,
       categoryId,
       medicineName,
       genericName,
-      sku,
+      sku: sanitizedSku,
       imageUrl: imageUrl || `/${medicineName.replace(/\s+/g, '')}.jpg`,
       isArchived: false
     } as any).returning();
@@ -117,7 +120,7 @@ export async function createMedicine(req: Request, res: Response) {
       action: 'CREATE',
       recordType: 'MEDICINE',
       recordId: newMed.id,
-      details: { medicineName, genericName, category, sku, price, stock }
+      details: { medicineName, genericName, category, sku: sanitizedSku, price, stock }
     });
 
     return res.status(201).json({ success: true, medicine: newMed });
@@ -155,9 +158,11 @@ export async function updateMedicine(req: Request, res: Response) {
       }
     }
 
+    const sanitizedSku = (!sku || sku.trim() === '' || sku.trim() === 'N/A') ? null : sku.trim();
     const isArchived = status === 'ARCHIVED';
+
     await db.update(schema.medicines)
-      .set({ medicineName, genericName, categoryId, sku, imageUrl, isArchived } as any)
+      .set({ medicineName, genericName, categoryId, sku: sanitizedSku, imageUrl, isArchived } as any)
       .where(eq(schema.medicines.id, medicineId));
 
     if (price !== undefined && price !== null) {
@@ -200,7 +205,7 @@ export async function updateMedicine(req: Request, res: Response) {
       action: 'UPDATE',
       recordType: 'MEDICINE',
       recordId: medicineId,
-      details: { medicineName, genericName, category, sku, price, stock, status }
+      details: { medicineName, genericName, category, sku: sanitizedSku, price, stock, status }
     });
 
     return res.json({ success: true, message: 'Medicine and inventory updated successfully' });
