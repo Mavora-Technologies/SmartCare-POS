@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation';
 
 interface Patient {
   id: number;
-  name?: string;
-  fullName?: string;
-  phone?: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 interface Medicine {
@@ -20,82 +19,55 @@ export default function NewPrescriptionPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   
-  // Dynamic lists from system data or fallbacks
   const [patients, setPatients] = useState<Patient[]>([]);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
-  
   const [isNewPatient, setIsNewPatient] = useState(false);
 
-  const prescribersList = [
-    'Dr. Robert Mwenesi',
-    'Dr. Amina Mohamed',
-    'Dr. James Ochieng',
-    'Dr. Sarah Wangari',
-    'Dr. David Kiprono'
-  ];
-
-  const facilitiesList = [
-    'Nairobi Hospital',
-    'Kenyatta National Hospital',
-    'Aga Khan University Hospital',
-    'MP Shah Hospital',
-    'Westlands Family Clinic',
-    'Kilimani Medical Centre'
-  ];
+  const prescribersList = ['Dr. Robert Mwenesi', 'Dr. Amina Mohamed', 'Dr. James Ochieng', 'Dr. Sarah Wangari', 'Dr. David Kiprono'];
+  const facilitiesList = ['Nairobi Hospital', 'Kenyatta National Hospital', 'Aga Khan University Hospital', 'MP Shah Hospital', 'Westlands Family Clinic', 'Kilimani Medical Centre'];
 
   const [formData, setFormData] = useState({
-    patientId: '1',
-    patientName: 'Jane Doe',
-    prescriberName: prescribersList[0],
-    facility: facilitiesList[0],
-    medicineName: 'Amoxicillin 250mg',
-    prescribedQuantity: '21',
-    directions: 'Take 1 capsule 3 times daily'
+    patientId: '',
+    patientName: '',
+    prescriberName: '',
+    facility: '',
+    medicineId: '', // Added explicitly to link accurately
+    prescribedQuantity: '',
+    directions: ''
   });
 
+  const getHeaders = () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
+    return {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'x-tenant-id': String(user.tenantId || '1'),
+      'x-branch-id': String(user.branchId || '1')
+    };
+  };
+
   useEffect(() => {
-    // Fetch existing patients and medicines from backend endpoints with resilient fallbacks
     const fetchSystemData = async () => {
       try {
         const [patRes, medRes] = await Promise.all([
-          fetch('https://smartcare-flame-seven.vercel.app/api/customers', { headers: { 'x-tenant-id': '1' } }).catch(() => null),
-          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: { 'x-tenant-id': '1' } }).catch(() => null),
+          fetch('https://smartcare-flame-seven.vercel.app/api/patients', { headers: getHeaders() }).catch(() => null),
+          fetch('https://smartcare-flame-seven.vercel.app/api/medicines', { headers: getHeaders() }).catch(() => null),
         ]);
 
         if (patRes && patRes.ok) {
           const patData = await patRes.json();
-          const patList = Array.isArray(patData) ? patData : patData.data || patData.customers || [];
-          if (patList.length > 0) setPatients(patList);
+          setPatients(Array.isArray(patData) ? patData : patData.data || []);
         }
 
         if (medRes && medRes.ok) {
           const medData = await medRes.json();
-          const medList = Array.isArray(medData) ? medData : medData.data || medData.medicines || [];
-          if (medList.length > 0) setMedicines(medList);
+          setMedicines(Array.isArray(medData) ? medData : medData.data || []);
         }
       } catch (err) {
-        console.warn('Using fallback mock options for dropdowns');
-      } finally {
-        // Fallback default options if empty
-        if (patients.length === 0) {
-          setPatients([
-            { id: 1, name: 'Jane Doe' },
-            { id: 2, name: 'John Kamau' },
-            { id: 3, name: 'Achieng Otieno' }
-          ]);
-        }
-        if (medicines.length === 0) {
-          setMedicines([
-            { id: 1, medicineName: 'Amoxicillin 250mg' },
-            { id: 2, medicineName: 'Paracetamol 500mg' },
-            { id: 3, medicineName: 'Flagyl 400mg' },
-            { id: 4, medicineName: 'Brufen 400mg' },
-            { id: 5, medicineName: 'Cetirizine 10mg' }
-          ]);
-        }
+        console.warn('Silent fetch fail. User must create new patient.');
       }
     };
-
     fetchSystemData();
   }, []);
 
@@ -103,18 +75,16 @@ export default function NewPrescriptionPage() {
     e.preventDefault();
     setLoading(true);
 
-    const newRecord = {
-      id: Date.now(),
-      patientId: parseInt(formData.patientId) || 1,
+    const payload = {
+      patientId: isNewPatient ? null : parseInt(formData.patientId),
       patientName: formData.patientName,
+      isNewPatient,
       prescriberName: formData.prescriberName,
       facility: formData.facility,
-      status: 'PENDING_VERIFICATION',
-      createdAt: new Date().toISOString(),
       items: [
         {
-          medicineName: formData.medicineName,
-          prescribedQuantity: parseInt(formData.prescribedQuantity) || 1,
+          medicineId: parseInt(formData.medicineId),
+          prescribedQuantity: parseInt(formData.prescribedQuantity),
           directions: formData.directions
         }
       ]
@@ -123,21 +93,19 @@ export default function NewPrescriptionPage() {
     try {
       const response = await fetch('https://smartcare-flame-seven.vercel.app/api/prescriptions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-tenant-id': '1',
-        },
-        body: JSON.stringify(newRecord),
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error('Failed to create prescription');
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to capture prescription');
+      }
       
       router.push('/dashboard/prescriptions');
-    } catch (error) {
-      console.warn('Network save fallback triggered');
-      const existing = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_local_prescriptions') || '[]') : [];
-      localStorage.setItem('smartcare_local_prescriptions', JSON.stringify([newRecord, ...existing]));
-      router.push('/dashboard/prescriptions');
+      router.refresh();
+    } catch (error: any) {
+      alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
     }
@@ -148,12 +116,12 @@ export default function NewPrescriptionPage() {
     if (name === 'patientSelect') {
       if (value === 'NEW') {
         setIsNewPatient(true);
-        setFormData({ ...formData, patientName: '', patientId: String(Date.now().toString().slice(-4)) });
+        setFormData({ ...formData, patientName: '', patientId: '' });
       } else {
         setIsNewPatient(false);
         const selected = patients.find(p => String(p.id) === value);
         if (selected) {
-          setFormData({ ...formData, patientId: String(selected.id), patientName: selected.name || selected.fullName || 'Patient' });
+          setFormData({ ...formData, patientId: String(selected.id), patientName: `${selected.firstName} ${selected.lastName}` });
         }
       }
     } else {
@@ -171,96 +139,42 @@ export default function NewPrescriptionPage() {
       <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
-          {/* Patient Selection / Creation */}
           <div className="md:col-span-2">
             <div className="flex justify-between items-center mb-2">
               <label className="block text-xs font-bold text-gray-700 uppercase">Patient *</label>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsNewPatient(!isNewPatient);
-                  if (!isNewPatient) {
-                    setFormData({ ...formData, patientName: '', patientId: String(Date.now().toString().slice(-4)) });
-                  }
-                }}
-                className="text-xs font-bold text-[#366498] hover:underline"
-              >
+              <button type="button" onClick={() => setIsNewPatient(!isNewPatient)} className="text-xs font-bold text-[#366498] hover:underline">
                 {isNewPatient ? '← Pick Existing Patient' : '+ Add New Patient'}
               </button>
             </div>
 
             {!isNewPatient ? (
-              <select
-                name="patientSelect"
-                onChange={handleChange}
-                className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
-              >
+              <select name="patientSelect" onChange={handleChange} required className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
                 <option value="">-- Select Existing Patient --</option>
                 {patients.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name || p.fullName || `Patient #${p.id}`}
-                  </option>
+                  <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
                 ))}
               </select>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-200">
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Patient ID</label>
-                  <input
-                    type="text"
-                    name="patientId"
-                    value={formData.patientId}
-                    onChange={handleChange}
-                    className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium bg-white outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Full Name *</label>
-                  <input
-                    required
-                    type="text"
-                    name="patientName"
-                    placeholder="Enter full name"
-                    value={formData.patientName}
-                    onChange={handleChange}
-                    className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium bg-white outline-none"
-                  />
-                </div>
+              <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200">
+                <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Full Name *</label>
+                <input required type="text" name="patientName" placeholder="Enter full name" value={formData.patientName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium bg-white outline-none" />
               </div>
             )}
           </div>
 
-          {/* Prescriber Dropdown */}
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Prescriber Name *</label>
-            <select
-              required
-              name="prescriberName"
-              value={formData.prescriberName}
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
-            >
+            <select required name="prescriberName" value={formData.prescriberName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
               <option value="">-- Select Doctor / Prescriber --</option>
-              {prescribersList.map((doc, idx) => (
-                <option key={idx} value={doc}>{doc}</option>
-              ))}
+              {prescribersList.map((doc, idx) => <option key={idx} value={doc}>{doc}</option>)}
             </select>
           </div>
 
-          {/* Facility Dropdown */}
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Clinic / Facility *</label>
-            <select
-              required
-              name="facility"
-              value={formData.facility}
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
-            >
+            <select required name="facility" value={formData.facility} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
               <option value="">-- Select Clinic / Facility --</option>
-              {facilitiesList.map((fac, idx) => (
-                <option key={idx} value={fac}>{fac}</option>
-              ))}
+              {facilitiesList.map((fac, idx) => <option key={idx} value={fac}>{fac}</option>)}
             </select>
           </div>
 
@@ -268,65 +182,30 @@ export default function NewPrescriptionPage() {
             <h3 className="text-sm font-black text-gray-900 mb-4">Medication Item Details</h3>
           </div>
 
-          {/* Medicine Name Dropdown */}
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Medicine Name *</label>
-            <select
-              required
-              name="medicineName"
-              value={formData.medicineName}
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none"
-            >
+            <select required name="medicineId" value={formData.medicineId} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
               <option value="">-- Select Medicine from Inventory --</option>
               {medicines.map((med) => (
-                <option key={med.id} value={med.medicineName || med.name}>
-                  {med.medicineName || med.name}
-                </option>
+                <option key={med.id} value={med.id}>{med.medicineName || med.name}</option>
               ))}
             </select>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Prescribed Quantity *</label>
-            <input 
-              required
-              type="number" 
-              min="1"
-              name="prescribedQuantity" 
-              value={formData.prescribedQuantity} 
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none" 
-            />
+            <input required type="number" min="1" name="prescribedQuantity" value={formData.prescribedQuantity} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none" />
           </div>
 
           <div className="md:col-span-2">
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Directions & Dosage Instructions *</label>
-            <textarea 
-              required
-              rows={2}
-              name="directions" 
-              placeholder="e.g. Take 1 capsule 3 times daily"
-              value={formData.directions} 
-              onChange={handleChange}
-              className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none" 
-            />
+            <textarea required rows={2} name="directions" placeholder="e.g. Take 1 capsule 3 times daily" value={formData.directions} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium focus:ring-2 focus:ring-[#366498] outline-none" />
           </div>
         </div>
 
         <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-          <button 
-            type="button" 
-            onClick={() => router.push('/dashboard/prescriptions')}
-            className="px-6 py-3 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="px-8 py-3 text-sm font-bold text-white bg-[#366498] hover:bg-[#23456b] rounded-xl shadow-md transition-all disabled:opacity-50"
-          >
+          <button type="button" onClick={() => router.push('/dashboard/prescriptions')} className="px-6 py-3 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
+          <button type="submit" disabled={loading} className="px-8 py-3 text-sm font-bold text-white bg-[#366498] hover:bg-[#23456b] rounded-xl shadow-md transition-all disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Prescription'}
           </button>
         </div>
