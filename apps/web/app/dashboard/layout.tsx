@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Sidebar from './Sidebar';
-import { ShoppingBag, ChevronDown, Bell, Building2, Store, HelpCircle, LogOut } from 'lucide-react';
+import { ShoppingBag, ChevronDown, Bell, Store, HelpCircle, LogOut, KeyRound, UserCog, X } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -71,6 +71,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   
   const [userInitials, setUserInitials] = useState<string>('--');
   const [branchName, setBranchName] = useState<string>('Loading Context...');
+
+  // Modal States
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isNameModalOpen, setIsNameModalOpen] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [modalSuccess, setModalSuccess] = useState('');
+
+  const [pwdData, setPwdData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [nameData, setNameData] = useState({ firstName: '', lastName: '' });
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -162,6 +172,86 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => { isMounted = false; };
   }, []);
 
+  // Ensure robust headers to prevent HTML 404 responses
+  const getAuthHeaders = () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') : null;
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      'x-tenant-id': String(profile?.tenantId || '1')
+    };
+  };
+
+  // --- Handlers for Modals ---
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(''); setModalSuccess('');
+    
+    if (pwdData.newPassword !== pwdData.confirmPassword) {
+      setModalError('New passwords do not match.');
+      return;
+    }
+    if (pwdData.newPassword.length < 8) {
+      setModalError('New password must be at least 8 characters long.');
+      return;
+    }
+
+    setModalLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/change-password`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ currentPassword: pwdData.currentPassword, newPassword: pwdData.newPassword })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update password');
+      
+      setModalSuccess('Password successfully updated!');
+      setTimeout(() => { setIsPasswordModalOpen(false); }, 2000);
+    } catch (err: any) {
+      setModalError(err.message);
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleNameChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(''); setModalSuccess('');
+    setModalLoading(true);
+    
+    try {
+      const res = await fetch(`${API_URL}/api/auth/update-profile`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ firstName: nameData.firstName, lastName: nameData.lastName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update profile');
+      
+      // Dynamic Real-Time State Update across layout
+      const fName = nameData.firstName.trim();
+      const lName = nameData.lastName.trim();
+      setUserName(fName);
+      setUserFullName(`${fName} ${lName}`);
+      setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
+
+      // Update LocalStorage to persist changes instantly
+      if (profile) {
+        const updatedProfile = { ...profile, firstName: fName, lastName: lName, name: `${fName} ${lName}` };
+        setProfile(updatedProfile);
+        localStorage.setItem('smartcare_user', JSON.stringify(updatedProfile));
+      }
+
+      setModalSuccess('Profile name successfully updated!');
+      setTimeout(() => { setIsNameModalOpen(false); }, 2000);
+    } catch (err: any) {
+      setModalError(err.message);
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   if (loadingAuth || authError) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center flex-col gap-5 w-full">
@@ -246,22 +336,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </div>
                   </div>
                   
-                  {/* Hide Settings for Cashiers inside the dropdown */}
                   <div className="p-2">
-                    {rawRole !== 'cashier' && (
-                      <>
-                        <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
-                          <Building2 className="w-4 h-4 text-gray-400" /> Business Profile
-                        </Link>
-                        <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
-                          <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
-                        </Link>
-                      </>
-                    )}
+                    <button 
+                      onClick={() => {
+                        setIsPasswordModalOpen(true);
+                        setUserMenuOpen(false);
+                        setModalError(''); setModalSuccess('');
+                        setPwdData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                      }} 
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <KeyRound className="w-4 h-4 text-gray-400" /> Change Password
+                    </button>
+                    
+                    <button 
+                      onClick={() => {
+                        setIsNameModalOpen(true);
+                        setUserMenuOpen(false);
+                        setModalError(''); setModalSuccess('');
+                        setNameData({ 
+                          firstName: profile?.firstName || profile?.name?.split(' ')[0] || '', 
+                          lastName: profile?.lastName || profile?.name?.split(' ').slice(1).join(' ') || '' 
+                        });
+                      }} 
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <UserCog className="w-4 h-4 text-gray-400" /> Change Name & Username
+                    </button>
+
                     <Link href="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
                       <HelpCircle className="w-4 h-4 text-gray-400" /> Documentation & Support
                     </Link>
                   </div>
+                  
                   <div className="p-2 border-t border-gray-100">
                     <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
                       <LogOut className="w-4 h-4 text-red-500" /> Sign Out
@@ -277,6 +384,93 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </div>
       </main>
+
+      {/* --- Change Password Modal --- */}
+      {isPasswordModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <form onSubmit={handlePasswordChange} className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden slide-in-from-bottom-4 animate-in">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+              <div>
+                <h3 className="text-lg font-black text-gray-900">Change Password</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Secure your enterprise account credentials.</p>
+              </div>
+              <button type="button" onClick={() => setIsPasswordModalOpen(false)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {modalError && <div className="p-3 bg-red-50 text-red-700 text-xs font-bold rounded-xl border border-red-100">{modalError}</div>}
+              {modalSuccess && <div className="p-3 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-100">{modalSuccess}</div>}
+              
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">Current Password</label>
+                <input required type="password" value={pwdData.currentPassword} onChange={e => setPwdData({...pwdData, currentPassword: e.target.value})} className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#0052FF]" placeholder="Enter current password" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">New Password</label>
+                <input required type="password" value={pwdData.newPassword} onChange={e => setPwdData({...pwdData, newPassword: e.target.value})} className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#0052FF]" placeholder="Min 8 characters" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">Confirm New Password</label>
+                <input required type="password" value={pwdData.confirmPassword} onChange={e => setPwdData({...pwdData, confirmPassword: e.target.value})} className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#0052FF]" placeholder="Retype new password" />
+              </div>
+            </div>
+            <div className="p-4 border-t border-gray-100 flex gap-3 bg-gray-50">
+              <button type="button" onClick={() => setIsPasswordModalOpen(false)} className="flex-1 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 font-bold text-sm rounded-xl hover:bg-gray-50">Cancel</button>
+              <button type="submit" disabled={modalLoading || !!modalSuccess} className="flex-1 px-4 py-2.5 bg-[#0052FF] hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md disabled:opacity-50 transition-colors">
+                {modalLoading ? 'Updating...' : 'Save Password'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* --- Change Name Modal --- */}
+      {isNameModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <form onSubmit={handleNameChange} className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden slide-in-from-bottom-4 animate-in">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+              <div>
+                <h3 className="text-lg font-black text-gray-900">Change Name</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Update how you appear across the system.</p>
+              </div>
+              <button type="button" onClick={() => setIsNameModalOpen(false)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {modalError && <div className="p-3 bg-red-50 text-red-700 text-xs font-bold rounded-xl border border-red-100">{modalError}</div>}
+              {modalSuccess && <div className="p-3 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-100">{modalSuccess}</div>}
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1.5">First Name</label>
+                  <input required type="text" value={nameData.firstName} onChange={e => setNameData({...nameData, firstName: e.target.value})} className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#0052FF]" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1.5">Last Name</label>
+                  <input required type="text" value={nameData.lastName} onChange={e => setNameData({...nameData, lastName: e.target.value})} className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-[#0052FF]" />
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5 flex justify-between">
+                  <span>Work Email</span>
+                  <span className="text-[10px] text-gray-400 font-normal uppercase bg-gray-100 px-2 py-0.5 rounded">Locked</span>
+                </label>
+                <input type="email" value={userEmail} disabled className="w-full border border-gray-100 bg-gray-50 text-gray-400 cursor-not-allowed px-4 py-2.5 rounded-xl text-sm font-medium outline-none" />
+                <p className="text-[10px] text-gray-400 mt-1.5">Email addresses are locked to your enterprise directory. Contact your administrator to request a change.</p>
+              </div>
+            </div>
+            <div className="p-4 border-t border-gray-100 flex gap-3 bg-gray-50">
+              <button type="button" onClick={() => setIsNameModalOpen(false)} className="flex-1 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 font-bold text-sm rounded-xl hover:bg-gray-50">Cancel</button>
+              <button type="submit" disabled={modalLoading || !!modalSuccess} className="flex-1 px-4 py-2.5 bg-[#0052FF] hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md disabled:opacity-50 transition-colors">
+                {modalLoading ? 'Saving...' : 'Save Profile'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

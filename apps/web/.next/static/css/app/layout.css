@@ -611,6 +611,9 @@ video {
 .z-\[9999\] {
   z-index: 9999;
 }
+.z-\[100\] {
+  z-index: 100;
+}
 .order-1 {
   order: 1;
 }

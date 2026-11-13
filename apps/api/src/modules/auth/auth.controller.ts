@@ -169,3 +169,56 @@ export async function logout(req: Request, res: Response) {
   res.clearCookie('smartcare_token', { path: '/' });
   return res.status(200).json({ success: true, message: 'Logged out successfully' });
 }
+
+// --- NEW DYNAMIC PROFILE UPDATES ---
+
+export async function updateProfile(req: Request, res: Response) {
+  try {
+    const userId = req.user?.userId || req.body?.userId;
+    const { firstName, lastName } = req.body;
+
+    if (!userId) return res.status(401).json({ error: 'Unauthorized session' });
+    if (!firstName || !lastName) return res.status(400).json({ error: 'First and last names are required.' });
+
+    const updatedUser = await db.update(users)
+      .set({ firstName: firstName.trim(), lastName: lastName.trim() })
+      .where(eq(users.id, userId))
+      .returning();
+
+    return res.status(200).json({ success: true, user: updatedUser[0] });
+  } catch (error: any) {
+    console.error('Update profile error:', error.message);
+    return res.status(500).json({ error: 'Failed to update profile details' });
+  }
+}
+
+export async function changePassword(req: Request, res: Response) {
+  try {
+    const userId = req.user?.userId || req.body?.userId;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!userId) return res.status(401).json({ error: 'Unauthorized session' });
+    if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both current and new passwords are required.' });
+
+    const userRecords = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (userRecords.length === 0) return res.status(404).json({ error: 'User not found.' });
+
+    const user = userRecords[0];
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: 'Incorrect current password.' });
+    }
+
+    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    
+    await db.update(users)
+      .set({ passwordHash: hashedNewPassword })
+      .where(eq(users.id, userId));
+
+    return res.status(200).json({ success: true, message: 'Password updated successfully' });
+  } catch (error: any) {
+    console.error('Change password error:', error.message);
+    return res.status(500).json({ error: 'Failed to change password' });
+  }
+}

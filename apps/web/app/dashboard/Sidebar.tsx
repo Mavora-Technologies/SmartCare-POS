@@ -217,13 +217,13 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
       
       {/* Navigation List */}
       <nav className={`flex-1 py-4 space-y-1 overflow-y-auto custom-scrollbar ${isCollapsed ? 'px-2' : 'px-3'}`}>
-        {navItems.map((item) => {
+        {navItems.map((item, itemIndex) => {
           const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(`${item.href}`));
           const isProcurementGroup = item.name === 'Inventory & Procurement';
           const isStaffGroup = item.name === 'Staff & Shift Management';
 
           return (
-            <div key={item.name}>
+            <div key={`${item.name}-${itemIndex}`}>
               {/* Optional Section Header */}
               {!isCollapsed && item.sectionHeader && (
                 <div className="pt-5 pb-2 px-3 text-[11px] font-bold text-[#8BCBF0] tracking-wider uppercase">
@@ -269,11 +269,11 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
                 {/* Sub-Items Menu for Procurement */}
                 {!isCollapsed && isProcurementGroup && item.subItems && procurementOpen && (
                   <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
-                    {item.subItems.map((sub) => {
+                    {item.subItems.map((sub, subIndex) => {
                       const isSubActive = pathname === sub.href;
                       return (
                         <Link
-                          key={sub.name}
+                          key={`procurement-${sub.name}-${subIndex}`}
                           href={sub.href}
                           onClick={() => setMobileMenuOpen(false)}
                           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors ${
@@ -291,11 +291,11 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
                 {/* Sub-Items Menu for Staff & Shift Management */}
                 {!isCollapsed && isStaffGroup && item.subItems && staffManagementOpen && (
                   <div className="pl-6 py-1 space-y-0.5 border-l-2 border-gray-700/50 ml-4 mt-1 mb-2">
-                    {item.subItems.map((sub) => {
+                    {item.subItems.map((sub, subIndex) => {
                       const isSubActive = pathname === sub.href;
                       return (
                         <Link
-                          key={sub.name}
+                          key={`staff-${sub.name}-${subIndex}`}
                           href={sub.href}
                           onClick={() => setMobileMenuOpen(false)}
                           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors ${

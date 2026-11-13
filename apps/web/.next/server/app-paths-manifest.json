@@ -1,5 +1,8 @@
 {
-  "/login/page": "app/login/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/dashboard/pos/page": "app/dashboard/pos/page.js",
+  "/dashboard/customers/page": "app/dashboard/customers/page.js",
+  "/dashboard/support/page": "app/dashboard/support/page.js",
   "/dashboard/patients/page": "app/dashboard/patients/page.js",
-  "/dashboard/page": "app/dashboard/page.js"
+  "/dashboard/notifications/page": "app/dashboard/notifications/page.js"
 }

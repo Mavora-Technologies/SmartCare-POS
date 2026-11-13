@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { login, register, forgotPassword, logout } from './auth.controller';
+import { login, register, forgotPassword, logout, updateProfile, changePassword } from './auth.controller';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 import { db } from '../../config/db';
 import { users } from '../../db/schema';
@@ -26,6 +26,15 @@ router.post('/forgot-password', (req: Request, res: Response) => {
 
 router.post('/logout', (req: Request, res: Response) => {
   return logout(req, res) as any;
+});
+
+// NEW DYNAMIC PROFILE ROUTES
+router.put('/update-profile', requireEnterpriseContext, (req: Request, res: Response) => {
+  return updateProfile(req, res) as any;
+});
+
+router.put('/change-password', requireEnterpriseContext, (req: Request, res: Response) => {
+  return changePassword(req, res) as any;
 });
 
 // Dynamic session validation returning real tenant business name and branch name
