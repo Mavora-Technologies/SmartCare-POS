@@ -35,6 +35,16 @@ export const terminals = pgTable('terminals', {
   isActive: boolean('is_active').default(true),
 });
 
+export const facilities = pgTable('facilities', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  address: varchar('address', { length: 255 }),
+  phone: varchar('phone', { length: 50 }),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -162,7 +172,7 @@ export const medicineBatches = pgTable('medicine_batches', {
   expiryDate: date('expiry_date').notNull(),
   receivedDate: timestamp('received_date').defaultNow(),
   initialQuantity: integer('initial_quantity').notNull(),
-  currentQuantity: integer('current_quantity').notNull(), // Decremented dynamically on sale
+  currentQuantity: integer('current_quantity').notNull(),
   isQuarantined: boolean('is_quarantined').default(false),
 });
 
@@ -171,7 +181,7 @@ export const inventoryBalances = pgTable('inventory_balances', {
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
-  totalQuantity: integer('total_quantity').notNull().default(0), // Updated via triggers/transactions
+  totalQuantity: integer('total_quantity').notNull().default(0),
   reorderThreshold: integer('reorder_threshold').default(10),
   targetStockLevel: integer('target_stock_level').default(50),
 });
@@ -211,8 +221,8 @@ export const sales = pgTable('sales', {
 export const saleItems = pgTable('sale_items', {
   id: serial('id').primaryKey(),
   saleId: integer('sale_id').references(() => sales.id).notNull(),
-  medicineId: integer('medicine_id').references(() => medicines.id).notNull(), // Core ID
-  batchId: integer('batch_id').references(() => medicineBatches.id).notNull(), // Exact FEFO batch deducted
+  medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
+  batchId: integer('batch_id').references(() => medicineBatches.id).notNull(),
   quantity: integer('quantity').notNull(),
   unitSellingPrice: decimal('unit_selling_price', { precision: 10, scale: 2 }).notNull(),
   subtotal: decimal('subtotal', { precision: 10, scale: 2 }).notNull(),

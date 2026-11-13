@@ -177,3 +177,35 @@ export async function dispensePrescription(req: Request, res: Response) {
     return res.status(500).json({ error: error.message || 'Failed to dispense prescription securely.' });
   }
 }
+
+export async function getPrescribers(req: Request, res: Response) {
+  try {
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+
+    const allPrescribers = await db.select()
+      .from(schema.prescribers)
+      .where(eq(schema.prescribers.tenantId, tenantId));
+
+    return res.json(allPrescribers);
+  } catch (error: any) {
+    console.error('PRESCRIBERS FETCH ERROR:', error);
+    return res.status(500).json({ error: `Backend crash: ${error.message}` });
+  }
+}
+
+export async function getFacilities(req: Request, res: Response) {
+  try {
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+
+    const allFacilities = await db.select()
+      .from(schema.facilities)
+      .where(eq(schema.facilities.tenantId, tenantId));
+
+    return res.json(allFacilities);
+  } catch (error: any) {
+    console.error('FACILITIES FETCH ERROR:', error);
+    return res.status(500).json({ error: `Backend crash: ${error.message}` });
+  }
+}
