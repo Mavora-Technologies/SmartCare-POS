@@ -20,12 +20,20 @@ interface Medicine {
   name?: string;
 }
 
+interface Prescriber {
+  id: number;
+  name: string;
+  license_number?: string;
+  facility?: string;
+}
+
 export default function NewPrescriptionPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   
   const [patients, setPatients] = useState<Patient[]>([]);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
+  const [prescribers, setPrescribers] = useState<Prescriber[]>([]);
   const [isNewPatient, setIsNewPatient] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -52,9 +60,10 @@ export default function NewPrescriptionPage() {
   useEffect(() => {
     const fetchSystemData = async () => {
       try {
-        const [patRes, medRes] = await Promise.all([
+        const [patRes, medRes, presRes] = await Promise.all([
           fetch(`${API_URL}/api/patients`, { headers: getHeaders() }).catch(() => null),
           fetch(`${API_URL}/api/medicines`, { headers: getHeaders() }).catch(() => null),
+          fetch(`${API_URL}/api/prescribers`, { headers: getHeaders() }).catch(() => null),
         ]);
 
         if (patRes && patRes.ok) {
@@ -65,6 +74,11 @@ export default function NewPrescriptionPage() {
         if (medRes && medRes.ok) {
           const medData = await medRes.json();
           setMedicines(Array.isArray(medData) ? medData : medData.data || []);
+        }
+
+        if (presRes && presRes.ok) {
+          const presData = await presRes.json();
+          setPrescribers(Array.isArray(presData) ? presData : presData.data || []);
         }
       } catch (err) {
         console.warn('Fetch failed. Backend might be unreachable.');
@@ -134,6 +148,17 @@ export default function NewPrescriptionPage() {
           setFormData({ ...formData, patientId: String(selected.id), patientName: resolvedName });
         }
       }
+    } else if (name === 'prescriberSelect') {
+      const selectedDoc = prescribers.find(doc => String(doc.id) === value);
+      if (selectedDoc) {
+        setFormData({
+          ...formData,
+          prescriberName: selectedDoc.name,
+          facility: selectedDoc.facility || formData.facility
+        });
+      } else {
+        setFormData({ ...formData, prescriberName: '' });
+      }
     } else {
       setFormData({ ...formData, [name]: value });
     }
@@ -179,7 +204,14 @@ export default function NewPrescriptionPage() {
 
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Prescriber Name *</label>
-            <input required type="text" name="prescriberName" placeholder="e.g. Dr. Jane Doe" value={formData.prescriberName} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none" />
+            <select name="prescriberSelect" onChange={handleChange} required className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
+              <option value="">-- Select Prescriber --</option>
+              {prescribers.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.name} {doc.license_number ? `(${doc.license_number})` : ''}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
