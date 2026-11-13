@@ -7,7 +7,7 @@ import Link from 'next/link';
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState('admin@smartcare.co.ke');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -122,7 +122,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-[#8BCBF0]/15 border border-[#8BCBF0]/40 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-[#366498] focus:border-[#366498] outline-none transition-all shadow-sm" 
-                  placeholder="admin@smartcare.co.ke"
+                  placeholder="e.g. user@company.com"
                 />
               </div>
             </div>
@@ -130,7 +130,6 @@ export default function LoginPage() {
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-xs font-bold text-gray-700">Password</label>
-                {/* FIXED FORGOT PASSWORD LINK HERE */}
                 <Link href="/forgot-password" className="text-xs font-bold text-[#62C02A] hover:underline">
                   Forgot password?
                 </Link>
