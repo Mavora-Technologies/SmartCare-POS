@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import * as dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 
+// Route Imports
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import authRoutes from './modules/auth/auth.routes';
 import medicinesRoutes from './modules/medicines/medicines.routes';
@@ -12,7 +13,6 @@ import posRoutes from './modules/pos/pos.routes';
 import prescriptionsRoutes from './modules/prescriptions/prescriptions.routes';
 import purchasingRoutes from './modules/purchasing/purchasing.routes';
 import insuranceRoutes from './modules/insurance/insurance.routes';
-import shiftsRoutes from './modules/shifts/shifts.routes';
 import reportsRoutes from './modules/reports/reports.routes';
 import aiRoutes from './modules/ai/ai.routes';
 import customersRoutes from './modules/customers/customers.routes';
@@ -31,6 +31,12 @@ import notificationsRoutes from './modules/notifications/notifications.routes';
 import patientsRoutes from './modules/patients/patients.routes';
 import employeesRoutes from './modules/employees/employees.routes';
 import rolesRoutes from './modules/roles/roles.routes';
+
+// Newly Added Staff & Shift Modules
+import shiftPlannerRoutes from './modules/shifts/planner.routes';
+import attendanceRoutes from './modules/shifts/attendance.routes';
+import handoversRoutes from './modules/shifts/handovers.routes';
+import cashDrawerRoutes from './modules/shifts/cash-drawers.routes';
 
 dotenv.config();
 
@@ -98,7 +104,6 @@ app.use('/api/pos', requireEnterpriseContext, posRoutes);
 app.use('/api/prescriptions', requireEnterpriseContext, prescriptionsRoutes);
 app.use('/api/purchasing', requireEnterpriseContext, purchasingRoutes);
 app.use('/api/insurance', requireEnterpriseContext, insuranceRoutes);
-app.use('/api/shifts', requireEnterpriseContext, shiftsRoutes);
 app.use('/api/reports', requireEnterpriseContext, reportsRoutes);
 app.use('/api/ai', requireEnterpriseContext, aiRoutes);
 app.use('/api/customers', requireEnterpriseContext, customersRoutes);
@@ -118,6 +123,12 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
 app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
 app.use('/api/roles', requireEnterpriseContext, rolesRoutes);
+
+// NEW STAFF & SHIFT MODULES
+app.use('/api/shift-planner', requireEnterpriseContext, shiftPlannerRoutes);
+app.use('/api/attendance', requireEnterpriseContext, attendanceRoutes);
+app.use('/api/handovers', requireEnterpriseContext, handoversRoutes);
+app.use('/api/cash-drawers', requireEnterpriseContext, cashDrawerRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

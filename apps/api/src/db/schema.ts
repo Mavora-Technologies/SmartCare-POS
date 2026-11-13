@@ -74,6 +74,7 @@ export const roles = pgTable('roles', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   roleName: varchar('role_name', { length: 100 }).notNull(),
+  roleSlug: varchar('role_slug', { length: 100 }).notNull(),
   description: text('description'),
   isActive: boolean('is_active').default(true),
   createdAt: timestamp('created_at').defaultNow(),
@@ -82,13 +83,8 @@ export const roles = pgTable('roles', {
 export const rolePermissions = pgTable('role_permissions', {
   id: serial('id').primaryKey(),
   roleId: integer('role_id').references(() => roles.id, { onDelete: 'cascade' }).notNull(),
-  moduleName: varchar('module_name', { length: 100 }).notNull(),
-  canCreate: boolean('can_create').default(false),
-  canRead: boolean('can_read').default(true),
-  canUpdate: boolean('can_update').default(false),
-  canDelete: boolean('can_delete').default(false),
-  canApprove: boolean('can_approve').default(false),
-  canExport: boolean('can_export').default(false),
+  permissionKey: varchar('permission_key', { length: 150 }).notNull(),
+  isEnabled: boolean('is_enabled').default(true).notNull(),
 });
 
 // 2. Catalog & Pricing
@@ -366,21 +362,6 @@ export const supplierInvoices = pgTable('supplier_invoices', {
 });
 
 // 9. Compliance & Auditing
-export const cashierShifts = pgTable('cashier_shifts', {
-  id: serial('id').primaryKey(),
-  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
-  branchId: integer('branch_id').references(() => branches.id).notNull(),
-  cashierId: integer('cashier_id').references(() => users.id).notNull(),
-  openedAt: timestamp('opened_at').defaultNow().notNull(),
-  closedAt: timestamp('closed_at'),
-  openingCashBalance: decimal('opening_cash_balance', { precision: 10, scale: 2 }).notNull(),
-  expectedCashAmount: decimal('expected_cash_amount', { precision: 10, scale: 2 }),
-  actualCashAmount: decimal('actual_cash_amount', { precision: 10, scale: 2 }),
-  variance: decimal('variance', { precision: 10, scale: 2 }),
-  status: varchar('status', { length: 50 }).default('open'),
-  reconciliationNotes: text('reconciliation_notes'),
-});
-
 export const auditLogs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -450,4 +431,64 @@ export const notifications = pgTable('notifications', {
   message: text('message').notNull(),
   isRead: boolean('is_read').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ==========================================
+// 12. NEW: Workforce, Shifts, & Cash Drawers
+// ==========================================
+
+export const shiftSchedules = pgTable('shift_schedules', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  employeeId: integer('employee_id').references(() => employees.id).notNull(),
+  shiftDate: date('shift_date').notNull(),
+  startTime: timestamp('start_time').notNull(),
+  endTime: timestamp('end_time').notNull(),
+  status: varchar('status', { length: 50 }).default('SCHEDULED'), 
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const attendanceLogs = pgTable('attendance_logs', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  employeeId: integer('employee_id').references(() => employees.id).notNull(),
+  clockInTime: timestamp('clock_in_time').notNull(),
+  clockOutTime: timestamp('clock_out_time'),
+  biometricHash: varchar('biometric_hash', { length: 255 }),
+  isLate: boolean('is_late').default(false),
+  isEarlyLeave: boolean('is_early_leave').default(false),
+  managerApprovalId: integer('manager_approval_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const shiftHandovers = pgTable('shift_handovers', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  outgoingEmployeeId: integer('outgoing_employee_id').references(() => employees.id).notNull(),
+  incomingEmployeeId: integer('incoming_employee_id').references(() => employees.id).notNull(),
+  handoverTime: timestamp('handover_time').defaultNow().notNull(),
+  cashBalanceTransferred: decimal('cash_balance_transferred', { precision: 12, scale: 2 }),
+  operationalNotes: text('operational_notes'),
+  status: varchar('status', { length: 50 }).default('COMPLETED'),
+});
+
+export const cashierShifts = pgTable('cashier_shifts', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  branchId: integer('branch_id').references(() => branches.id).notNull(),
+  terminalId: integer('terminal_id').references(() => terminals.id).notNull(),
+  cashierId: integer('cashier_id').references(() => users.id).notNull(),
+  openedAt: timestamp('opened_at').defaultNow().notNull(),
+  closedAt: timestamp('closed_at'),
+  openingCashBalance: decimal('opening_cash_balance', { precision: 10, scale: 2 }).notNull(),
+  expectedCashAmount: decimal('expected_cash_amount', { precision: 10, scale: 2 }),
+  actualCashAmount: decimal('actual_cash_amount', { precision: 10, scale: 2 }),
+  variance: decimal('variance', { precision: 10, scale: 2 }),
+  status: varchar('status', { length: 50 }).default('open'), 
+  reconciliationNotes: text('reconciliation_notes'),
+  managerApprovalId: integer('manager_approval_id').references(() => users.id),
 });
