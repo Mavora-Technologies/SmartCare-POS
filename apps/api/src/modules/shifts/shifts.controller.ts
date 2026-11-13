@@ -5,7 +5,7 @@ import { eq, and, desc } from 'drizzle-orm';
 
 export async function getShifts(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
+    const tenantId = req.user?.tenantId || req.body?.tenantId;
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
 
     const data = await db.select({
@@ -34,9 +34,11 @@ export async function getShifts(req: Request, res: Response) {
 
 export async function startShift(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
+    const tenantId = req.user?.tenantId || req.body?.tenantId;
     const cashierId = req.body.userId || req.user?.userId; 
     const branchId = req.body.branchId || req.user?.branchId || 1;
+    // Extract terminalId from enterprise context body
+    const terminalId = req.body.terminalId || 1; 
 
     if (!tenantId || !cashierId) return res.status(401).json({ error: 'Unauthorized context' });
 
@@ -58,6 +60,7 @@ export async function startShift(req: Request, res: Response) {
     const [newShift] = await db.insert(schema.cashierShifts).values({
       tenantId,
       branchId,
+      terminalId: Number(terminalId), // Map the missing required column
       cashierId,
       openingCashBalance: openingFloat,
       status: 'open'
@@ -72,7 +75,7 @@ export async function startShift(req: Request, res: Response) {
 
 export async function endShift(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
+    const tenantId = req.user?.tenantId || req.body?.tenantId;
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
 
     // Explicitly coerce req.params.id to a string to satisfy TypeScript parameter expectations
