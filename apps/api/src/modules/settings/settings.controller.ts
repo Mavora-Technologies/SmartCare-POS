@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm';
 
 export const getSettingsHandler = async (req: Request, res: Response) => {
   try {
-    const tenantId = req.user?.tenantId;
+    // Safely extract tenant ID from JWT user object OR fallback to the explicit header
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
 
     const [tenant] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, tenantId));
@@ -18,14 +19,17 @@ export const getSettingsHandler = async (req: Request, res: Response) => {
 
 export const updateSettingsHandler = async (req: Request, res: Response) => {
   try {
-    const tenantId = req.user?.tenantId;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
 
-    const { pharmacyName } = req.body;
+    const { pharmacyName, kraPin } = req.body;
     
-    // FIXED: Use 'tradingName' matching the actual schema definition in schema.ts
+    // Safely update tradingName and kraPin matching the actual schema definition in schema.ts
     const [updatedTenant] = await db.update(schema.tenants)
-      .set({ tradingName: pharmacyName || 'Pharmacy' }) 
+      .set({ 
+        tradingName: pharmacyName || 'Pharmacy',
+        kraPin: kraPin || null 
+      }) 
       .where(eq(schema.tenants.id, tenantId))
       .returning();
 

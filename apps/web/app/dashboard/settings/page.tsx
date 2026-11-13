@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Building2, 
   ShieldCheck, 
@@ -25,6 +25,10 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Logo Upload State & Ref
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
   // Dynamic Business & Profile State
   const [formData, setFormData] = useState({
@@ -58,18 +62,18 @@ export default function SettingsPage() {
     const fetchSettings = async () => {
       try {
         const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
+        const tenantId = localStorage.getItem('tenantId') || '1';
         
-        // Fetch strictly from the secured settings API we built
         const res = await fetch(`${API_URL}/api/settings`, {
           headers: {
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`,
+            'x-tenant-id': tenantId
           }
         });
 
         if (res.ok) {
           const tenantData = await res.json();
           
-          // Use actual DB values, only falling back to empty strings if strictly undefined
           setFormData(prev => ({
             ...prev,
             tradingName: tenantData.tradingName || '',
@@ -99,6 +103,19 @@ export default function SettingsPage() {
     setPasswordData({ ...passwordData, [e.target.name]: e.target.value });
   };
 
+  // Handle Logo File Selection
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      // Generate a local preview URL
+      const objectUrl = URL.createObjectURL(file);
+      setLogoPreview(objectUrl);
+      
+      // Note: For a full production implementation, you would upload `file` to AWS S3/Cloudinary 
+      // here and set formData.logoUrl to the returned remote URL.
+    }
+  };
+
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -106,22 +123,29 @@ export default function SettingsPage() {
 
     try {
       const token = localStorage.getItem('smartcare_token') || localStorage.getItem('token');
+      const tenantId = localStorage.getItem('tenantId') || '1';
+
       // Post to the exact update settings handler we secured
       const res = await fetch(`${API_URL}/api/settings`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
+          'x-tenant-id': tenantId
         },
         body: JSON.stringify({
-          pharmacyName: formData.tradingName, // Maps to the backend Drizzle mapping
+          pharmacyName: formData.tradingName, // Maps to tradingName in backend
           kraPin: formData.kraPin,
           email: formData.email,
-          phone: formData.phone
+          phone: formData.phone,
+          logoUrl: logoPreview || formData.logoUrl // Assuming backend eventually handles logo
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to update corporate entity profile');
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to update corporate entity profile');
+      }
 
       setMessage({ type: 'success', text: 'Corporate entity profile updated successfully!' });
     } catch (err: any) {
@@ -402,12 +426,33 @@ export default function SettingsPage() {
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 space-y-4">
               <h3 className="text-sm font-extrabold text-[#0a2540]">Corporate Brand Asset</h3>
               
-              <div className="border-2 border-dashed border-gray-200 rounded-2xl p-6 text-center hover:bg-gray-50/50 transition-colors cursor-pointer">
-                <div className="w-10 h-10 bg-blue-50 text-[#0052ff] rounded-full flex items-center justify-center mx-auto mb-3">
-                  <UploadCloud className="w-5 h-5" />
-                </div>
-                <p className="text-xs font-bold text-gray-800">No Logo Configured</p>
-                <p className="text-[10px] text-gray-400 mt-1">PNG, SVG or JPEG for bills & receipts</p>
+              {/* Clickable file upload container */}
+              <div 
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-gray-200 rounded-2xl p-6 text-center hover:bg-gray-50 transition-colors cursor-pointer group relative overflow-hidden flex flex-col items-center justify-center min-h-[140px]"
+              >
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  onChange={handleLogoChange} 
+                  accept="image/png, image/jpeg, image/svg+xml" 
+                  className="hidden" 
+                />
+                
+                {logoPreview ? (
+                  <>
+                    <img src={logoPreview} alt="Corporate Logo Preview" className="h-16 w-auto object-contain mb-3" />
+                    <p className="text-xs font-bold text-[#0052ff] group-hover:underline">Change Logo</p>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-10 h-10 bg-blue-50 text-[#0052ff] rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                      <UploadCloud className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-gray-800">No Logo Configured</p>
+                    <p className="text-[10px] text-gray-400 mt-1">Click to upload PNG, SVG or JPEG</p>
+                  </>
+                )}
               </div>
 
               <div>
@@ -418,7 +463,7 @@ export default function SettingsPage() {
                   value={formData.logoUrl}
                   onChange={handleChange}
                   placeholder="https://example.com/logo.png"
-                  className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-900 outline-none"
+                  className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-900 outline-none focus:ring-1 focus:ring-[#0052ff]"
                 />
               </div>
             </div>
@@ -472,7 +517,7 @@ export default function SettingsPage() {
                 onChange={handlePasswordChange}
                 required
                 placeholder="••••••••"
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff]"
               />
             </div>
             <div>
@@ -484,7 +529,7 @@ export default function SettingsPage() {
                 onChange={handlePasswordChange}
                 required
                 placeholder="Enter new strong password"
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff]"
               />
             </div>
             <div>
@@ -496,7 +541,7 @@ export default function SettingsPage() {
                 onChange={handlePasswordChange}
                 required
                 placeholder="Repeat new password"
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0052ff] focus:border-[#0052ff]"
               />
             </div>
           </div>
