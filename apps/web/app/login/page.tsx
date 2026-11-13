@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -50,8 +51,17 @@ export default function LoginPage() {
       document.cookie = `token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
       document.cookie = `smartcare_token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
 
-      // 3. Navigate securely to the dashboard (or back to the page the user originally tried to access)
-      const redirectTo = searchParams?.get('redirect_to') || '/dashboard';
+      // 3. Dynamic Role-Based Redirection (Preventing forbidden landing pages)
+      const userRole = (data.user?.role || '').toLowerCase();
+      let defaultRedirect = '/dashboard';
+
+      if (userRole === 'cashier') {
+        defaultRedirect = '/dashboard/pos'; // Cashiers land straight on POS
+      } else if (userRole === 'pharmacist') {
+        defaultRedirect = '/dashboard/medicines'; // Pharmacists land straight on Medicines
+      }
+
+      const redirectTo = searchParams?.get('redirect_to') || defaultRedirect;
       router.push(redirectTo);
       
     } catch (err: any) {
@@ -62,8 +72,16 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-white font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden">
-      <div className="hidden lg:flex lg:w-1/2 relative bg-[#071321] overflow-hidden flex-col justify-between p-12 lg:p-16">
+    <div className="min-h-screen w-full flex bg-white font-sans selection:bg-[#366498] selection:text-white overflow-x-hidden relative">
+      
+      {/* Back to Home Button */}
+      <div className="absolute top-6 left-6 lg:left-12 z-50">
+        <Link href="/" className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-full text-xs font-bold transition-all shadow-sm">
+          <ArrowLeft className="w-4 h-4" /> Back to Home
+        </Link>
+      </div>
+
+      <div className="hidden lg:flex lg:w-1/2 relative bg-[#071321] overflow-hidden flex-col justify-between p-12 lg:p-16 pt-24">
         <div 
           className="absolute inset-0 bg-cover bg-center opacity-85" 
           style={{ backgroundImage: `url('https://images.unsplash.com/photo-1587854692152-cbe660dbde88?q=80&w=1400&auto=format&fit=crop')` }}
@@ -98,7 +116,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 lg:p-16 bg-white">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 lg:p-16 bg-white pt-24">
         <div className="w-full max-w-md space-y-8">
           <div className="space-y-1.5">
             <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Sign in to SmartCare-POS</h1>
