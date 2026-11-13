@@ -36,30 +36,20 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
-    "/dashboard/medicines/page": [
+    "/dashboard/patients/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/medicines/page.js"
+      "static/chunks/app/dashboard/patients/page.js"
     ],
-    "/dashboard/medicines/new/page": [
+    "/dashboard/notifications/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/medicines/new/page.js"
+      "static/chunks/app/dashboard/notifications/page.js"
     ],
-    "/dashboard/pos/page": [
+    "/dashboard/support/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/pos/page.js"
-    ],
-    "/dashboard/prescriptions/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/prescriptions/page.js"
-    ],
-    "/dashboard/prescriptions/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/prescriptions/new/page.js"
+      "static/chunks/app/dashboard/support/page.js"
     ]
   }
 }

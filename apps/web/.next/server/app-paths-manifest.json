@@ -1,7 +1,5 @@
 {
-  "/dashboard/medicines/new/page": "app/dashboard/medicines/new/page.js",
-  "/dashboard/medicines/page": "app/dashboard/medicines/page.js",
-  "/dashboard/prescriptions/page": "app/dashboard/prescriptions/page.js",
-  "/dashboard/pos/page": "app/dashboard/pos/page.js",
-  "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js"
+  "/login/page": "app/login/page.js",
+  "/dashboard/patients/page": "app/dashboard/patients/page.js",
+  "/dashboard/page": "app/dashboard/page.js"
 }
