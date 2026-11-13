@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Sidebar from './Sidebar';
-import { ShoppingBag, ChevronDown, Bell, Store, HelpCircle, LogOut, KeyRound, UserCog, X } from 'lucide-react';
+import { ShoppingBag, ChevronDown, Bell, Store, HelpCircle, LogOut, KeyRound, UserCog, Building2, X } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -172,7 +172,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => { isMounted = false; };
   }, []);
 
-  // Ensure robust headers to prevent HTML 404 responses
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') : null;
     return {
@@ -182,7 +181,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   };
 
-  // --- Handlers for Modals ---
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(''); setModalSuccess('');
@@ -229,14 +227,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update profile');
       
-      // Dynamic Real-Time State Update across layout
       const fName = nameData.firstName.trim();
       const lName = nameData.lastName.trim();
       setUserName(fName);
       setUserFullName(`${fName} ${lName}`);
       setUserInitials(`${fName.charAt(0)}${lName ? lName.charAt(0) : ''}`.toUpperCase());
 
-      // Update LocalStorage to persist changes instantly
       if (profile) {
         const updatedProfile = { ...profile, firstName: fName, lastName: lName, name: `${fName} ${lName}` };
         setProfile(updatedProfile);
@@ -276,7 +272,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm transition-opacity" onClick={() => setMobileMenuOpen(false)} />
       )}
 
-      {/* Passing the secure rawRole down to the sidebar */}
       <Sidebar 
         mobileMenuOpen={mobileMenuOpen} 
         setMobileMenuOpen={setMobileMenuOpen} 
@@ -337,6 +332,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </div>
                   
                   <div className="p-2">
+                    {rawRole !== 'cashier' && (
+                      <>
+                        <Link href="/dashboard/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                          <Building2 className="w-4 h-4 text-gray-400" /> Business Profile
+                        </Link>
+                        <Link href="/dashboard/settings/branches" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">
+                          <Store className="w-4 h-4 text-gray-400" /> Locations & Outlets
+                        </Link>
+                      </>
+                    )}
+
                     <button 
                       onClick={() => {
                         setIsPasswordModalOpen(true);
@@ -431,7 +437,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <form onSubmit={handleNameChange} className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden slide-in-from-bottom-4 animate-in">
             <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
               <div>
-                <h3 className="text-lg font-black text-gray-900">Change Name</h3>
+                <h3 className="text-lg font-black text-gray-900">Change Name & Username</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Update how you appear across the system.</p>
               </div>
               <button type="button" onClick={() => setIsNameModalOpen(false)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100">
