@@ -1,23 +1,32 @@
 import { Router, Request, Response } from 'express';
-import { db } from '../../config/db';
-import * as schema from '../../db/schema';
-import { eq } from 'drizzle-orm';
+import { 
+  getSettingsHandler, 
+  updateSettingsHandler, 
+  getNotificationsHandler, 
+  markNotificationReadHandler 
+} from './settings.controller';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-router.get('/', requireEnterpriseContext, async (req: Request, res: Response) => {
-  try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
+// GET /api/settings
+router.get('/', requireEnterpriseContext, (req: Request, res: Response) => {
+  return getSettingsHandler(req, res) as any;
+});
 
-    const [tenant] = await db.select().from(schema.tenants).where(eq(schema.tenants.id, tenantId));
-    
-    return res.json(tenant || { error: 'Settings not found' });
-  } catch (error) {
-    console.error('Error fetching settings:', error);
-    return res.status(500).json({ error: 'Failed to fetch settings' });
-  }
+// PUT /api/settings
+router.put('/', requireEnterpriseContext, (req: Request, res: Response) => {
+  return updateSettingsHandler(req, res) as any;
+});
+
+// GET /api/settings/notifications
+router.get('/notifications', requireEnterpriseContext, (req: Request, res: Response) => {
+  return getNotificationsHandler(req, res) as any;
+});
+
+// PUT /api/settings/notifications/read
+router.put('/notifications/read', requireEnterpriseContext, (req: Request, res: Response) => {
+  return markNotificationReadHandler(req, res) as any;
 });
 
 export default router;
