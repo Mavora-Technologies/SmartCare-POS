@@ -1,109 +1,76 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import * as schema from '../../db/schema';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 
-export async function getShifts(req: Request, res: Response) {
+export async function getEmployees(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || req.body?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    const data = await db.select({
-      id: schema.cashierShifts.id,
-      cashierId: schema.cashierShifts.cashierId,
-      firstName: schema.users.firstName,
-      lastName: schema.users.lastName,
-      branchId: schema.cashierShifts.branchId,
-      openedAt: schema.cashierShifts.openedAt,
-      closedAt: schema.cashierShifts.closedAt,
-      status: schema.cashierShifts.status,
-      openingCashBalance: schema.cashierShifts.openingCashBalance,
-      actualCashAmount: schema.cashierShifts.actualCashAmount
-    })
-    .from(schema.cashierShifts)
-    .leftJoin(schema.users, eq(schema.cashierShifts.cashierId, schema.users.id))
-    .where(eq(schema.cashierShifts.tenantId, tenantId))
-    .orderBy(desc(schema.cashierShifts.openedAt));
-
-    return res.status(200).json(data);
-  } catch (error) {
-    console.error('Fetch shifts error:', error);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    const data = await db.select().from(schema.employees).where(eq(schema.employees.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
   }
 }
 
-export async function startShift(req: Request, res: Response) {
+export async function getRoles(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || req.body?.tenantId;
-    const cashierId = req.body.userId || req.user?.userId; 
-    const branchId = req.body.branchId || req.user?.branchId || 1;
-    // Extract terminalId from enterprise context body
-    const terminalId = req.body.terminalId || 1; 
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    if (!tenantId || !cashierId) return res.status(401).json({ error: 'Unauthorized context' });
-
-    const existingShift = await db.select().from(schema.cashierShifts)
-      .where(
-        and(
-          eq(schema.cashierShifts.tenantId, tenantId), 
-          eq(schema.cashierShifts.cashierId, cashierId), 
-          eq(schema.cashierShifts.status, 'open')
-        )
-      );
-
-    if (existingShift.length > 0) {
-      return res.status(403).json({ error: 'Security Alert: This employee already has an active shift.' });
-    }
-
-    const openingFloat = req.body.openingCash !== undefined ? String(req.body.openingCash) : '0.00';
-
-    const [newShift] = await db.insert(schema.cashierShifts).values({
-      tenantId,
-      branchId,
-      terminalId: Number(terminalId), // Map the missing required column
-      cashierId,
-      openingCashBalance: openingFloat,
-      status: 'open'
-    }).returning();
-
-    return res.status(201).json(newShift);
-  } catch (error) {
-    console.error('Start shift error:', error);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    const data = await db.select().from(schema.roles).where(eq(schema.roles.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
   }
 }
 
-export async function endShift(req: Request, res: Response) {
+export async function getShiftSchedules(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || req.body?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    // Explicitly coerce req.params.id to a string to satisfy TypeScript parameter expectations
-    const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const shiftId = parseInt(String(rawId), 10);
-    
-    if (isNaN(shiftId)) {
-      return res.status(400).json({ error: 'Invalid shift ID provided' });
-    }
+    const data = await db.select().from(schema.shiftSchedules).where(eq(schema.shiftSchedules.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+}
 
-    const { actualCash } = req.body;
+export async function getAttendanceLogs(req: Request, res: Response) {
+  try {
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    const updatedShift = await db.update(schema.cashierShifts)
-      .set({
-        closedAt: new Date(),
-        actualCashAmount: actualCash !== undefined ? String(actualCash) : '0.00',
-        status: 'closed'
-      })
-      .where(and(eq(schema.cashierShifts.id, shiftId), eq(schema.cashierShifts.tenantId, tenantId)))
-      .returning();
+    const data = await db.select().from(schema.attendanceLogs).where(eq(schema.attendanceLogs.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+}
 
-    if (!updatedShift || updatedShift.length === 0) {
-      return res.status(404).json({ error: 'Active shift not found' });
-    }
+export async function getShiftHandovers(req: Request, res: Response) {
+  try {
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
-    return res.status(200).json(updatedShift[0]);
-  } catch (error) {
-    console.error('End shift error:', error);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    const data = await db.select().from(schema.shiftHandovers).where(eq(schema.shiftHandovers.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+}
+
+export async function getCashierShifts(req: Request, res: Response) {
+  try {
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+
+    const data = await db.select().from(schema.cashierShifts).where(eq(schema.cashierShifts.tenantId, tenantId));
+    return res.json(data);
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
   }
 }

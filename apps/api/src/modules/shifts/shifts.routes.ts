@@ -1,11 +1,20 @@
 import { Router } from 'express';
-import { getShifts, startShift, endShift } from './shifts.controller';
-import { requireEnterpriseContext } from '../../middleware/auth/rbac';
+import { 
+  getEmployees, 
+  getRoles, 
+  getShiftSchedules, 
+  getAttendanceLogs, 
+  getShiftHandovers, 
+  getCashierShifts 
+} from './shifts.controller';
 
 const router = Router();
 
-router.get('/', requireEnterpriseContext, getShifts);
-router.post('/start', requireEnterpriseContext, startShift);
-router.patch('/:id/end', requireEnterpriseContext, endShift);
+router.get('/employees', getEmployees);
+router.get('/roles', getRoles);
+router.get('/shifts', getShiftSchedules);
+router.get('/attendance', getAttendanceLogs);
+router.get('/handovers', getShiftHandovers);
+router.get('/cashier-shifts', getCashierShifts);
 
 export default router;

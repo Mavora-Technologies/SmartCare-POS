@@ -32,6 +32,8 @@ import patientsRoutes from './modules/patients/patients.routes';
 import employeesRoutes from './modules/employees/employees.routes';
 import rolesRoutes from './modules/roles/roles.routes';
 
+// Controller Imports for Dropdowns
+import { getPrescribers, getFacilities } from './modules/prescriptions/prescriptions.controller';
 
 // Newly Added Staff & Shift Modules
 import shiftPlannerRoutes from './modules/shifts/planner.routes';
@@ -124,6 +126,10 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
 app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
 app.use('/api/roles', requireEnterpriseContext, rolesRoutes);
+
+// Dedicated Root-Level Endpoints for Frontend Dropdowns
+app.get('/api/prescribers', requireEnterpriseContext, getPrescribers);
+app.get('/api/facilities', requireEnterpriseContext, getFacilities);
 
 // NEW STAFF & SHIFT MODULES
 app.use('/api/shift-planner', requireEnterpriseContext, shiftPlannerRoutes);
