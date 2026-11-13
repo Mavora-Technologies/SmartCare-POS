@@ -51,14 +51,17 @@ export default function LoginPage() {
       document.cookie = `token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
       document.cookie = `smartcare_token=${data.token}; path=/; max-age=43200; SameSite=Lax; ${isSecure}`;
 
-      // 3. Dynamic Role-Based Redirection (Preventing forbidden landing pages)
+      // 3. Strict Role-Based Redirection matching user specifications
       const userRole = (data.user?.role || '').toLowerCase();
       let defaultRedirect = '/dashboard';
 
       if (userRole === 'cashier') {
-        defaultRedirect = '/dashboard/pos'; // Cashiers land straight on POS
+        defaultRedirect = '/dashboard/pos'; // Cashier lands on POS
       } else if (userRole === 'pharmacist') {
-        defaultRedirect = '/dashboard/medicines'; // Pharmacists land straight on Medicines
+        defaultRedirect = '/dashboard/medicines'; // Pharmacist lands on Medicines
+      } else {
+        // Managers, Admins, and any elevated roles see the full Dashboard
+        defaultRedirect = '/dashboard';
       }
 
       const redirectTo = searchParams?.get('redirect_to') || defaultRedirect;
