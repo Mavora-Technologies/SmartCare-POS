@@ -27,6 +27,11 @@ interface Prescriber {
   facility?: string;
 }
 
+interface Facility {
+  id: number;
+  name: string;
+}
+
 export default function NewPrescriptionPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -34,6 +39,7 @@ export default function NewPrescriptionPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [prescribers, setPrescribers] = useState<Prescriber[]>([]);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
   const [isNewPatient, setIsNewPatient] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -60,10 +66,11 @@ export default function NewPrescriptionPage() {
   useEffect(() => {
     const fetchSystemData = async () => {
       try {
-        const [patRes, medRes, presRes] = await Promise.all([
+        const [patRes, medRes, presRes, facRes] = await Promise.all([
           fetch(`${API_URL}/api/patients`, { headers: getHeaders() }).catch(() => null),
           fetch(`${API_URL}/api/medicines`, { headers: getHeaders() }).catch(() => null),
           fetch(`${API_URL}/api/prescribers`, { headers: getHeaders() }).catch(() => null),
+          fetch(`${API_URL}/api/facilities`, { headers: getHeaders() }).catch(() => null),
         ]);
 
         if (patRes && patRes.ok) {
@@ -79,6 +86,11 @@ export default function NewPrescriptionPage() {
         if (presRes && presRes.ok) {
           const presData = await presRes.json();
           setPrescribers(Array.isArray(presData) ? presData : presData.data || []);
+        }
+
+        if (facRes && facRes.ok) {
+          const facData = await facRes.json();
+          setFacilities(Array.isArray(facData) ? facData : facData.data || []);
         }
       } catch (err) {
         console.warn('Fetch failed. Backend might be unreachable.');
@@ -216,7 +228,14 @@ export default function NewPrescriptionPage() {
 
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Clinic / Facility *</label>
-            <input required type="text" name="facility" placeholder="e.g. City General Hospital" value={formData.facility} onChange={handleChange} className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none" />
+            <select name="facility" value={formData.facility} onChange={handleChange} required className="w-full border border-gray-200 rounded-xl p-3.5 text-sm font-medium bg-white focus:ring-2 focus:ring-[#366498] outline-none">
+              <option value="">-- Select Clinic / Facility --</option>
+              {facilities.map((fac) => (
+                <option key={fac.id} value={fac.name}>
+                  {fac.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="md:col-span-2 pt-2 border-t border-gray-100">
