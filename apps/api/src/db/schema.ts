@@ -1,4 +1,5 @@
 import { pgTable, serial, varchar, timestamp, boolean, integer, decimal, text, date, jsonb, pgEnum } from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
 
 export const movementTypeEnum = pgEnum('movement_type', [
   'opening_stock', 'purchase_receipt', 'sale', 'dispensing', 
@@ -6,7 +7,9 @@ export const movementTypeEnum = pgEnum('movement_type', [
   'damage', 'expiry', 'recall', 'quarantine'
 ]);
 
+// ==========================================
 // 1. Core Organization
+// ==========================================
 export const tenants = pgTable('tenants', {
   id: serial('id').primaryKey(),
   tradingName: varchar('trading_name', { length: 255 }).notNull(),
@@ -87,7 +90,9 @@ export const rolePermissions = pgTable('role_permissions', {
   isEnabled: boolean('is_enabled').default(true).notNull(),
 });
 
-// 2. Catalog & Pricing
+// ==========================================
+// 2. CENTRAL CATALOG & PRICING (Single Source of Truth)
+// ==========================================
 export const medicineCategories = pgTable('medicine_categories', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -126,7 +131,9 @@ export const medicinePrices = pgTable('medicine_prices', {
   effectiveDate: timestamp('effective_date').defaultNow(),
 });
 
+// ==========================================
 // 3. Suppliers
+// ==========================================
 export const suppliers = pgTable('suppliers', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -141,7 +148,9 @@ export const suppliers = pgTable('suppliers', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
-// 4. Inventory & Batches
+// ==========================================
+// 4. INVENTORY & BATCHES (Dynamically Linked)
+// ==========================================
 export const medicineBatches = pgTable('medicine_batches', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -153,7 +162,7 @@ export const medicineBatches = pgTable('medicine_batches', {
   expiryDate: date('expiry_date').notNull(),
   receivedDate: timestamp('received_date').defaultNow(),
   initialQuantity: integer('initial_quantity').notNull(),
-  currentQuantity: integer('current_quantity').notNull(),
+  currentQuantity: integer('current_quantity').notNull(), // Decremented dynamically on sale
   isQuarantined: boolean('is_quarantined').default(false),
 });
 
@@ -162,7 +171,7 @@ export const inventoryBalances = pgTable('inventory_balances', {
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
   branchId: integer('branch_id').references(() => branches.id).notNull(),
   medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
-  totalQuantity: integer('total_quantity').notNull().default(0),
+  totalQuantity: integer('total_quantity').notNull().default(0), // Updated via triggers/transactions
   reorderThreshold: integer('reorder_threshold').default(10),
   targetStockLevel: integer('target_stock_level').default(50),
 });
@@ -181,7 +190,9 @@ export const stockMovements = pgTable('stock_movements', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
-// 5. Sales & POS
+// ==========================================
+// 5. SALES & POS (Dynamically Linked)
+// ==========================================
 export const sales = pgTable('sales', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -200,8 +211,8 @@ export const sales = pgTable('sales', {
 export const saleItems = pgTable('sale_items', {
   id: serial('id').primaryKey(),
   saleId: integer('sale_id').references(() => sales.id).notNull(),
-  medicineId: integer('medicine_id').references(() => medicines.id).notNull(),
-  batchId: integer('batch_id').references(() => medicineBatches.id).notNull(),
+  medicineId: integer('medicine_id').references(() => medicines.id).notNull(), // Core ID
+  batchId: integer('batch_id').references(() => medicineBatches.id).notNull(), // Exact FEFO batch deducted
   quantity: integer('quantity').notNull(),
   unitSellingPrice: decimal('unit_selling_price', { precision: 10, scale: 2 }).notNull(),
   subtotal: decimal('subtotal', { precision: 10, scale: 2 }).notNull(),
@@ -217,7 +228,9 @@ export const payments = pgTable('payments', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+// ==========================================
 // 6. Prescriptions & Clinical
+// ==========================================
 export const patients = pgTable('patients', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -280,7 +293,9 @@ export const dispensingItems = pgTable('dispensing_items', {
   dispensedQuantity: integer('dispensed_quantity').notNull(),
 });
 
+// ==========================================
 // 7. Customers & Insurance
+// ==========================================
 export const customers = pgTable('customers', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -325,7 +340,9 @@ export const insuranceClaims = pgTable('insurance_claims', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+// ==========================================
 // 8. Purchasing
+// ==========================================
 export const purchaseOrders = pgTable('purchase_orders', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -361,7 +378,9 @@ export const supplierInvoices = pgTable('supplier_invoices', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+// ==========================================
 // 9. Compliance & Auditing
+// ==========================================
 export const auditLogs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -388,7 +407,9 @@ export const taxInvoices = pgTable('tax_invoices', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+// ==========================================
 // 10. AI & Forecasting
+// ==========================================
 export const forecastRuns = pgTable('forecast_runs', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -421,7 +442,9 @@ export const aiApprovals = pgTable('ai_approvals', {
   reviewedAt: timestamp('reviewed_at').defaultNow(),
 });
 
+// ==========================================
 // 11. System & Notifications
+// ==========================================
 export const notifications = pgTable('notifications', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
@@ -434,9 +457,8 @@ export const notifications = pgTable('notifications', {
 });
 
 // ==========================================
-// 12. NEW: Workforce, Shifts, & Cash Drawers
+// 12. Workforce, Shifts, & Cash Drawers
 // ==========================================
-
 export const shiftSchedules = pgTable('shift_schedules', {
   id: serial('id').primaryKey(),
   tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
