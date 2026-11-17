@@ -22,8 +22,17 @@ export default function CompliancePage() {
         
         if (!response.ok) throw new Error('Failed to fetch compliance events');
         
-        const data = await response.json();
-        setEvents(data);
+        const rawData = await response.json();
+        
+        // Safely map snake_case SQL response to camelCase React interface
+        const formattedData = rawData.map((item: any, index: number) => ({
+          id: item.id || index, // Fallback to index if id wasn't selected in SQL
+          eventType: item.event_type || item.eventType || 'Unknown Event',
+          status: item.status || 'UNKNOWN',
+          createdAt: item.date || item.created_at || item.createdAt || new Date().toISOString()
+        }));
+
+        setEvents(formattedData);
       } catch (error) {
         console.error('Error fetching compliance events:', error);
       } finally {
@@ -33,6 +42,17 @@ export default function CompliancePage() {
 
     fetchEvents();
   }, []);
+
+  const getStatusBadge = (status: string) => {
+    const s = status.toLowerCase();
+    if (s === 'passed' || s === 'resolved' || s === 'active') {
+      return 'bg-green-100 text-green-800';
+    }
+    if (s.includes('pending')) {
+      return 'bg-yellow-100 text-yellow-800';
+    }
+    return 'bg-red-100 text-red-800';
+  };
 
   return (
     <div className="p-6">
@@ -63,15 +83,15 @@ export default function CompliancePage() {
               events.map((event) => (
                 <tr key={event.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(event.createdAt).toLocaleString()}
+                    {new Date(event.createdAt).toLocaleDateString(undefined, { 
+                      year: 'numeric', month: 'short', day: 'numeric' 
+                    })}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                     {event.eventType}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      event.status === 'resolved' || event.status === 'passed' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                    }`}>
+                    <span className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${getStatusBadge(event.status)}`}>
                       {event.status.toUpperCase()}
                     </span>
                   </td>
