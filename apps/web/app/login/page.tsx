@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -14,6 +14,21 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+
+  // SECURITY FIX: Purge stale enterprise data the moment the login page loads.
+  // This guarantees that a new user will never inherit the previous user's Tenant ID.
+  useEffect(() => {
+    localStorage.removeItem('tenantId');
+    localStorage.removeItem('branchId');
+    localStorage.removeItem('user');
+    localStorage.removeItem('smartcare_user');
+    localStorage.removeItem('token');
+    localStorage.removeItem('smartcare_token');
+    
+    // Nuke stale cookies just in case the edge middleware is holding onto them
+    document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+    document.cookie = 'smartcare_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,10 +56,16 @@ export default function LoginPage() {
         throw new Error(data.error || 'Authentication failed');
       }
 
-      // 1. Save to LocalStorage for Client-Side Retrieval
+      // 1. Save strictly the NEW authenticated user data to LocalStorage
       localStorage.setItem('token', data.token);
       localStorage.setItem('smartcare_token', data.token);
       localStorage.setItem('smartcare_user', JSON.stringify(data.user));
+      
+      // Actively overwrite the tenantId with the new user's exact ID
+      const activeTenantId = data.user?.tenantId || data.user?.tenant_id;
+      if (activeTenantId) {
+        localStorage.setItem('tenantId', String(activeTenantId));
+      }
 
       // 2. VERY IMPORTANT: Securely Bake the Cookie for Cloudflare Edge Middleware!
       const isSecure = window.location.protocol === 'https:' ? 'Secure;' : '';

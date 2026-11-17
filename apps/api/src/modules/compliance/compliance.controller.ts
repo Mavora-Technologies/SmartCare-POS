@@ -4,8 +4,8 @@ import { sql } from 'drizzle-orm';
 
 export async function getComplianceEvents(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing' });
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
 
     const result = await db.execute(sql`
       SELECT 
@@ -20,7 +20,6 @@ export async function getComplianceEvents(req: Request, res: Response) {
     const events = result.rows || result;
     return res.json(events);
   } catch (error: any) {
-    console.error('COMPLIANCE FETCH ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }
