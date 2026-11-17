@@ -8,7 +8,10 @@ import {
 
 const router = Router();
 
-// These match standard frontend fetch paths like /api/reports/sales-summary
+// 1. Default fallback for exact "/api/reports" calls
+router.get('/', getSalesSummary);
+
+// 2. Specific tab routes
 router.get('/sales-summary', getSalesSummary);
 router.get('/financial-profit', getFinancialProfit);
 router.get('/insurance-claims', getInsuranceClaims);
