@@ -20,9 +20,28 @@ export default function SupplierInvoicesPage() {
     const fetchInvoices = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/invoices', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        
+        let activeTenantId = '';
+        try {
+          const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') || localStorage.getItem('user') : null;
+          if (userStr) {
+            const userObj = JSON.parse(userStr);
+            activeTenantId = userObj.tenantId || userObj.tenant_id || '';
+          }
+          if (!activeTenantId) {
+            activeTenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '' : '';
+          }
+        } catch (e) {
+          console.error("Session parse error");
+        }
+
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json'
+        };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (activeTenantId) headers['x-tenant-id'] = String(activeTenantId);
+
+        const res = await fetch('/api/supplier-invoices', { headers });
         
         if (res.ok) {
           const data = await res.json();
@@ -84,10 +103,11 @@ export default function SupplierInvoicesPage() {
               ) : (
                 filteredInvoices.map((inv) => {
                   let statusBadge = "bg-gray-100 text-gray-800";
-                  if (inv.paymentStatus === 'PAID' || inv.paymentStatus === 'paid') statusBadge = "bg-emerald-50 text-emerald-700 border border-emerald-200";
-                  if (inv.paymentStatus === 'PARTIALLY_PAID') statusBadge = "bg-purple-50 text-purple-700 border border-purple-200";
-                  if (inv.paymentStatus === 'PENDING' || inv.paymentStatus === 'unpaid') statusBadge = "bg-amber-50 text-amber-700 border border-amber-200";
-                  if (inv.paymentStatus === 'OVERDUE') statusBadge = "bg-red-50 text-red-700 border border-red-200";
+                  const s = (inv.paymentStatus || '').toLowerCase();
+                  if (s === 'paid') statusBadge = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+                  else if (s === 'partially_paid' || s === 'partial') statusBadge = "bg-purple-50 text-purple-700 border border-purple-200";
+                  else if (s === 'pending' || s === 'unpaid') statusBadge = "bg-amber-50 text-amber-700 border border-amber-200";
+                  else if (s === 'overdue') statusBadge = "bg-red-50 text-red-700 border border-red-200";
 
                   return (
                     <tr key={inv.id} className="hover:bg-gray-50/50 transition-colors">
