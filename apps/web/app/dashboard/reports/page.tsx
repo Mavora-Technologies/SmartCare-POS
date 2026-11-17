@@ -10,6 +10,13 @@ interface ReportData {
   rows: string[][];
 }
 
+const reportConfigs: Record<string, { path: string; title: string }> = {
+  sales: { path: 'sales-summary', title: 'Detailed Sales Summary' },
+  financial: { path: 'financial-profit', title: 'Financial & Gross Profit' },
+  insurance: { path: 'insurance-claims', title: 'Insurance Claims' },
+  inventory: { path: 'inventory-expiry', title: 'Inventory & Expiry' }
+};
+
 export default function ReportsPage(): JSX.Element {
   const [reportType, setReportType] = useState<string>('sales');
   const [report, setReport] = useState<ReportData | null>(null);
@@ -27,20 +34,49 @@ export default function ReportsPage(): JSX.Element {
     try {
       setLoading(true);
       setError('');
-      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/reports?type=${reportType}&startDate=${startDate}&endDate=${endDate}`, {
+      
+      const config = reportConfigs[reportType];
+      
+      // Update fetch URL to hit the exact endpoints we built
+      const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/reports/${config.path}?startDate=${startDate}&endDate=${endDate}`, {
         headers: { 
           'x-tenant-id': '1',
-          'x-user-role': 'admin' 
+          // Note: In production, include the actual Bearer token here if requireEnterpriseContext is active
+          // 'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
       });
       
-      const data = await response.json();
+      const rawData = await response.json();
       
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to generate report');
+        throw new Error(rawData.error || 'Failed to generate report');
       }
       
-      setReport(data);
+      // Data Transformation: Convert array of objects to { columns, rows } format
+      if (Array.isArray(rawData) && rawData.length > 0) {
+        // Extract keys for table headers and format them (e.g., "receipt_number" -> "Receipt Number")
+        const columns = Object.keys(rawData[0]).map(key => 
+          key.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase())
+        );
+        
+        // Extract values for table rows
+        const rows = rawData.map(item => Object.values(item).map(val => val !== null && val !== undefined ? String(val) : '-'));
+        
+        setReport({
+          type: reportType,
+          title: config.title,
+          columns,
+          rows
+        });
+      } else {
+        // Safe fallback for empty data
+        setReport({
+          type: reportType,
+          title: config.title,
+          columns: [],
+          rows: []
+        });
+      }
     } catch (err: any) {
       console.error('Error fetching report:', err);
       setError(err.message || 'Could not connect to backend server.');
