@@ -13,15 +13,47 @@ interface ComplianceEvent {
 export default function CompliancePage() {
   const [events, setEvents] = useState<ComplianceEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
 
   useEffect(() => {
     const fetchEvents = async () => {
       try {
+        // Dynamically retrieve multi-tenant context and secure token
+        const token = localStorage.getItem('token');
+        const userStr = localStorage.getItem('user');
+        let activeTenantId = localStorage.getItem('tenantId');
+
+        if (!activeTenantId && userStr) {
+          try {
+            const user = JSON.parse(userStr);
+            activeTenantId = user.tenantId;
+          } catch (e) {
+            console.error("Failed to parse user data");
+          }
+        }
+
+        if (!token) {
+          setAuthError(true);
+          setLoading(false);
+          return;
+        }
+
+        const headers: HeadersInit = {
+          'Authorization': `Bearer ${token}`
+        };
+
+        if (activeTenantId) {
+          headers['x-tenant-id'] = String(activeTenantId);
+        }
+
         const response = await fetch('https://smartcare-flame-seven.vercel.app/api/compliance', {
-          headers: { 'x-tenant-id': '1' },
+          headers
         });
         
-        if (!response.ok) throw new Error('Failed to fetch compliance events');
+        if (!response.ok) {
+          if (response.status === 401) setAuthError(true);
+          throw new Error('Failed to fetch compliance events');
+        }
         
         const rawData = await response.json();
         
@@ -62,14 +94,21 @@ export default function CompliancePage() {
     });
   };
 
+  if (authError) {
+    return (
+      <div className="w-full h-screen flex flex-col items-center justify-center bg-gray-50 p-6">
+        <ShieldCheck className="h-16 w-16 text-red-500 mb-4" />
+        <h2 className="text-xl font-bold text-gray-900">Session Expired or Unauthorized</h2>
+        <p className="text-gray-500 mt-2 text-center max-w-md">Please log out and log back in to re-establish your secure enterprise session.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full h-full min-h-screen bg-gray-50/30">
-      {/* Max-width container for ultra-wide screens, fluid edge-to-edge on smaller devices */}
       <div className="w-full max-w-[1600px] mx-auto animate-fadeIn p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
         
-        {/* Header Section */}
         <div className="bg-white p-6 sm:p-8 rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 flex flex-col gap-2 relative overflow-hidden">
-          {/* Decorative background element */}
           <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-[#366498]/5 rounded-full blur-2xl pointer-events-none"></div>
           
           <div className="flex items-center gap-3 sm:gap-4 relative z-10">
@@ -87,7 +126,6 @@ export default function CompliancePage() {
           </div>
         </div>
 
-        {/* Data Container */}
         <div className="bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
           
           {loading ? (
@@ -108,7 +146,6 @@ export default function CompliancePage() {
             </div>
           ) : (
             <>
-              {/* DESKTOP & TABLET VIEW: Traditional Data Table */}
               <div className="hidden md:block w-full overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-gray-50/90 backdrop-blur-sm border-b border-gray-200">
@@ -141,7 +178,6 @@ export default function CompliancePage() {
                 </table>
               </div>
 
-              {/* MOBILE VIEW: Responsive Stacked Cards (Eliminates horizontal scrolling) */}
               <div className="md:hidden flex flex-col divide-y divide-gray-100 w-full">
                 {events.map((event) => (
                   <div key={event.id} className="p-5 hover:bg-gray-50/50 transition-colors flex flex-col gap-3">
