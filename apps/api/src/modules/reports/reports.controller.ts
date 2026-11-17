@@ -2,13 +2,13 @@ import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
 
-// Strict extraction: We assert req.user exists because the auth middleware should guarantee it.
-// We completely remove `|| Number(req.headers['x-tenant-id'])`.
-
 export async function getSalesSummary(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId; 
-    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
+    // STRICT ZERO-TRUST: Extract exclusively from verified JWT payload
+    const userPayload = req.user as any;
+    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
+    
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -36,14 +36,17 @@ export async function getSalesSummary(req: Request, res: Response) {
 
     return res.json(result.rows || result);
   } catch (error: any) {
+    console.error('SALES REPORT ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }
 
 export async function getFinancialProfit(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
+    const userPayload = req.user as any;
+    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
+    
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -68,14 +71,17 @@ export async function getFinancialProfit(req: Request, res: Response) {
 
     return res.json(result.rows || result);
   } catch (error: any) {
+    console.error('FINANCIAL REPORT ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }
 
 export async function getInsuranceClaims(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
+    const userPayload = req.user as any;
+    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
+    
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -101,14 +107,17 @@ export async function getInsuranceClaims(req: Request, res: Response) {
 
     return res.json(result.rows || result);
   } catch (error: any) {
+    console.error('CLAIMS REPORT ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }
 
 export async function getInventoryExpiry(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
+    const userPayload = req.user as any;
+    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
+    
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const result = await db.execute(sql`
       SELECT 
@@ -131,6 +140,7 @@ export async function getInventoryExpiry(req: Request, res: Response) {
 
     return res.json(result.rows || result);
   } catch (error: any) {
+    console.error('EXPIRY REPORT ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }

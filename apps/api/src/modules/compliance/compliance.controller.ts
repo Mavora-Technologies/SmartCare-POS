@@ -4,8 +4,11 @@ import { sql } from 'drizzle-orm';
 
 export async function getComplianceEvents(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'CRITICAL: Valid tenant context missing from signed token payload.' });
+    // STRICT ZERO-TRUST: Extract exclusively from verified JWT payload
+    const userPayload = req.user as any;
+    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
+    
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const result = await db.execute(sql`
       SELECT 
@@ -20,6 +23,7 @@ export async function getComplianceEvents(req: Request, res: Response) {
     const events = result.rows || result;
     return res.json(events);
   } catch (error: any) {
+    console.error('COMPLIANCE FETCH ERROR:', error);
     return res.status(500).json({ error: error.message });
   }
 }
