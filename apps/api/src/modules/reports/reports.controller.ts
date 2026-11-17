@@ -4,9 +4,10 @@ import { sql } from 'drizzle-orm';
 
 export async function getSalesSummary(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
-    const { startDate, endDate } = req.query;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
+    const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
     const end = endDate ? new Date(endDate as string).toISOString() : '2099-12-31T23:59:59.999Z';
 
@@ -39,9 +40,10 @@ export async function getSalesSummary(req: Request, res: Response) {
 
 export async function getFinancialProfit(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
-    const { startDate, endDate } = req.query;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
+    const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
     const end = endDate ? new Date(endDate as string).toISOString() : '2099-12-31T23:59:59.999Z';
 
@@ -71,9 +73,10 @@ export async function getFinancialProfit(req: Request, res: Response) {
 
 export async function getInsuranceClaims(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
-    const { startDate, endDate } = req.query;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
+    const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
     const end = endDate ? new Date(endDate as string).toISOString() : '2099-12-31T23:59:59.999Z';
 
@@ -104,7 +107,8 @@ export async function getInsuranceClaims(req: Request, res: Response) {
 
 export async function getInventoryExpiry(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']) || 1;
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
 
     const result = await db.execute(sql`
       SELECT 
