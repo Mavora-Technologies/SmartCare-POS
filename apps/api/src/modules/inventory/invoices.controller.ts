@@ -1,12 +1,33 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
 function resolveTenantId(req: Request): number | null {
-  const user = req.user as any;
-  const tid = user?.tenantId || user?.tenant_id || user?.id || req.body?.tenantId || req.headers['x-tenant-id'];
-  const parsed = Number(tid);
-  return !isNaN(parsed) && parsed > 0 ? parsed : null;
+  // 1. Check headers or body first
+  const headerTid = req.headers['x-tenant-id'] || req.body?.tenantId || req.query?.tenantId;
+  if (headerTid) {
+    const parsed = Number(headerTid);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+
+  // 2. Decode JWT token directly from Authorization header if present
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      const token = authHeader.split(' ')[1];
+      const decoded: any = jwt.verify(token, JWT_SECRET);
+      const tid = decoded?.tenantId || decoded?.tenant_id || decoded?.id;
+      const parsed = Number(tid);
+      if (!isNaN(parsed) && parsed > 0) return parsed;
+    } catch (e) {
+      // Token verification failed
+    }
+  }
+
+  return null;
 }
 
 export async function getSupplierInvoices(req: Request, res: Response) {
@@ -30,7 +51,8 @@ export async function getSupplierInvoices(req: Request, res: Response) {
       ORDER BY si.created_at DESC;
     `);
 
-    return res.json(result.rows || result);
+    const rows = (result as any).rows || result;
+    return res.json(rows);
   } catch (error: any) {
     console.error('SUPPLIER INVOICES FETCH ERROR:', error);
     return res.status(500).json({ error: error.message });
