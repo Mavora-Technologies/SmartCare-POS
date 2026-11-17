@@ -32,6 +32,7 @@ import patientsRoutes from './modules/patients/patients.routes';
 import employeesRoutes from './modules/employees/employees.routes';
 import rolesRoutes from './modules/roles/roles.routes';
 import supplierReturnsRoutes from './modules/inventory/returns.routes';
+import supplierInvoicesRoutes from './modules/inventory/invoices.routes';
 
 // Controller Imports for Dropdowns
 import { getPrescribers, getFacilities } from './modules/prescriptions/prescriptions.controller';
@@ -128,6 +129,7 @@ app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
 app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
 app.use('/api/roles', requireEnterpriseContext, rolesRoutes);
 app.use('/api/supplier-returns', requireEnterpriseContext, supplierReturnsRoutes);
+app.use('/api/supplier-invoices', requireEnterpriseContext, supplierInvoicesRoutes);
 
 // Dedicated Root-Level Endpoints for Frontend Dropdowns
 app.get('/api/prescribers', requireEnterpriseContext, getPrescribers);
