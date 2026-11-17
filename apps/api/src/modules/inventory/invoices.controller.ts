@@ -21,8 +21,8 @@ export async function getSupplierInvoices(req: Request, res: Response) {
         si.id,
         si.invoice_number AS "invoiceNumber",
         COALESCE(s.supplier_name, s.name, 'Unknown Supplier') AS supplier,
-        si.total_amount AS "invoiceTotal",
-        COALESCE(si.status, 'PENDING') AS "paymentStatus",
+        si.invoice_total AS "invoiceTotal",
+        COALESCE(si.payment_status, 'PENDING') AS "paymentStatus",
         si.due_date AS "dueDate"
       FROM supplier_invoices si
       LEFT JOIN suppliers s ON si.supplier_id = s.id
