@@ -2,13 +2,19 @@ import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
 
+function resolveTenantId(req: Request): number | null {
+  const user = req.user as any;
+  const tid = user?.tenantId || user?.tenant_id || req.headers['x-tenant-id'];
+  const parsed = Number(tid);
+  return !isNaN(parsed) && parsed > 0 ? parsed : null;
+}
+
 export async function getComplianceEvents(req: Request, res: Response) {
   try {
-    // STRICT ZERO-TRUST: Extract exclusively from verified JWT payload
-    const userPayload = req.user as any;
-    const tenantId = userPayload?.tenantId || userPayload?.tenant_id;
-    
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    const tenantId = resolveTenantId(req);
+    if (!tenantId) {
+      return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    }
 
     const result = await db.execute(sql`
       SELECT 

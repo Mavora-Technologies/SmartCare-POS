@@ -37,12 +37,11 @@ export default function ReportsPage(): JSX.Element {
       
       const config = reportConfigs[reportType];
       
-      // STRICT DYNAMIC AUTHENTICATION (NO HARDCODING)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') || localStorage.getItem('smartcare_token') : null;
       let activeTenantId = '';
       
       try {
-        const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+        const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') || localStorage.getItem('user') : null;
         if (userStr) {
           const userObj = JSON.parse(userStr);
           activeTenantId = userObj.tenantId || userObj.tenant_id || '';
@@ -85,7 +84,6 @@ export default function ReportsPage(): JSX.Element {
           rows
         });
       } else {
-        // Correctly handle empty data for new companies
         setReport({
           type: reportType,
           title: config.title,
