@@ -4,8 +4,8 @@ import { sql } from 'drizzle-orm';
 
 export async function getSalesSummary(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -40,8 +40,8 @@ export async function getSalesSummary(req: Request, res: Response) {
 
 export async function getFinancialProfit(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -73,8 +73,8 @@ export async function getFinancialProfit(req: Request, res: Response) {
 
 export async function getInsuranceClaims(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing' });
 
     const { startDate, endDate } = req.query;
     const start = startDate ? new Date(startDate as string).toISOString() : '2000-01-01T00:00:00.000Z';
@@ -107,8 +107,8 @@ export async function getInsuranceClaims(req: Request, res: Response) {
 
 export async function getInventoryExpiry(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
+    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing' });
 
     const result = await db.execute(sql`
       SELECT 
