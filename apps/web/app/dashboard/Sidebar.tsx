@@ -112,7 +112,6 @@ export default function Sidebar({ mobileMenuOpen, setMobileMenuOpen, isCollapsed
         { name: 'Cash Drawer Custodians & Reconciliation', href: '/dashboard/staff/cash-drawers' },
       ]
     },
-    { name: 'Staff & HRM', href: '/dashboard/hrm' },
     { name: 'Reports', href: '/dashboard/reports' },
     { name: 'Analytics', href: '/dashboard/analytics' },
     { name: 'AI Insights', href: '/dashboard/ai' },
