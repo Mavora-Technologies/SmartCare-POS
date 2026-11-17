@@ -24,9 +24,8 @@ export default function CompliancePage() {
         
         const rawData = await response.json();
         
-        // Safely map snake_case SQL response to camelCase React interface
         const formattedData = rawData.map((item: any, index: number) => ({
-          id: item.id || index, // Fallback to index if id wasn't selected in SQL
+          id: item.id || index,
           eventType: item.event_type || item.eventType || 'Unknown Event',
           status: item.status || 'UNKNOWN',
           createdAt: item.date || item.created_at || item.createdAt || new Date().toISOString()
@@ -55,51 +54,66 @@ export default function CompliancePage() {
   };
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Compliance & Regulatory</h1>
-        <p className="text-gray-500 text-sm mt-1">Track regulatory checks and pharmacy board compliance</p>
+    <div className="w-full animate-fadeIn p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+      
+      {/* Header Section */}
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Compliance & Regulatory</h1>
+        <p className="text-sm sm:text-base text-gray-500">Track regulatory checks and pharmacy board compliance.</p>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Event Type</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {loading ? (
+      {/* Table Container with Edge-to-Edge Responsive Scrolling */}
+      <div className="bg-white rounded-2xl lg:rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
+        <div className="w-full overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead className="bg-gray-50/90 backdrop-blur-sm border-b border-gray-200">
               <tr>
-                <td colSpan={3} className="px-6 py-8 text-center text-sm text-gray-500">Loading compliance events...</td>
+                <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Date</th>
+                <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Event Type</th>
+                <th className="px-4 sm:px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Status</th>
               </tr>
-            ) : events.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="px-6 py-8 text-center text-sm text-gray-500">No compliance events recorded.</td>
-              </tr>
-            ) : (
-              events.map((event) => (
-                <tr key={event.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(event.createdAt).toLocaleDateString(undefined, { 
-                      year: 'numeric', month: 'short', day: 'numeric' 
-                    })}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {event.eventType}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className={`px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full ${getStatusBadge(event.status)}`}>
-                      {event.status.toUpperCase()}
-                    </span>
+            </thead>
+            
+            <tbody className="divide-y divide-gray-100 bg-white">
+              {loading ? (
+                <tr>
+                  <td colSpan={3} className="px-4 sm:px-6 py-12 text-center text-sm font-medium text-gray-500">
+                    <div className="flex items-center justify-center gap-3">
+                      <div className="w-5 h-5 border-2 border-[#366498] border-t-transparent rounded-full animate-spin"></div>
+                      Loading compliance events...
+                    </div>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : events.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-4 sm:px-6 py-16 text-center flex flex-col items-center justify-center">
+                    <span className="text-4xl opacity-40 mb-3">📋</span>
+                    <p className="text-base font-bold text-gray-700">No compliance events recorded.</p>
+                    <p className="text-sm text-gray-400 mt-1">Pending events will appear here.</p>
+                  </td>
+                </tr>
+              ) : (
+                events.map((event) => (
+                  <tr key={event.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-4 sm:px-6 py-4 sm:py-5 whitespace-nowrap text-sm text-gray-500">
+                      {new Date(event.createdAt).toLocaleDateString(undefined, { 
+                        year: 'numeric', month: 'short', day: 'numeric' 
+                      })}
+                    </td>
+                    <td className="px-4 sm:px-6 py-4 sm:py-5 whitespace-nowrap text-sm font-bold text-gray-900">
+                      {event.eventType}
+                    </td>
+                    <td className="px-4 sm:px-6 py-4 sm:py-5 whitespace-nowrap text-sm">
+                      <span className={`px-3 py-1.5 inline-flex text-xs leading-none font-bold rounded-full border border-opacity-20 shadow-sm ${getStatusBadge(event.status)}`}>
+                        {event.status.toUpperCase()}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
