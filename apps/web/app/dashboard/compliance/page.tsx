@@ -18,33 +18,33 @@ export default function CompliancePage() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        // Dynamically retrieve multi-tenant context and secure token
         const token = localStorage.getItem('token');
         const userStr = localStorage.getItem('user');
-        let activeTenantId = localStorage.getItem('tenantId');
+        
+        // Destroy any stale tenant ID lingering from a previous session
+        localStorage.removeItem('tenantId');
 
-        if (!activeTenantId && userStr) {
+        // Extract the TRUE tenant ID exclusively from the active user object
+        let realTenantId = null;
+        if (userStr) {
           try {
             const user = JSON.parse(userStr);
-            activeTenantId = user.tenantId;
+            realTenantId = user.tenantId || user.tenant_id;
           } catch (e) {
-            console.error("Failed to parse user data");
+            console.error("User parsing failed");
           }
         }
 
-        if (!token) {
+        if (!token || !realTenantId) {
           setAuthError(true);
           setLoading(false);
           return;
         }
 
         const headers: HeadersInit = {
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'x-tenant-id': String(realTenantId) // Guaranteed new company
         };
-
-        if (activeTenantId) {
-          headers['x-tenant-id'] = String(activeTenantId);
-        }
 
         const response = await fetch('https://smartcare-flame-seven.vercel.app/api/compliance', {
           headers

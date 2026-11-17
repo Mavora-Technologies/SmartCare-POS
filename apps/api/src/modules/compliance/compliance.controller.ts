@@ -4,8 +4,8 @@ import { sql } from 'drizzle-orm';
 
 export async function getComplianceEvents(req: Request, res: Response) {
   try {
-    const tenantId = req.user?.tenantId || Number(req.headers['x-tenant-id']);
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing from secure token' });
 
     const result = await db.execute(sql`
       SELECT 

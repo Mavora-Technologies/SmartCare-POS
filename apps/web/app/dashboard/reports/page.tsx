@@ -37,29 +37,31 @@ export default function ReportsPage(): JSX.Element {
       
       const config = reportConfigs[reportType];
       
-      // Dynamically retrieve multi-tenant context and secure token
       const token = localStorage.getItem('token');
       const userStr = localStorage.getItem('user');
-      let activeTenantId = localStorage.getItem('tenantId');
+      
+      // Destroy any stale tenant ID lingering from a previous session
+      localStorage.removeItem('tenantId'); 
 
-      if (!activeTenantId && userStr) {
+      // Extract the TRUE tenant ID exclusively from the active user object
+      let realTenantId = null;
+      if (userStr) {
         try {
           const user = JSON.parse(userStr);
-          activeTenantId = user.tenantId;
-        } catch (e) {}
+          realTenantId = user.tenantId || user.tenant_id; 
+        } catch (e) {
+          console.error("User parsing failed");
+        }
       }
 
-      if (!token) {
-        throw new Error('Authentication required. Please log in.');
+      if (!token || !realTenantId) {
+        throw new Error('Authentication required. Missing secure tenant context.');
       }
 
       const headers: HeadersInit = {
-        'Authorization': `Bearer ${token}`
+        'Authorization': `Bearer ${token}`,
+        'x-tenant-id': String(realTenantId) // Guaranteed to be the NEW company
       };
-
-      if (activeTenantId) {
-        headers['x-tenant-id'] = String(activeTenantId);
-      }
 
       const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/reports/${config.path}?startDate=${startDate}&endDate=${endDate}`, {
         headers
