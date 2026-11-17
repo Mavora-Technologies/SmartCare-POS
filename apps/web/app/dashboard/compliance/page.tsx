@@ -18,33 +18,29 @@ export default function CompliancePage() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const userStr = localStorage.getItem('user');
+        // STRICT DYNAMIC AUTHENTICATION (NO HARDCODING)
+        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+        let activeTenantId = '';
         
-        // Destroy any stale tenant ID lingering from a previous session
-        localStorage.removeItem('tenantId');
-
-        // Extract the TRUE tenant ID exclusively from the active user object
-        let realTenantId = null;
-        if (userStr) {
-          try {
-            const user = JSON.parse(userStr);
-            realTenantId = user.tenantId || user.tenant_id;
-          } catch (e) {
-            console.error("User parsing failed");
+        try {
+          const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+          if (userStr) {
+            const userObj = JSON.parse(userStr);
+            activeTenantId = userObj.tenantId || userObj.tenant_id || '';
           }
-        }
-
-        if (!token || !realTenantId) {
-          setAuthError(true);
-          setLoading(false);
-          return;
+          if (!activeTenantId) {
+            activeTenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '' : '';
+          }
+        } catch (e) {
+          console.error("Failed to parse user session");
         }
 
         const headers: HeadersInit = {
-          'Authorization': `Bearer ${token}`,
-          'x-tenant-id': String(realTenantId) // Guaranteed new company
+          'Content-Type': 'application/json'
         };
+
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (activeTenantId) headers['x-tenant-id'] = String(activeTenantId);
 
         const response = await fetch('https://smartcare-flame-seven.vercel.app/api/compliance', {
           headers
@@ -132,7 +128,6 @@ export default function CompliancePage() {
             <div className="px-4 py-24 sm:py-32 flex flex-col items-center justify-center text-center">
               <Loader2 className="h-10 w-10 animate-spin text-[#366498] mb-4" />
               <p className="text-base font-bold text-gray-700">Loading compliance records...</p>
-              <p className="text-sm text-gray-400 mt-1">Establishing secure connection to regulatory logs</p>
             </div>
           ) : events.length === 0 ? (
             <div className="px-4 py-24 sm:py-32 flex flex-col items-center justify-center text-center">

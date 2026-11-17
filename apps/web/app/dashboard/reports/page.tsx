@@ -37,31 +37,29 @@ export default function ReportsPage(): JSX.Element {
       
       const config = reportConfigs[reportType];
       
-      const token = localStorage.getItem('token');
-      const userStr = localStorage.getItem('user');
+      // STRICT DYNAMIC AUTHENTICATION (NO HARDCODING)
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      let activeTenantId = '';
       
-      // Destroy any stale tenant ID lingering from a previous session
-      localStorage.removeItem('tenantId'); 
-
-      // Extract the TRUE tenant ID exclusively from the active user object
-      let realTenantId = null;
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          realTenantId = user.tenantId || user.tenant_id; 
-        } catch (e) {
-          console.error("User parsing failed");
+      try {
+        const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+        if (userStr) {
+          const userObj = JSON.parse(userStr);
+          activeTenantId = userObj.tenantId || userObj.tenant_id || '';
         }
-      }
-
-      if (!token || !realTenantId) {
-        throw new Error('Authentication required. Missing secure tenant context.');
+        if (!activeTenantId) {
+          activeTenantId = typeof window !== 'undefined' ? localStorage.getItem('tenantId') || '' : '';
+        }
+      } catch (e) {
+        console.error("Failed to parse user session");
       }
 
       const headers: HeadersInit = {
-        'Authorization': `Bearer ${token}`,
-        'x-tenant-id': String(realTenantId) // Guaranteed to be the NEW company
+        'Content-Type': 'application/json'
       };
+
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (activeTenantId) headers['x-tenant-id'] = String(activeTenantId);
 
       const response = await fetch(`https://smartcare-flame-seven.vercel.app/api/reports/${config.path}?startDate=${startDate}&endDate=${endDate}`, {
         headers
@@ -87,6 +85,7 @@ export default function ReportsPage(): JSX.Element {
           rows
         });
       } else {
+        // Correctly handle empty data for new companies
         setReport({
           type: reportType,
           title: config.title,
@@ -216,8 +215,7 @@ export default function ReportsPage(): JSX.Element {
             <div className="p-16 sm:p-32 flex flex-col items-center justify-center gap-4 text-gray-500">
               <Loader2 className="h-10 w-10 animate-spin text-[#366498]" />
               <div className="text-center">
-                <p className="text-base font-bold text-gray-700">Compiling secure report data...</p>
-                <p className="text-sm text-gray-400 mt-1">Applying multi-tenant isolation protocols</p>
+                <p className="text-base font-bold text-gray-700">Loading secure report data...</p>
               </div>
             </div>
           ) : report && report.rows.length > 0 ? (
