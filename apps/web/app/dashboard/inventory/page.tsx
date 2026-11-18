@@ -46,19 +46,23 @@ export default function StockTransportOrdersPage() {
 
       if (res) {
         const raw = Array.isArray(res) ? res : res.data || [];
-        setConsignments(raw.map((t: any) => ({
+        
+        // INTERCEPT AND STRIP ALL NULLS FROM THE BACKEND
+        const safeMappedData = raw.map((t: any) => ({
           id: t.id,
-          stoNumber: t.stoNumber || t.sto_number || `STO-2026-${t.id}`,
-          origin: t.origin || t.origin_branch || 'Nairobi CBD Main Hub',
-          destination: t.destination || t.destination_branch || 'Kilimani Express Outlet',
-          vehiclePlate: t.carrierFleet || t.carrier_fleet || 'Not Assigned',
-          driverName: t.driverName || t.driver_name || 'Pending Assignment',
+          stoNumber: String(t.stoNumber || t.sto_number || `STO-2026-${t.id}`),
+          origin: String(t.originBranch || t.origin_branch || 'Nairobi CBD Main Hub'),
+          destination: String(t.destinationBranch || t.destination_branch || 'Kilimani Express Outlet'),
+          vehiclePlate: String(t.carrierFleet || t.carrier_fleet || 'Not Assigned'),
+          driverName: String(t.driverName || t.driver_name || 'Pending Assignment'),
           valuation: Number(t.transferValuation || t.transfer_valuation || 0),
-          lossValuation: t.lossValuation || t.loss_valuation ? Number(t.lossValuation || t.loss_valuation) : undefined,
-          status: t.status || 'RECEIVED & STORED',
-          dispatchedDate: t.dispatchedDate || t.dispatched_date ? new Date(t.dispatchedDate || t.dispatched_date).toLocaleDateString() : '—',
-          receivedDate: t.receivedDate || t.received_date ? new Date(t.receivedDate || t.received_date).toLocaleDateString() : '—'
-        })));
+          lossValuation: t.lossValuation ? Number(t.lossValuation) : undefined,
+          status: String(t.status || 'PENDING') as any,
+          dispatchedDate: t.dispatchedDate ? new Date(t.dispatchedDate).toLocaleDateString() : '—',
+          receivedDate: t.receivedDate ? new Date(t.receivedDate).toLocaleDateString() : '—'
+        }));
+        
+        setConsignments(safeMappedData);
       }
 
       if (branchRes) setBranches(Array.isArray(branchRes) ? branchRes : branchRes.branches || []);
@@ -98,15 +102,22 @@ export default function StockTransportOrdersPage() {
     }
   };
 
-  // Safe-chained filtering to prevent undefined .toLowerCase() crashes
-  const filteredConsignments = consignments.filter(c => {
-    const query = (searchQuery || '').toLowerCase();
+  // SAFE FILTERING: Uses isolated string variables
+  const filteredConsignments = consignments.filter((c) => {
+    const query = String(searchQuery || '').toLowerCase();
+    
+    const safeSto = String(c.stoNumber || '').toLowerCase();
+    const safeOrigin = String(c.origin || '').toLowerCase();
+    const safeDest = String(c.destination || '').toLowerCase();
+    const safePlate = String(c.vehiclePlate || '').toLowerCase();
+    const safeDriver = String(c.driverName || '').toLowerCase();
+
     const matchesSearch = 
-      (c.stoNumber || '').toLowerCase().includes(query) ||
-      (c.origin || '').toLowerCase().includes(query) ||
-      (c.destination || '').toLowerCase().includes(query) ||
-      (c.vehiclePlate || '').toLowerCase().includes(query) ||
-      (c.driverName || '').toLowerCase().includes(query);
+      safeSto.includes(query) || 
+      safeOrigin.includes(query) || 
+      safeDest.includes(query) || 
+      safePlate.includes(query) || 
+      safeDriver.includes(query);
 
     if (!matchesSearch) return false;
 
@@ -138,7 +149,7 @@ export default function StockTransportOrdersPage() {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-200/80 w-full">
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Stock Transport Orders (STO) & Consignments</h1>
-            <p className="text-gray-500 text-xs sm:text-sm mt-1">Coordinate commissary bulk replenishment, in-transit fleet custody, cold-chain waybills, and shrinkage write-offs.</p>
+            <p className="text-gray-500 text-xs sm:text-sm mt-1">Coordinate central pharmacy bulk replenishment, in-transit fleet custody, cold-chain waybills, and shrinkage write-offs.</p>
           </div>
           <div className="flex items-center gap-3 w-full lg:w-auto">
             <button
@@ -178,7 +189,7 @@ export default function StockTransportOrdersPage() {
           </div>
           <div className="mt-4">
             <h2 className="text-2xl font-black text-amber-600 tracking-tight">{pendingOrdersCount} Orders</h2>
-            <p className="text-[11px] font-bold text-gray-400 mt-1">Awaiting warehouse dispatch</p>
+            <p className="text-[11px] font-bold text-gray-400 mt-1">Awaiting central warehouse dispatch</p>
           </div>
         </div>
 
@@ -225,7 +236,7 @@ export default function StockTransportOrdersPage() {
         </div>
       </div>
 
-      {/* 4. Main Table matching screenshot */}
+      {/* 4. Main Table */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-200/80 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1050px] divide-y divide-gray-100 text-left">
@@ -276,19 +287,19 @@ export default function StockTransportOrdersPage() {
 
                     <td className="px-6 py-4 font-mono font-black text-gray-900">
                       KES {c.valuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      {c.lossValuation && c.lossValuation > 0 && (
+                      {c.lossValuation && c.lossValuation > 0 ? (
                         <p className="text-[10px] text-rose-600 font-bold mt-0.5">-KES {c.lossValuation.toLocaleString()} (Loss)</p>
-                      )}
+                      ) : null}
                     </td>
 
                     <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold ${
+                      <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold ${
                         c.status === 'RECEIVED & STORED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                         c.status === 'PENDING' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                         c.status === 'IN TRANSIT' ? 'bg-blue-50 text-[#0554F4] border border-blue-200' :
                         'bg-purple-50 text-purple-700 border border-purple-200'
                       }`}>
-                        {c.status === 'RECEIVED & STORED' ? '✓ RECEIVED & STORED' : c.status}
+                        {c.status === 'RECEIVED & STORED' && <span>✓</span>} {c.status}
                       </span>
                     </td>
 

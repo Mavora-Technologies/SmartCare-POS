@@ -1,4 +1,3 @@
-// wastage.routes.ts
 import { Router } from 'express';
 import { getWastageRecords } from './wastage.controller';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac';

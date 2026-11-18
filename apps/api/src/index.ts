@@ -33,7 +33,9 @@ import employeesRoutes from './modules/employees/employees.routes';
 import rolesRoutes from './modules/roles/roles.routes';
 import supplierReturnsRoutes from './modules/inventory/returns.routes';
 import supplierInvoicesRoutes from './modules/inventory/invoices.routes';
-
+import batchRoutes from './modules/inventory/batches.routes'; 
+// ADDED WASTAGE ROUTE IMPORT
+import wastageRoutes from './modules/inventory/wastage.routes'; 
 
 // Controller Imports for Dropdowns
 import { getPrescribers, getFacilities } from './modules/prescriptions/prescriptions.controller';
@@ -124,6 +126,8 @@ app.use('/api/hrm', hrmRoutes);
 app.use('/api/inventory/movements', movementRoutes);
 app.use('/api/inventory/audits', stockAuditRoutes);
 app.use('/api/inventory/transfers', requireEnterpriseContext, transferRoutes);
+// WASTAGE MUST BE ABOVE PROCUREMENT TO PREVENT ROUTE CONFLICTS
+app.use('/api/inventory/procurement/wastage', requireEnterpriseContext, wastageRoutes);
 app.use('/api/inventory/procurement', procurementRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/patients', requireEnterpriseContext, patientsRoutes);
@@ -131,6 +135,7 @@ app.use('/api/employees', requireEnterpriseContext, employeesRoutes);
 app.use('/api/roles', requireEnterpriseContext, rolesRoutes);
 app.use('/api/supplier-returns', requireEnterpriseContext, supplierReturnsRoutes);
 app.use('/api/supplier-invoices', requireEnterpriseContext, supplierInvoicesRoutes);
+app.use('/api/inventory/batches', requireEnterpriseContext, batchRoutes);
 
 // Dedicated Root-Level Endpoints for Frontend Dropdowns
 app.get('/api/prescribers', requireEnterpriseContext, getPrescribers);
@@ -141,7 +146,6 @@ app.use('/api/shift-planner', requireEnterpriseContext, shiftPlannerRoutes);
 app.use('/api/attendance', requireEnterpriseContext, attendanceRoutes);
 app.use('/api/handovers', requireEnterpriseContext, handoversRoutes);
 app.use('/api/cash-drawers', requireEnterpriseContext, cashDrawerRoutes);
-app.use('/api/inventory/transfers', transferRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

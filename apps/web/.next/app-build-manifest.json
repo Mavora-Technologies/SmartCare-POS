@@ -16,135 +16,60 @@
       "static/chunks/main-app.js",
       "static/chunks/app/loading.js"
     ],
-    "/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
-    ],
-    "/login/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/login/page.js"
-    ],
     "/dashboard/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/layout.js"
-    ],
-    "/dashboard/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/page.js"
-    ],
-    "/dashboard/pos/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/pos/page.js"
-    ],
-    "/dashboard/prescriptions/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/prescriptions/page.js"
-    ],
-    "/dashboard/payments/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/page.js"
-    ],
-    "/dashboard/insurance/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/insurance/page.js"
-    ],
-    "/dashboard/analytics/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/page.js"
-    ],
-    "/dashboard/inventory/procurement/grn/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/grn/page.js"
-    ],
-    "/dashboard/inventory/procurement/suppliers/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/suppliers/page.js"
-    ],
-    "/dashboard/medicines/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/medicines/page.js"
-    ],
-    "/dashboard/inventory/movements/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/movements/page.js"
-    ],
-    "/dashboard/inventory/audits/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/audits/page.js"
     ],
     "/dashboard/inventory/transfer/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/inventory/transfer/page.js"
     ],
-    "/dashboard/inventory/expiry/page": [
+    "/dashboard/inventory/audits/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/expiry/page.js"
+      "static/chunks/app/dashboard/inventory/audits/page.js"
+    ],
+    "/dashboard/inventory/procurement/invoices/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/invoices/page.js"
+    ],
+    "/dashboard/inventory/procurement/grn/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/grn/page.js"
+    ],
+    "/dashboard/inventory/procurement/returns/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/returns/page.js"
     ],
     "/dashboard/inventory/procurement/wastage/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/inventory/procurement/wastage/page.js"
     ],
-    "/dashboard/patients/page": [
+    "/dashboard/inventory/expiry/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/patients/page.js"
+      "static/chunks/app/dashboard/inventory/expiry/page.js"
     ],
-    "/dashboard/compliance/page": [
+    "/dashboard/inventory/procurement/wastage/new/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/compliance/page.js"
+      "static/chunks/app/dashboard/inventory/procurement/wastage/new/page.js"
     ],
-    "/dashboard/settings/page": [
+    "/dashboard/inventory/procurement/suppliers/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/settings/page.js"
+      "static/chunks/app/dashboard/inventory/procurement/suppliers/page.js"
     ],
-    "/dashboard/inventory/page": [
+    "/_not-found/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/page.js"
-    ],
-    "/dashboard/reports/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/reports/page.js"
-    ],
-    "/dashboard/dispensing/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/dispensing/page.js"
-    ],
-    "/dashboard/inventory/audits/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/audits/new/page.js"
-    ],
-    "/dashboard/inventory/procurement/orders/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/orders/page.js"
-    ],
-    "/dashboard/inventory/procurement/requests/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/requests/page.js"
+      "static/chunks/app/_not-found/page.js"
     ]
   }
 }

@@ -1,8 +1,9 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
+  "/dashboard/inventory/expiry/page": "app/dashboard/inventory/expiry/page.js",
   "/dashboard/inventory/audits/page": "app/dashboard/inventory/audits/page.js",
-  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js",
   "/dashboard/inventory/transfer/page": "app/dashboard/inventory/transfer/page.js",
-  "/dashboard/medicines/page": "app/dashboard/medicines/page.js",
-  "/dashboard/inventory/movements/page": "app/dashboard/inventory/movements/page.js"
+  "/dashboard/inventory/procurement/wastage/page": "app/dashboard/inventory/procurement/wastage/page.js",
+  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js",
+  "/dashboard/inventory/procurement/wastage/new/page": "app/dashboard/inventory/procurement/wastage/new/page.js"
 }
