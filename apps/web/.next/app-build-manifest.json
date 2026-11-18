@@ -75,6 +75,11 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/inventory/procurement/requests/page.js"
+    ],
+    "/dashboard/inventory/procurement/suppliers/new/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/suppliers/new/page.js"
     ]
   }
 }

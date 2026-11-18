@@ -1,7 +1,7 @@
 {
-  "/dashboard/inventory/procurement/wastage/page": "app/dashboard/inventory/procurement/wastage/page.js",
-  "/dashboard/inventory/procurement/wastage/new/page": "app/dashboard/inventory/procurement/wastage/new/page.js",
   "/dashboard/inventory/expiry/page": "app/dashboard/inventory/expiry/page.js",
+  "/dashboard/inventory/procurement/wastage/new/page": "app/dashboard/inventory/procurement/wastage/new/page.js",
   "/dashboard/inventory/procurement/returns/page": "app/dashboard/inventory/procurement/returns/page.js",
-  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js"
+  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js",
+  "/dashboard/inventory/procurement/suppliers/new/page": "app/dashboard/inventory/procurement/suppliers/new/page.js"
 }

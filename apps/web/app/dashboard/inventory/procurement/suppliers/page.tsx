@@ -2,40 +2,33 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { apiClient } from '@/lib/apiClient';
+import { Search, Plus, Phone, Mail, FileText } from 'lucide-react';
 
 interface Supplier {
   id: number;
-  code: string;
   companyName: string;
   contactPerson: string;
   phone: string;
   email: string;
-  kraPin: string;
+  taxPin: string;
   paymentTerms: string;
-  approvalStatus: 'APPROVED' | 'PENDING' | 'SUSPENDED';
+  isActive: boolean;
 }
 
 export default function ApprovedSuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('All');
 
   useEffect(() => {
     const fetchSuppliers = async () => {
       try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/suppliers', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          const mapped = data.map((s: any) => ({
-            ...s,
-            code: `SUP-${String(s.id).padStart(3, '0')}`,
-            approvalStatus: s.isActive ? 'APPROVED' : 'PENDING'
-          }));
-          setSuppliers(mapped);
+        setLoading(true);
+        const data = await apiClient('/api/inventory/procurement/suppliers');
+        if (data && Array.isArray(data)) {
+          setSuppliers(data);
         }
       } catch (error) {
         console.error('Failed to fetch suppliers:', error);
@@ -46,80 +39,131 @@ export default function ApprovedSuppliersPage() {
     fetchSuppliers();
   }, []);
 
-  const filteredSuppliers = suppliers.filter(s => 
-    (s.companyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (s.code || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (s.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Crash-proof filtering
+  const filteredSuppliers = suppliers.filter(s => {
+    if (!s) return false;
+    const query = (searchTerm || '').toLowerCase();
+    const stringified = JSON.stringify(s).toLowerCase();
+
+    if (query && !stringified.includes(query)) return false;
+
+    if (activeTab === 'Active' && !s.isActive) return false;
+    if (activeTab === 'Disabled' && s.isActive) return false;
+
+    return true;
+  });
+
+  const activeCount = suppliers.filter(s => s.isActive).length;
+  const disabledCount = suppliers.filter(s => !s.isActive).length;
 
   return (
-    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f8fafc] min-h-screen font-sans animate-fadeIn">
+      
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Approved Suppliers</h1>
-          <p className="text-gray-500 text-xs sm:text-sm mt-1">Manage pharmaceutical vendors, contact details, and procurement compliance status.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Approved Suppliers & Vendor Registry</h1>
+          <p className="text-gray-500 text-xs sm:text-sm mt-1">Configure wholesale purveyors, lead times, credit payment terms, KRA fiscal PINs, and supply channels.</p>
         </div>
         <Link 
           href="/dashboard/inventory/procurement/suppliers/new"
-          className="w-full sm:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+          className="w-full sm:w-auto px-6 py-3.5 bg-[#0554F4] hover:bg-blue-700 text-white text-sm font-bold rounded-2xl shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 flex-shrink-0"
         >
-          <span>+</span> Register New Supplier
+          <Plus className="w-4 h-4" /> Add Vendor Profile
         </Link>
       </div>
 
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
-        <div className="relative w-full md:w-96">
-          <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
-          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search by supplier name, code, or contact..." className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:ring-2 focus:ring-[#366498] outline-none bg-gray-50/50" />
+      {/* Search & Tabs Filter Bar */}
+      <div className="flex flex-col lg:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
+        <div className="relative w-full lg:w-[450px]">
+          <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400"><Search className="w-4 h-4" /></span>
+          <input 
+            type="text" 
+            value={searchTerm} 
+            onChange={(e) => setSearchTerm(e.target.value)} 
+            placeholder="Search vendor name, contact person, phone, or KRA PIN..." 
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:ring-2 focus:ring-[#0554F4] outline-none bg-gray-50/50" 
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 w-full lg:w-auto justify-start lg:justify-end">
+          {[
+            { label: `All (${suppliers.length})`, val: 'All' },
+            { label: `Active (${activeCount})`, val: 'Active' },
+            { label: `Disabled (${disabledCount})`, val: 'Disabled' }
+          ].map((tab) => (
+            <button
+              key={tab.val}
+              onClick={() => setActiveTab(tab.val)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === tab.val ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
-        <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[1000px] divide-y divide-gray-100 text-left">
-            <thead className="bg-gray-50/80">
-              <tr>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Supplier & Code</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Contact Info</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">KRA PIN</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Payment Terms</th>
-                <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {loading ? (
-                <tr><td colSpan={5} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">Loading suppliers...</td></tr>
-              ) : filteredSuppliers.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-16 text-center text-gray-500 font-medium">No suppliers found.</td></tr>
-              ) : (
-                filteredSuppliers.map((supplier) => (
-                  <tr key={supplier.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <p className="font-bold text-gray-900">{supplier.companyName}</p>
-                      <p className="text-xs text-gray-500 font-mono mt-0.5">{supplier.code}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="font-medium text-gray-800">{supplier.contactPerson || 'N/A'}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{supplier.phone} | {supplier.email}</p>
-                    </td>
-                    <td className="px-6 py-4 font-mono text-gray-600 text-xs">{supplier.kraPin || 'N/A'}</td>
-                    <td className="px-6 py-4 text-gray-700 font-medium">{supplier.paymentTerms || 'Cash'}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-3 py-1 inline-flex text-xs font-bold rounded-full ${
-                        supplier.approvalStatus === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                        supplier.approvalStatus === 'SUSPENDED' ? 'bg-red-50 text-red-700 border border-red-200' :
-                        'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}>
-                        {supplier.approvalStatus}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* Supplier Cards Grid */}
+      {loading ? (
+        <div className="text-center py-20 text-gray-400 animate-pulse font-medium">Syncing database vendor directory...</div>
+      ) : filteredSuppliers.length === 0 ? (
+        <div className="bg-white rounded-3xl p-16 text-center border border-gray-100 shadow-sm text-gray-500 font-medium">
+          No suppliers found matching your criteria.
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredSuppliers.map((supplier) => (
+            <div key={supplier.id} className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all flex flex-col justify-between space-y-4">
+              
+              <div className="space-y-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="inline-block px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#0554F4] border border-blue-100">
+                      {supplier.paymentTerms || 'Net 30'}
+                    </span>
+                    <h3 className="text-lg font-black text-gray-900 mt-2">{supplier.companyName}</h3>
+                    <p className="text-xs text-gray-500 font-medium">Contact: {supplier.contactPerson || 'Not Specified'}</p>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    supplier.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-500'
+                  }`}>
+                    {supplier.isActive ? 'ACTIVE' : 'DISABLED'}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-gray-50 text-xs text-gray-600 font-medium">
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-gray-400" />
+                    <span>{supplier.phone || 'No phone recorded'}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-gray-400" />
+                    <span className="truncate">{supplier.email || 'No email recorded'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <FileText className="w-3.5 h-3.5 text-gray-400" />
+                    <span>PIN: {supplier.taxPin || 'N/A'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-100 flex justify-between items-center text-xs">
+                <span className="font-mono text-gray-400">SUP-{String(supplier.id).padStart(3, '0')}</span>
+                <button 
+                  onClick={() => alert(`Editing profile for: ${supplier.companyName}`)}
+                  className="text-[#0554F4] font-bold hover:underline"
+                >
+                  Edit Profile &rarr;
+                </button>
+              </div>
+
+            </div>
+          ))}
+        </div>
+      )}
+
     </div>
   );
 }

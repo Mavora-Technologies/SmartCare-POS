@@ -45,6 +45,7 @@ import shiftPlannerRoutes from './modules/shifts/planner.routes';
 import attendanceRoutes from './modules/shifts/attendance.routes';
 import handoversRoutes from './modules/shifts/handovers.routes';
 import cashDrawerRoutes from './modules/shifts/cash-drawers.routes';
+import supplierRoutes from './modules/inventory/suppliers.routes';
 
 dotenv.config();
 
@@ -146,6 +147,7 @@ app.use('/api/shift-planner', requireEnterpriseContext, shiftPlannerRoutes);
 app.use('/api/attendance', requireEnterpriseContext, attendanceRoutes);
 app.use('/api/handovers', requireEnterpriseContext, handoversRoutes);
 app.use('/api/cash-drawers', requireEnterpriseContext, cashDrawerRoutes);
+app.use('/api/inventory/procurement/suppliers', requireEnterpriseContext, supplierRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
