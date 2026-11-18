@@ -1060,6 +1060,9 @@ video {
 .min-w-full {
   min-width: 100%;
 }
+.min-w-\[1150px\] {
+  min-width: 1150px;
+}
 .max-w-2xl {
   max-width: 42rem;
 }
@@ -2030,6 +2033,9 @@ video {
 .bg-emerald-50\/60 {
   background-color: rgb(236 253 245 / 0.6);
 }
+.bg-blue-50\/60 {
+  background-color: rgb(239 246 255 / 0.6);
+}
 .bg-gradient-to-b {
   background-image: linear-gradient(to bottom, var(--tw-gradient-stops));
 }
@@ -2762,6 +2768,10 @@ video {
 .text-emerald-900 {
   --tw-text-opacity: 1;
   color: rgb(6 78 59 / var(--tw-text-opacity, 1));
+}
+.text-blue-900 {
+  --tw-text-opacity: 1;
+  color: rgb(30 58 138 / var(--tw-text-opacity, 1));
 }
 .underline {
   text-decoration-line: underline;
