@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/apiClient';
-import { Search, Plus, FileText, CheckCircle2, Clock, Truck } from 'lucide-react';
+import { Search, Plus, Truck } from 'lucide-react';
 
 interface PurchaseOrder {
   id: number;
@@ -31,8 +31,6 @@ export default function PurchaseOrdersPage() {
   const [selectedSupplier, setSelectedSupplier] = useState('');
   const [creditTerms, setCreditTerms] = useState('Net 30');
   const [expectedDate, setExpectedDate] = useState('');
-  
-  // FIXED: No hardcoded unit costs. Initialized with empty/zero values.
   const [orderItems, setOrderItems] = useState([{ medicineId: '', quantity: 1, unitCost: 0 }]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,7 +45,12 @@ export default function PurchaseOrdersPage() {
 
       if (res && Array.isArray(res)) setOrders(res);
       if (supRes && Array.isArray(supRes)) setSuppliers(supRes);
-      if (medRes && Array.isArray(medRes)) setMedicines(medRes);
+      
+      // FIXED: Correctly mapping medRes without typo crashes
+      if (medRes) {
+        const medsArray = Array.isArray(medRes) ? medRes : medRes.medicines || medRes.data || [];
+        setMedicines(medsArray);
+      }
     } catch (error) {
       console.error('Failed to fetch purchase orders:', error);
     } finally {
@@ -59,7 +62,6 @@ export default function PurchaseOrdersPage() {
     fetchOrders();
   }, []);
 
-  // When a supplier is selected, automatically pull their preferred payment terms if available
   const handleSupplierChange = (supId: string) => {
     setSelectedSupplier(supId);
     const found = suppliers.find(s => String(s.id) === supId);
@@ -68,14 +70,12 @@ export default function PurchaseOrdersPage() {
     }
   };
 
-  // When a medicine is selected in a line item, pull its live unit purchase cost from the DB
   const handleMedicineChange = (index: number, medId: string) => {
     const updated = [...orderItems];
     updated[index].medicineId = medId;
 
     const matchedMed = medicines.find((m: any) => String(m.id) === medId);
     if (matchedMed) {
-      // Pull real cost from database record or default to 0
       updated[index].unitCost = Number(matchedMed.unitPurchaseCost || matchedMed.costPrice || 0);
     }
 
@@ -107,7 +107,6 @@ export default function PurchaseOrdersPage() {
     }
   };
 
-  // Crash-proof filtering
   const filteredOrders = orders.filter(o => {
     if (!o) return false;
     const query = (searchTerm || '').toLowerCase();
@@ -249,7 +248,7 @@ export default function PurchaseOrdersPage() {
                     required
                     value={selectedSupplier}
                     onChange={(e) => handleSupplierChange(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   >
                     <option value="">-- Choose Purveyor --</option>
                     {suppliers.map((s: any) => (
@@ -262,7 +261,7 @@ export default function PurchaseOrdersPage() {
                   <select 
                     value={creditTerms}
                     onChange={(e) => setCreditTerms(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none font-bold text-blue-600"
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   >
                     <option value="Net 30">Net 30 Days</option>
                     <option value="Net 14">Net 14 Days</option>
@@ -278,7 +277,7 @@ export default function PurchaseOrdersPage() {
                   type="date"
                   value={expectedDate}
                   onChange={(e) => setExpectedDate(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none bg-gray-50/50 font-mono"
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none bg-gray-50/50 font-mono focus:ring-2 focus:ring-[#0554F4]"
                 />
               </div>
 
@@ -300,11 +299,11 @@ export default function PurchaseOrdersPage() {
                       required
                       value={item.medicineId}
                       onChange={(e) => handleMedicineChange(idx, e.target.value)}
-                      className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                      className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                     >
                       <option value="">Select pharmaceutical item...</option>
                       {medicines.map((m: any) => (
-                        <option key={m.id} value={m.id}>{m.medicineName} ({m.sku || 'No SKU'})</option>
+                        <option key={m.id} value={m.id}>{m.medicineName || m.name} ({m.sku || 'No SKU'})</option>
                       ))}
                     </select>
                     <input 
@@ -317,7 +316,7 @@ export default function PurchaseOrdersPage() {
                         updated[idx].quantity = parseInt(e.target.value) || 1;
                         setOrderItems(updated);
                       }}
-                      className="w-20 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
+                      className="w-20 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none font-mono focus:ring-2 focus:ring-[#0554F4]"
                     />
                     <input 
                       type="number"
@@ -329,7 +328,7 @@ export default function PurchaseOrdersPage() {
                         updated[idx].unitCost = parseFloat(e.target.value) || 0;
                         setOrderItems(updated);
                       }}
-                      className="w-28 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
+                      className="w-28 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none font-mono focus:ring-2 focus:ring-[#0554F4]"
                     />
                     <button 
                       type="button"
