@@ -37,22 +37,32 @@ export default function PurchaseOrdersPage() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const [res, supRes, medRes] = await Promise.all([
-        apiClient('/api/inventory/procurement/orders'),
-        apiClient('/api/inventory/procurement/suppliers'),
-        apiClient('/api/medicines')
-      ]);
-
-      if (res && Array.isArray(res)) setOrders(res);
-      if (supRes && Array.isArray(supRes)) setSuppliers(supRes);
       
-      // FIXED: Correctly mapping medRes without typo crashes
-      if (medRes) {
-        const medsArray = Array.isArray(medRes) ? medRes : medRes.medicines || medRes.data || [];
-        setMedicines(medsArray);
-      }
+      // Fetch orders, suppliers, and medicines independently with fallback handling
+      let ordersData = [];
+      let suppliersData = [];
+      let medicinesData = [];
+
+      try {
+        const res = await apiClient('/api/inventory/procurement/orders');
+        if (res) ordersData = Array.isArray(res) ? res : res.data || [];
+      } catch (e) { console.error('Error fetching orders:', e); }
+
+      try {
+        const supRes = await apiClient('/api/inventory/procurement/suppliers');
+        if (supRes) suppliersData = Array.isArray(supRes) ? supRes : supRes.suppliers || supRes.data || [];
+      } catch (e) { console.error('Error fetching suppliers:', e); }
+
+      try {
+        const medRes = await apiClient('/api/medicines');
+        if (medRes) medicinesData = Array.isArray(medRes) ? medRes : medRes.medicines || medRes.data || [];
+      } catch (e) { console.error('Error fetching medicines:', e); }
+
+      setOrders(ordersData);
+      setSuppliers(suppliersData);
+      setMedicines(medicinesData);
     } catch (error) {
-      console.error('Failed to fetch purchase orders:', error);
+      console.error('Failed to sync PO dashboard data:', error);
     } finally {
       setLoading(false);
     }
@@ -76,7 +86,7 @@ export default function PurchaseOrdersPage() {
 
     const matchedMed = medicines.find((m: any) => String(m.id) === medId);
     if (matchedMed) {
-      updated[index].unitCost = Number(matchedMed.unitPurchaseCost || matchedMed.costPrice || 0);
+      updated[index].unitCost = Number(matchedMed.unitPurchaseCost || matchedMed.costPrice || matchedMed.sellingPrice || 0);
     }
 
     setOrderItems(updated);
@@ -250,9 +260,11 @@ export default function PurchaseOrdersPage() {
                     onChange={(e) => handleSupplierChange(e.target.value)}
                     className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   >
-                    <option value="">-- Choose Purveyor --</option>
+                    <option value="">-- Choose Approved Supplier --</option>
                     {suppliers.map((s: any) => (
-                      <option key={s.id} value={s.id}>{s.companyName}</option>
+                      <option key={s.id} value={s.id}>
+                        {s.companyName || s.name} {s.taxPin ? `(PIN: ${s.taxPin})` : ''}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -301,9 +313,11 @@ export default function PurchaseOrdersPage() {
                       onChange={(e) => handleMedicineChange(idx, e.target.value)}
                       className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                     >
-                      <option value="">Select pharmaceutical item...</option>
+                      <option value="">-- Select Inventory Medicine --</option>
                       {medicines.map((m: any) => (
-                        <option key={m.id} value={m.id}>{m.medicineName || m.name} ({m.sku || 'No SKU'})</option>
+                        <option key={m.id} value={m.id}>
+                          {m.medicineName || m.name} ({m.sku || 'No SKU'})
+                        </option>
                       ))}
                     </select>
                     <input 
