@@ -25,7 +25,6 @@ export default function StockTransportOrdersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('All Transfers');
   
-  // Modal State for Raising STO
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [branches, setBranches] = useState<any[]>([]);
   const [medicines, setMedicines] = useState<any[]>([]);
@@ -46,22 +45,19 @@ export default function StockTransportOrdersPage() {
 
       if (res) {
         const raw = Array.isArray(res) ? res : res.data || [];
-        
-        // INTERCEPT AND STRIP ALL NULLS FROM THE BACKEND
         const safeMappedData = raw.map((t: any) => ({
           id: t.id,
           stoNumber: String(t.stoNumber || t.sto_number || `STO-2026-${t.id}`),
-          origin: String(t.originBranch || t.origin_branch || 'Nairobi CBD Main Hub'),
-          destination: String(t.destinationBranch || t.destination_branch || 'Kilimani Express Outlet'),
+          origin: String(t.originBranch || t.origin_branch || t.origin || 'Nairobi CBD Main Hub'),
+          destination: String(t.destinationBranch || t.destination_branch || t.destination || 'Kilimani Express Outlet'),
           vehiclePlate: String(t.carrierFleet || t.carrier_fleet || 'Not Assigned'),
           driverName: String(t.driverName || t.driver_name || 'Pending Assignment'),
           valuation: Number(t.transferValuation || t.transfer_valuation || 0),
-          lossValuation: t.lossValuation ? Number(t.lossValuation) : undefined,
+          lossValuation: t.lossValuation || t.loss_valuation ? Number(t.lossValuation || t.loss_valuation) : undefined,
           status: String(t.status || 'PENDING') as any,
-          dispatchedDate: t.dispatchedDate ? new Date(t.dispatchedDate).toLocaleDateString() : '—',
-          receivedDate: t.receivedDate ? new Date(t.receivedDate).toLocaleDateString() : '—'
+          dispatchedDate: t.dispatchedDate || t.dispatched_date ? new Date(t.dispatchedDate || t.dispatched_date).toLocaleDateString() : '—',
+          receivedDate: t.receivedDate || t.received_date ? new Date(t.receivedDate || t.received_date).toLocaleDateString() : '—'
         }));
-        
         setConsignments(safeMappedData);
       }
 
@@ -102,22 +98,17 @@ export default function StockTransportOrdersPage() {
     }
   };
 
-  // SAFE FILTERING: Uses isolated string variables
+  // 100% BULLETPROOF FILTERING USING STRING CONVERSIONS
   const filteredConsignments = consignments.filter((c) => {
+    if (!c) return false;
     const query = String(searchQuery || '').toLowerCase();
     
-    const safeSto = String(c.stoNumber || '').toLowerCase();
-    const safeOrigin = String(c.origin || '').toLowerCase();
-    const safeDest = String(c.destination || '').toLowerCase();
-    const safePlate = String(c.vehiclePlate || '').toLowerCase();
-    const safeDriver = String(c.driverName || '').toLowerCase();
-
     const matchesSearch = 
-      safeSto.includes(query) || 
-      safeOrigin.includes(query) || 
-      safeDest.includes(query) || 
-      safePlate.includes(query) || 
-      safeDriver.includes(query);
+      String(c.stoNumber || '').toLowerCase().includes(query) ||
+      String(c.origin || '').toLowerCase().includes(query) ||
+      String(c.destination || '').toLowerCase().includes(query) ||
+      String(c.vehiclePlate || '').toLowerCase().includes(query) ||
+      String(c.driverName || '').toLowerCase().includes(query);
 
     if (!matchesSearch) return false;
 
@@ -137,8 +128,6 @@ export default function StockTransportOrdersPage() {
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f4f7f9] min-h-screen font-sans">
-      
-      {/* 1. Breadcrumb & Main Header */}
       <div className="space-y-1.5">
         <div className="flex items-center gap-2 text-xs font-bold text-[#1a56db]">
           <Link href="/dashboard/inventory" className="hover:underline">Inventory Ledger</Link>
@@ -168,9 +157,7 @@ export default function StockTransportOrdersPage() {
         </div>
       </div>
 
-      {/* 2. Top 3 Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full">
-        
         <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-200/80 flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <span className="text-[10px] font-black tracking-wider text-gray-400 uppercase">IN-TRANSIT FLEET CUSTODY</span>
@@ -203,10 +190,8 @@ export default function StockTransportOrdersPage() {
             <p className="text-[11px] font-bold text-gray-400 mt-1">Audited multi-branch transfers</p>
           </div>
         </div>
-
       </div>
 
-      {/* 3. Control Search & Tab Filter Bar */}
       <div className="flex flex-col lg:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-200/80 w-full">
         <div className="relative w-full lg:w-96">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400"><Search className="w-4 h-4" /></span>
@@ -225,9 +210,7 @@ export default function StockTransportOrdersPage() {
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeTab === tab
-                  ? 'bg-gray-900 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                activeTab === tab ? 'bg-gray-900 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
               {tab}
@@ -236,7 +219,6 @@ export default function StockTransportOrdersPage() {
         </div>
       </div>
 
-      {/* 4. Main Table */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-200/80 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1050px] divide-y divide-gray-100 text-left">
@@ -254,23 +236,13 @@ export default function StockTransportOrdersPage() {
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs font-medium">
               {loading ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-16 text-center text-gray-400 font-medium animate-pulse">
-                    Syncing transport orders...
-                  </td>
-                </tr>
+                <tr><td colSpan={8} className="px-6 py-16 text-center text-gray-400 animate-pulse">Syncing transport orders...</td></tr>
               ) : filteredConsignments.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-16 text-center text-gray-500 font-medium">
-                    No transport orders found matching your criteria.
-                  </td>
-                </tr>
+                <tr><td colSpan={8} className="px-6 py-16 text-center text-gray-500">No transport orders found matching your criteria.</td></tr>
               ) : (
                 filteredConsignments.map((c) => (
                   <tr key={c.id} className="hover:bg-gray-50/50 transition-colors">
-                    
                     <td className="px-6 py-4 font-mono font-bold text-gray-900">{c.stoNumber}</td>
-                    
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5 text-gray-800 font-bold">
                         <Building2 className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -279,19 +251,16 @@ export default function StockTransportOrdersPage() {
                         <span className="text-gray-900">{c.destination}</span>
                       </div>
                     </td>
-
                     <td className="px-6 py-4">
                       <p className="font-mono font-bold text-gray-900">{c.vehiclePlate}</p>
                       <p className="text-[11px] text-gray-400 mt-0.5">Driver: {c.driverName}</p>
                     </td>
-
                     <td className="px-6 py-4 font-mono font-black text-gray-900">
                       KES {c.valuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       {c.lossValuation && c.lossValuation > 0 ? (
                         <p className="text-[10px] text-rose-600 font-bold mt-0.5">-KES {c.lossValuation.toLocaleString()} (Loss)</p>
                       ) : null}
                     </td>
-
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold ${
                         c.status === 'RECEIVED & STORED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
@@ -302,19 +271,13 @@ export default function StockTransportOrdersPage() {
                         {c.status === 'RECEIVED & STORED' && <span>✓</span>} {c.status}
                       </span>
                     </td>
-
                     <td className="px-6 py-4 text-gray-500 font-mono">{c.dispatchedDate}</td>
                     <td className="px-6 py-4 text-gray-500 font-mono">{c.receivedDate}</td>
-
                     <td className="px-6 py-4 text-right">
-                      <button 
-                        onClick={() => alert(`Inspecting waybill manifest for STO: ${c.stoNumber}`)}
-                        className="text-[#0554F4] hover:text-blue-800 font-bold text-xs"
-                      >
+                      <button onClick={() => alert(`Inspecting waybill manifest for STO: ${c.stoNumber}`)} className="text-[#0554F4] hover:text-blue-800 font-bold text-xs">
                         Inspect Manifest &rarr;
                       </button>
                     </td>
-
                   </tr>
                 ))
               )}
@@ -322,134 +285,6 @@ export default function StockTransportOrdersPage() {
           </table>
         </div>
       </div>
-
-      {/* 5. RAISE STOCK TRANSPORT ORDER MODAL */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-gray-100 space-y-6 animate-fadeIn">
-            <div className="flex justify-between items-start pb-4 border-b border-gray-100">
-              <div>
-                <h2 className="text-xl font-black text-gray-900">Initiate Stock Transport Order (STO)</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Source replenishment stock from warehouse or outlet</p>
-              </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-700 font-bold text-lg">✕</button>
-            </div>
-
-            <form onSubmit={handleCreateSTO} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Source (Dispatching Branch) *</label>
-                  <select 
-                    value={sourceBranch}
-                    onChange={(e) => setSourceBranch(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
-                  >
-                    {branches.map((b: any) => (
-                      <option key={b.id} value={b.name}>{b.name}</option>
-                    ))}
-                    <option value="Nairobi CBD Main Hub">Nairobi CBD Main Hub</option>
-                    <option value="Central Pharmaceutical Warehouse">Central Pharmaceutical Warehouse</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Destination (Receiving Branch) *</label>
-                  <select 
-                    value={destBranch}
-                    onChange={(e) => setDestBranch(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
-                  >
-                    {branches.map((b: any) => (
-                      <option key={b.id} value={b.name}>{b.name}</option>
-                    ))}
-                    <option value="Kilimani Express Outlet">Kilimani Express Outlet</option>
-                    <option value="Westlands Clinic Pharmacy">Westlands Clinic Pharmacy</option>
-                    <option value="Main Pharmacy & Dispensing Unit">Main Pharmacy & Dispensing Unit</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <label className="text-[11px] font-black uppercase text-gray-500">Transfer Items</label>
-                  <button 
-                    type="button"
-                    onClick={() => setTransferItems([...transferItems, { medicineId: '', qty: 20 }])}
-                    className="text-xs font-bold text-[#0554F4] hover:underline"
-                  >
-                    + Add Medicine / Product
-                  </button>
-                </div>
-
-                {transferItems.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-3">
-                    <select 
-                      value={item.medicineId}
-                      onChange={(e) => {
-                        const updated = [...transferItems];
-                        updated[idx].medicineId = e.target.value;
-                        setTransferItems(updated);
-                      }}
-                      className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
-                    >
-                      <option value="">Select pharmaceutical item...</option>
-                      {medicines.map((m: any) => (
-                        <option key={m.id} value={m.id}>{m.medicineName || m.name} ({m.sku})</option>
-                      ))}
-                    </select>
-                    <input 
-                      type="number"
-                      min="1"
-                      value={item.qty}
-                      onChange={(e) => {
-                        const updated = [...transferItems];
-                        updated[idx].qty = parseInt(e.target.value) || 20;
-                        setTransferItems(updated);
-                      }}
-                      className="w-24 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => setTransferItems(transferItems.filter((_, i) => i !== idx))}
-                      className="text-gray-400 hover:text-rose-600 p-2 font-bold"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Transfer Notes / Logistics Ref</label>
-                <input 
-                  type="text"
-                  value={logisticsRef}
-                  onChange={(e) => setLogisticsRef(e.target.value)}
-                  placeholder="e.g. Replenishment for weekend rush via Company Van"
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none bg-gray-50/50"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                <button 
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  disabled={submitting}
-                  className="px-6 py-2.5 bg-[#0554F4] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md disabled:opacity-50"
-                >
-                  {submitting ? 'Creating...' : 'Create Transfer Order'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }
