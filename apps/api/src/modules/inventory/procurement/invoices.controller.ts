@@ -42,19 +42,38 @@ export async function getSupplierInvoices(req: Request, res: Response) {
 export async function createSupplierInvoice(req: Request, res: Response) {
   try {
     const tenantId = req.body.tenantId;
-    const { supplierId, purchaseOrderId, invoiceNumber, invoiceTotal, dueDate } = req.body;
+    // Extract grnId from the incoming request payload
+    const { supplierId, purchaseOrderId, grnId, invoiceNumber, invoiceTotal, dueDate } = req.body;
 
     if (!supplierId || !invoiceNumber || !invoiceTotal) {
       return res.status(400).json({ error: 'Supplier, Invoice Number, and Total are required' });
     }
 
-    // Blueprint Section 14: Use decimal-safe financial records and prevent duplicates
+    // BLUEPRINT ENFORCEMENT: Require PO and GRN linkage
+    if (!purchaseOrderId || !grnId) {
+      return res.status(400).json({ error: 'Strict Workflow Violation: Invoice creation requires a valid Purchase Order and Goods Received Note (GRN)' });
+    }
+
+    // BLUEPRINT ENFORCEMENT: Verify the GRN actually exists in the database
+    const grnCheck = await db.execute(sql`
+      SELECT id FROM goods_received_notes 
+      WHERE id = ${grnId} 
+        AND purchase_order_id = ${purchaseOrderId} 
+        AND tenant_id = ${tenantId}
+    `);
+    
+    const grnData = (grnCheck as any).rows ? (grnCheck as any).rows : grnCheck;
+    if (!grnData || grnData.length === 0) {
+      return res.status(400).json({ error: 'Invalid GRN: Goods must be explicitly received in the system before an invoice can be generated.' });
+    }
+
+    // Create the invoice only after validation passes
     const result = await db.execute(sql`
       INSERT INTO supplier_invoices (
-        tenant_id, supplier_id, purchase_order_id, invoice_number, invoice_total, payment_status, due_date
+        tenant_id, supplier_id, purchase_order_id, grn_id, invoice_number, invoice_total, payment_status, due_date
       )
       VALUES (
-        ${tenantId}, ${supplierId}, ${purchaseOrderId || null}, ${invoiceNumber}, ${invoiceTotal}, 'PENDING', ${dueDate || null}
+        ${tenantId}, ${supplierId}, ${purchaseOrderId}, ${grnId}, ${invoiceNumber}, ${invoiceTotal}, 'PENDING', ${dueDate || null}
       )
       RETURNING *;
     `);

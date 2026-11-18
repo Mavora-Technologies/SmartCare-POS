@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { getSupplierInvoices } from './invoices.controller';
+// FIX: Point the import into the procurement folder where the controller now lives
+import { getSupplierInvoices, createSupplierInvoice } from './procurement/invoices.controller';
 
 const router = Router();
 
-router.get('/invoices', getSupplierInvoices);
+router.get('/', getSupplierInvoices);
+router.post('/', createSupplierInvoice);
 
 export default router;
