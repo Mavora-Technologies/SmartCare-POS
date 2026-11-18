@@ -27,10 +27,13 @@ export default function PurchaseOrdersPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [medicines, setMedicines] = useState<any[]>([]);
+  
   const [selectedSupplier, setSelectedSupplier] = useState('');
   const [creditTerms, setCreditTerms] = useState('Net 30');
   const [expectedDate, setExpectedDate] = useState('');
-  const [orderItems, setOrderItems] = useState([{ medicineId: '', quantity: 20, unitCost: 150 }]);
+  
+  // FIXED: No hardcoded unit costs. Initialized with empty/zero values.
+  const [orderItems, setOrderItems] = useState([{ medicineId: '', quantity: 1, unitCost: 0 }]);
   const [submitting, setSubmitting] = useState(false);
 
   const fetchOrders = async () => {
@@ -56,6 +59,29 @@ export default function PurchaseOrdersPage() {
     fetchOrders();
   }, []);
 
+  // When a supplier is selected, automatically pull their preferred payment terms if available
+  const handleSupplierChange = (supId: string) => {
+    setSelectedSupplier(supId);
+    const found = suppliers.find(s => String(s.id) === supId);
+    if (found && found.paymentTerms) {
+      setCreditTerms(found.paymentTerms);
+    }
+  };
+
+  // When a medicine is selected in a line item, pull its live unit purchase cost from the DB
+  const handleMedicineChange = (index: number, medId: string) => {
+    const updated = [...orderItems];
+    updated[index].medicineId = medId;
+
+    const matchedMed = medicines.find((m: any) => String(m.id) === medId);
+    if (matchedMed) {
+      // Pull real cost from database record or default to 0
+      updated[index].unitCost = Number(matchedMed.unitPurchaseCost || matchedMed.costPrice || 0);
+    }
+
+    setOrderItems(updated);
+  };
+
   const handleCreatePO = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -70,7 +96,9 @@ export default function PurchaseOrdersPage() {
         })
       });
       setIsModalOpen(false);
-      setOrderItems([{ medicineId: '', quantity: 20, unitCost: 150 }]);
+      setOrderItems([{ medicineId: '', quantity: 1, unitCost: 0 }]);
+      setSelectedSupplier('');
+      setExpectedDate('');
       await fetchOrders();
     } catch (err: any) {
       alert(err.message || 'Failed to create purchase order.');
@@ -220,7 +248,7 @@ export default function PurchaseOrdersPage() {
                   <select 
                     required
                     value={selectedSupplier}
-                    onChange={(e) => setSelectedSupplier(e.target.value)}
+                    onChange={(e) => handleSupplierChange(e.target.value)}
                     className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
                   >
                     <option value="">-- Choose Purveyor --</option>
@@ -234,7 +262,7 @@ export default function PurchaseOrdersPage() {
                   <select 
                     value={creditTerms}
                     onChange={(e) => setCreditTerms(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none font-bold text-blue-600"
                   >
                     <option value="Net 30">Net 30 Days</option>
                     <option value="Net 14">Net 14 Days</option>
@@ -259,7 +287,7 @@ export default function PurchaseOrdersPage() {
                   <label className="text-[11px] font-black uppercase text-gray-500">Order Line Items</label>
                   <button 
                     type="button"
-                    onClick={() => setOrderItems([...orderItems, { medicineId: '', quantity: 20, unitCost: 150 }])}
+                    onClick={() => setOrderItems([...orderItems, { medicineId: '', quantity: 1, unitCost: 0 }])}
                     className="text-xs font-bold text-[#0554F4] hover:underline"
                   >
                     + Add Item
@@ -271,11 +299,7 @@ export default function PurchaseOrdersPage() {
                     <select 
                       required
                       value={item.medicineId}
-                      onChange={(e) => {
-                        const updated = [...orderItems];
-                        updated[idx].medicineId = e.target.value;
-                        setOrderItems(updated);
-                      }}
+                      onChange={(e) => handleMedicineChange(idx, e.target.value)}
                       className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
                     >
                       <option value="">Select pharmaceutical item...</option>
@@ -298,14 +322,14 @@ export default function PurchaseOrdersPage() {
                     <input 
                       type="number"
                       min="0"
-                      placeholder="Cost"
+                      placeholder="Unit Cost"
                       value={item.unitCost}
                       onChange={(e) => {
                         const updated = [...orderItems];
                         updated[idx].unitCost = parseFloat(e.target.value) || 0;
                         setOrderItems(updated);
                       }}
-                      className="w-24 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
+                      className="w-28 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
                     />
                     <button 
                       type="button"
