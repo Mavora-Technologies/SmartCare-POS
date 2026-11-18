@@ -51,13 +51,13 @@ export default function StockTransportOrdersPage() {
           stoNumber: t.stoNumber || t.sto_number || `STO-2026-${t.id}`,
           origin: t.origin || t.origin_branch || 'Nairobi CBD Main Hub',
           destination: t.destination || t.destination_branch || 'Kilimani Express Outlet',
-          vehiclePlate: t.carrierFleet || t.carrier_fleet || 'KDJ 005M',
-          driverName: t.driverName || t.driver_name || 'Jacobs',
-          valuation: Number(t.transferValuation || t.transfer_valuation || 2000.00),
+          vehiclePlate: t.carrierFleet || t.carrier_fleet || 'Not Assigned',
+          driverName: t.driverName || t.driver_name || 'Pending Assignment',
+          valuation: Number(t.transferValuation || t.transfer_valuation || 0),
           lossValuation: t.lossValuation || t.loss_valuation ? Number(t.lossValuation || t.loss_valuation) : undefined,
           status: t.status || 'RECEIVED & STORED',
-          dispatchedDate: t.dispatchedDate || t.dispatched_date ? new Date(t.dispatchedDate || t.dispatched_date).toLocaleDateString() : '11/17/2026',
-          receivedDate: t.receivedDate || t.received_date ? new Date(t.receivedDate || t.received_date).toLocaleDateString() : '11/17/2026'
+          dispatchedDate: t.dispatchedDate || t.dispatched_date ? new Date(t.dispatchedDate || t.dispatched_date).toLocaleDateString() : '—',
+          receivedDate: t.receivedDate || t.received_date ? new Date(t.receivedDate || t.received_date).toLocaleDateString() : '—'
         })));
       }
 
@@ -98,13 +98,15 @@ export default function StockTransportOrdersPage() {
     }
   };
 
+  // Safe-chained filtering to prevent undefined .toLowerCase() crashes
   const filteredConsignments = consignments.filter(c => {
+    const query = (searchQuery || '').toLowerCase();
     const matchesSearch = 
-      c.stoNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.origin.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.destination.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.vehiclePlate.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.driverName.toLowerCase().includes(searchQuery.toLowerCase());
+      (c.stoNumber || '').toLowerCase().includes(query) ||
+      (c.origin || '').toLowerCase().includes(query) ||
+      (c.destination || '').toLowerCase().includes(query) ||
+      (c.vehiclePlate || '').toLowerCase().includes(query) ||
+      (c.driverName || '').toLowerCase().includes(query);
 
     if (!matchesSearch) return false;
 
@@ -165,7 +167,7 @@ export default function StockTransportOrdersPage() {
           </div>
           <div className="mt-4">
             <h2 className="text-2xl font-black text-[#0554F4] tracking-tight">KES {totalInTransitValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h2>
-            <p className="text-[11px] font-bold text-gray-400 mt-1">Across 0 active shipments</p>
+            <p className="text-[11px] font-bold text-gray-400 mt-1">Across active shipments</p>
           </div>
         </div>
 
@@ -350,7 +352,7 @@ export default function StockTransportOrdersPage() {
                     ))}
                     <option value="Kilimani Express Outlet">Kilimani Express Outlet</option>
                     <option value="Westlands Clinic Pharmacy">Westlands Clinic Pharmacy</option>
-                    <option value="Main Pharmacy & Dispensary">Main Pharmacy & Dispensary</option>
+                    <option value="Main Pharmacy & Dispensing Unit">Main Pharmacy & Dispensing Unit</option>
                   </select>
                 </div>
               </div>
