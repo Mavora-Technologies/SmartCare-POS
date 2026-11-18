@@ -2,78 +2,343 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { apiClient } from '@/lib/apiClient';
+import { Search, Plus, FileText, CheckCircle2, Clock, Truck } from 'lucide-react';
 
 interface PurchaseOrder {
-  id: string;
+  id: number;
   poNumber: string;
   supplierName: string;
   status: string;
   expectedDeliveryDate: string;
+  vatTax: string;
+  grandTotal: string;
+  createdAt: string;
+  paymentTerms: string;
 }
 
 export default function PurchaseOrdersPage() {
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('ALL ORDERS');
+
+  // Modal State for Raising PO
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [medicines, setMedicines] = useState<any[]>([]);
+  const [selectedSupplier, setSelectedSupplier] = useState('');
+  const [creditTerms, setCreditTerms] = useState('Net 30');
+  const [expectedDate, setExpectedDate] = useState('');
+  const [orderItems, setOrderItems] = useState([{ medicineId: '', quantity: 20, unitCost: 150 }]);
+  const [submitting, setSubmitting] = useState(false);
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const [res, supRes, medRes] = await Promise.all([
+        apiClient('/api/inventory/procurement/orders'),
+        apiClient('/api/inventory/procurement/suppliers'),
+        apiClient('/api/medicines')
+      ]);
+
+      if (res && Array.isArray(res)) setOrders(res);
+      if (supRes && Array.isArray(supRes)) setSuppliers(supRes);
+      if (medRes && Array.isArray(medRes)) setMedicines(medRes);
+    } catch (error) {
+      console.error('Failed to fetch purchase orders:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-        const res = await fetch('/api/inventory/procurement/orders', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          setOrders(data);
-        }
-      } catch (error) {
-        console.error('Failed to fetch purchase orders:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchOrders();
   }, []);
 
+  const handleCreatePO = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSubmitting(true);
+      await apiClient('/api/inventory/procurement/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          supplierId: selectedSupplier,
+          paymentTerms: creditTerms,
+          expectedDeliveryDate: expectedDate,
+          items: orderItems,
+        })
+      });
+      setIsModalOpen(false);
+      setOrderItems([{ medicineId: '', quantity: 20, unitCost: 150 }]);
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Failed to create purchase order.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Crash-proof filtering
+  const filteredOrders = orders.filter(o => {
+    if (!o) return false;
+    const query = (searchTerm || '').toLowerCase();
+    const stringified = JSON.stringify(o).toLowerCase();
+
+    if (query && !stringified.includes(query)) return false;
+
+    if (activeTab === 'DRAFT' && o.status !== 'draft') return false;
+    if (activeTab === 'ISSUED' && o.status !== 'issued' && o.status !== 'pending') return false;
+    if (activeTab === 'COMPLETED' && o.status !== 'completed' && o.status !== 'received') return false;
+
+    return true;
+  });
+
   return (
-    <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 bg-gray-50 min-h-screen animate-fadeIn">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f8fafc] min-h-screen font-sans animate-fadeIn">
+      
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
-          <h1 className="text-2xl font-black text-gray-900">Purchase Orders (PO)</h1>
-          <p className="text-sm text-gray-500">Official binding orders dispatched to approved pharmaceutical suppliers.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Vendor Purchase Orders & Contracts</h1>
+          <p className="text-gray-500 text-xs sm:text-sm mt-1">Issue contractual POs to wholesale purveyors, trace VAT tax compliance, and track delivery intake schedules.</p>
         </div>
-        <Link 
-          href="/dashboard/inventory/procurement/grn"
-          className="bg-[#366498] text-white px-5 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-blue-800 transition-all flex items-center gap-2"
-        >
-          Receive Goods Inward (GRN) &rarr;
-        </Link>
+        <div className="flex items-center gap-3 w-full lg:w-auto">
+          <Link 
+            href="/dashboard/inventory/procurement/grn"
+            className="px-5 py-3.5 bg-white text-gray-700 hover:bg-gray-50 rounded-2xl text-xs font-bold border border-gray-200 transition-all shadow-sm flex items-center justify-center gap-2"
+          >
+            <Truck className="w-4 h-4 text-[#0554F4]" /> Receive Goods Inward (GRN)
+          </Link>
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-[#0554F4] hover:bg-blue-700 text-white px-6 py-3.5 rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 flex-shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Raise Purchase Order
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-4 min-h-[200px]">
-        {loading ? (
-          <div className="w-full py-12 flex justify-center items-center text-sm font-bold text-gray-400 animate-pulse">
-            Syncing active purchase orders...
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="w-full py-12 flex justify-center items-center text-sm font-bold text-gray-500">
-            No active purchase orders found.
-          </div>
-        ) : (
-          orders.map(order => (
-            <div key={order.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 p-5 bg-gray-50 rounded-2xl border border-gray-200 transition-all hover:border-blue-200">
-              <div>
-                <p className="font-bold text-gray-900 text-base">PO #{order.poNumber} ({order.supplierName})</p>
-                <p className="text-xs text-gray-500 mt-1 font-medium">Status: {order.status.toUpperCase()} • Expected Delivery: {order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString() : 'TBD'}</p>
-              </div>
-              <Link href="/dashboard/inventory/procurement/grn" className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 text-center transition-colors">
-                Create Goods Inward (GRN)
-              </Link>
-            </div>
-          ))
-        )}
+      {/* Search & Tabs Filter Bar */}
+      <div className="flex flex-col lg:flex-row justify-between items-center gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 w-full">
+        <div className="relative w-full lg:w-[450px]">
+          <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400"><Search className="w-4 h-4" /></span>
+          <input 
+            type="text" 
+            value={searchTerm} 
+            onChange={(e) => setSearchTerm(e.target.value)} 
+            placeholder="Search by PO # or supplier name..." 
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:ring-2 focus:ring-[#0554F4] outline-none bg-gray-50/50" 
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 w-full lg:w-auto justify-start lg:justify-end">
+          {['ALL ORDERS', 'DRAFT', 'ISSUED', 'COMPLETED'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                activeTab === tab ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[1100px] divide-y divide-gray-100 text-left">
+            <thead className="bg-gray-50/80">
+              <tr>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">PO NUMBER</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">SUPPLIER PURVEYOR</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">STATUS</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">TAX (VAT 16%)</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">TOTAL (KES)</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">EXPECTED DELIVERY</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">DATE RAISED</th>
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider text-right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-xs font-medium">
+              {loading ? (
+                <tr><td colSpan={8} className="px-6 py-16 text-center text-gray-400 animate-pulse">Syncing purchase orders...</td></tr>
+              ) : filteredOrders.length === 0 ? (
+                <tr><td colSpan={8} className="px-6 py-16 text-center text-gray-500">No active purchase orders found.</td></tr>
+              ) : (
+                filteredOrders.map((order) => (
+                  <tr key={order.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="px-6 py-4 font-mono font-bold text-gray-900">{order.poNumber}</td>
+                    <td className="px-6 py-4">
+                      <p className="font-bold text-gray-900">{order.supplierName || 'General Supplier'}</p>
+                      <p className="text-[10px] text-gray-400 uppercase font-mono">{order.paymentTerms}</p>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`px-3 py-1 inline-flex items-center gap-1 rounded-full text-[10px] font-bold ${
+                        order.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                        'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}>
+                        {order.status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 font-mono text-gray-600">KES {Number(order.vatTax).toLocaleString()}</td>
+                    <td className="px-6 py-4 font-mono font-black text-gray-900">KES {Number(order.grandTotal).toLocaleString()}</td>
+                    <td className="px-6 py-4 font-mono text-gray-500">{order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString() : '—'}</td>
+                    <td className="px-6 py-4 font-mono text-gray-500">{order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—'}</td>
+                    <td className="px-6 py-4 text-right">
+                      <Link href="/dashboard/inventory/procurement/grn" className="text-[#0554F4] hover:text-blue-800 font-bold text-xs">
+                        Inspect &rarr;
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* RAISE PURCHASE ORDER MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-gray-100 space-y-6 animate-fadeIn">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-xl font-black text-gray-900">Raise External Purchase Order</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Create binding wholesale commitment with pharmaceutical purveyor</p>
+              </div>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-700 font-bold text-lg">✕</button>
+            </div>
+
+            <form onSubmit={handleCreatePO} className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Select Supplier *</label>
+                  <select 
+                    required
+                    value={selectedSupplier}
+                    onChange={(e) => setSelectedSupplier(e.target.value)}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                  >
+                    <option value="">-- Choose Purveyor --</option>
+                    {suppliers.map((s: any) => (
+                      <option key={s.id} value={s.id}>{s.companyName}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Credit Terms *</label>
+                  <select 
+                    value={creditTerms}
+                    onChange={(e) => setCreditTerms(e.target.value)}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                  >
+                    <option value="Net 30">Net 30 Days</option>
+                    <option value="Net 14">Net 14 Days</option>
+                    <option value="COD">Cash on Delivery (COD)</option>
+                    <option value="Prepaid">Prepaid</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-black uppercase text-gray-500 mb-1">Expected Delivery Date</label>
+                <input 
+                  type="date"
+                  value={expectedDate}
+                  onChange={(e) => setExpectedDate(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none bg-gray-50/50 font-mono"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-[11px] font-black uppercase text-gray-500">Order Line Items</label>
+                  <button 
+                    type="button"
+                    onClick={() => setOrderItems([...orderItems, { medicineId: '', quantity: 20, unitCost: 150 }])}
+                    className="text-xs font-bold text-[#0554F4] hover:underline"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+
+                {orderItems.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <select 
+                      required
+                      value={item.medicineId}
+                      onChange={(e) => {
+                        const updated = [...orderItems];
+                        updated[idx].medicineId = e.target.value;
+                        setOrderItems(updated);
+                      }}
+                      className="flex-1 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white outline-none"
+                    >
+                      <option value="">Select pharmaceutical item...</option>
+                      {medicines.map((m: any) => (
+                        <option key={m.id} value={m.id}>{m.medicineName} ({m.sku || 'No SKU'})</option>
+                      ))}
+                    </select>
+                    <input 
+                      type="number"
+                      min="1"
+                      placeholder="Qty"
+                      value={item.quantity}
+                      onChange={(e) => {
+                        const updated = [...orderItems];
+                        updated[idx].quantity = parseInt(e.target.value) || 1;
+                        setOrderItems(updated);
+                      }}
+                      className="w-20 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
+                    />
+                    <input 
+                      type="number"
+                      min="0"
+                      placeholder="Cost"
+                      value={item.unitCost}
+                      onChange={(e) => {
+                        const updated = [...orderItems];
+                        updated[idx].unitCost = parseFloat(e.target.value) || 0;
+                        setOrderItems(updated);
+                      }}
+                      className="w-24 px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold outline-none font-mono"
+                    />
+                    <button 
+                      type="button"
+                      onClick={() => setOrderItems(orderItems.filter((_, i) => i !== idx))}
+                      className="text-gray-400 hover:text-rose-600 p-2 font-bold"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                <button 
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit"
+                  disabled={submitting}
+                  className="px-6 py-2.5 bg-[#0554F4] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md disabled:opacity-50"
+                >
+                  {submitting ? 'Creating...' : 'Create Draft Purchase Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
