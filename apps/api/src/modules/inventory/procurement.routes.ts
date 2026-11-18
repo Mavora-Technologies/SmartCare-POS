@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { getSupplierInvoices, createSupplierInvoice } from './procurement/invoices.controller';
+import { getPurchaseRequests, createPurchaseRequest } from './procurement.controller';
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-// Matches the fetch('/api/inventory/procurement/invoices') in your frontend
-router.get('/invoices', getSupplierInvoices);
-router.post('/invoices', createSupplierInvoice);
+router.get('/', requireEnterpriseContext, getPurchaseRequests);
+router.post('/', requireEnterpriseContext, createPurchaseRequest);
 
 export default router;
