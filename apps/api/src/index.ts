@@ -34,6 +34,7 @@ import rolesRoutes from './modules/roles/roles.routes';
 import supplierReturnsRoutes from './modules/inventory/returns.routes';
 import supplierInvoicesRoutes from './modules/inventory/invoices.routes';
 
+
 // Controller Imports for Dropdowns
 import { getPrescribers, getFacilities } from './modules/prescriptions/prescriptions.controller';
 
@@ -140,6 +141,7 @@ app.use('/api/shift-planner', requireEnterpriseContext, shiftPlannerRoutes);
 app.use('/api/attendance', requireEnterpriseContext, attendanceRoutes);
 app.use('/api/handovers', requireEnterpriseContext, handoversRoutes);
 app.use('/api/cash-drawers', requireEnterpriseContext, cashDrawerRoutes);
+app.use('/api/inventory/transfers', transferRoutes);
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);

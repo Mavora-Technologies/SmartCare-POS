@@ -1,6 +1,7 @@
 import { pgTable, serial, varchar, timestamp, boolean, integer, decimal, text, date, jsonb, pgEnum } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
+
 export const movementTypeEnum = pgEnum('movement_type', [
   'opening_stock', 'purchase_receipt', 'sale', 'dispensing', 
   'return', 'branch_transfer', 'adjustment', 'stocktake', 
@@ -533,4 +534,21 @@ export const cashierShifts = pgTable('cashier_shifts', {
   status: varchar('status', { length: 50 }).default('open'), 
   reconciliationNotes: text('reconciliation_notes'),
   managerApprovalId: integer('manager_approval_id').references(() => users.id),
+});
+// Add and export this table in your schema file
+export const stockTransportOrders = pgTable('stock_transport_orders', {
+  id: serial('id').primaryKey(),
+  tenantId: integer('tenant_id').notNull(),
+  stoNumber: varchar('sto_number', { length: 50 }).notNull().unique(),
+  originBranch: varchar('origin_branch', { length: 150 }).notNull(),
+  destinationBranch: varchar('destination_branch', { length: 150 }).notNull(),
+  carrierFleet: varchar('carrier_fleet', { length: 50 }),
+  driverName: varchar('driver_name', { length: 100 }),
+  transferValuation: decimal('transfer_valuation', { precision: 12, scale: 2 }).notNull().default('0.00'),
+  lossValuation: decimal('loss_valuation', { precision: 12, scale: 2 }).default('0.00'),
+  status: varchar('status', { length: 50 }).notNull(),
+  dispatchedDate: timestamp('dispatched_date', { withTimezone: true }).defaultNow(),
+  receivedDate: timestamp('received_date', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });

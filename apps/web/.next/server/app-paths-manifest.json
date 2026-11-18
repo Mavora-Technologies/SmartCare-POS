@@ -1,8 +1,8 @@
 {
-  "/register/page": "app/register/page.js",
-  "/login/page": "app/login/page.js",
-  "/dashboard/inventory/procurement/requests/page": "app/dashboard/inventory/procurement/requests/page.js",
-  "/dashboard/staff/roles/page": "app/dashboard/staff/roles/page.js",
-  "/dashboard/customers/page": "app/dashboard/customers/page.js",
-  "/dashboard/ai/page": "app/dashboard/ai/page.js"
+  "/_not-found/page": "app/_not-found/page.js",
+  "/dashboard/inventory/audits/page": "app/dashboard/inventory/audits/page.js",
+  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js",
+  "/dashboard/inventory/transfer/page": "app/dashboard/inventory/transfer/page.js",
+  "/dashboard/medicines/page": "app/dashboard/medicines/page.js",
+  "/dashboard/inventory/movements/page": "app/dashboard/inventory/movements/page.js"
 }

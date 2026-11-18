@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { getBranchTransfers, createBranchTransfer } from './transfers.controller';
+import { getStockTransportOrders, createStockTransportOrder } from './transfers.controller';
 import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 
 const router = Router();
 
-router.get('/', requireEnterpriseContext, getBranchTransfers);
-router.post('/', requireEnterpriseContext, createBranchTransfer);
+// Secure routes enforcing multi-tenant enterprise RBAC
+router.get('/', requireEnterpriseContext, getStockTransportOrders);
+router.post('/', requireEnterpriseContext, createStockTransportOrder);
 
 export default router;
