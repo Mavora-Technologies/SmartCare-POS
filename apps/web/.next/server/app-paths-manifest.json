@@ -1,7 +1,8 @@
 {
-  "/dashboard/page": "app/dashboard/page.js",
-  "/dashboard/patients/page": "app/dashboard/patients/page.js",
-  "/dashboard/support/page": "app/dashboard/support/page.js",
-  "/dashboard/pos/page": "app/dashboard/pos/page.js",
-  "/dashboard/customers/page": "app/dashboard/customers/page.js"
+  "/register/page": "app/register/page.js",
+  "/login/page": "app/login/page.js",
+  "/dashboard/inventory/procurement/requests/page": "app/dashboard/inventory/procurement/requests/page.js",
+  "/dashboard/staff/roles/page": "app/dashboard/staff/roles/page.js",
+  "/dashboard/customers/page": "app/dashboard/customers/page.js",
+  "/dashboard/ai/page": "app/dashboard/ai/page.js"
 }
