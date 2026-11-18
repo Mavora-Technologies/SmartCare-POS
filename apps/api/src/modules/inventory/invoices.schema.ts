@@ -1,13 +1,15 @@
-import { pgTable, serial, integer, varchar, decimal, text, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, timestamp, integer, boolean } from 'drizzle-orm/pg-core';
+import { tenants } from '../tenants/tenants.schema';
 
-export const supplierInvoices = pgTable('supplier_invoices', {
+export const suppliers = pgTable('suppliers', {
   id: serial('id').primaryKey(),
-  tenantId: integer('tenant_id').notNull(), // Linked to tenant ID safely without broken file paths
-  supplierId: integer('supplier_id').notNull(), // Linked to supplier ID
-  invoiceNumber: varchar('invoice_number', { length: 100 }).notNull(),
-  totalAmount: decimal('total_amount', { precision: 10, scale: 2 }).notNull(),
-  status: varchar('status', { length: 50 }).default('pending').notNull(),
-  dueDate: timestamp('due_date'),
-  notes: text('notes'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  tenantId: integer('tenant_id').references(() => tenants.id).notNull(),
+  companyName: varchar('company_name', { length: 255 }).notNull(),
+  contactPerson: varchar('contact_person', { length: 255 }),
+  phone: varchar('phone', { length: 50 }),
+  email: varchar('email', { length: 255 }),
+  taxPin: varchar('tax_pin', { length: 100 }), // KRA PIN
+  paymentTerms: varchar('payment_terms', { length: 100 }).default('Net 30'),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
 });
