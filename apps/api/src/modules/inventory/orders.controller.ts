@@ -45,12 +45,11 @@ export async function getPurchaseOrders(req: Request, res: Response) {
 export async function createPurchaseOrder(req: Request, res: Response) {
   try {
     const tenantId = req.body.tenantId || (req as any).user?.tenantId;
-    const userId = req.body.userId || 1;
     const branchId = req.body.branchId || 1;
 
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized context' });
 
-    const { supplierId, expectedDeliveryDate, items, deliveryInstructions } = req.body;
+    const { supplierId, expectedDeliveryDate, items } = req.body;
 
     if (!supplierId || !items || items.length === 0) {
       return res.status(400).json({ error: 'Supplier and line items are required.' });
@@ -64,10 +63,9 @@ export async function createPurchaseOrder(req: Request, res: Response) {
       totalCost += (Number(item.quantity) || 1) * (Number(item.unitCost) || 0);
     });
 
-    // FIX: Format expectedDeliveryDate as string to match schema definition cleanly
     const formattedDeliveryDate = expectedDeliveryDate ? new Date(expectedDeliveryDate).toISOString().slice(0, 10) : null;
 
-    // Insert Purchase Order Header
+    // Insert Purchase Order Header (matching schema columns precisely)
     const [newPo] = await db.insert(schema.purchaseOrders).values({
       tenantId,
       branchId,
@@ -76,17 +74,18 @@ export async function createPurchaseOrder(req: Request, res: Response) {
       status: 'draft',
       expectedDeliveryDate: formattedDeliveryDate,
       totalExpectedCost: totalCost.toFixed(2),
-      createdBy: userId,
     } as any).returning();
 
     // Insert Purchase Order Line Items
     for (const item of items) {
-      await db.insert(schema.purchaseOrderItems).values({
-        purchaseOrderId: newPo.id,
-        medicineId: parseInt(item.medicineId, 10),
-        expectedQuantity: parseInt(item.quantity, 10) || 1,
-        expectedUnitCost: (Number(item.unitCost) || 0).toFixed(2),
-      });
+      if (item.medicineId) {
+        await db.insert(schema.purchaseOrderItems).values({
+          purchaseOrderId: newPo.id,
+          medicineId: parseInt(item.medicineId, 10),
+          expectedQuantity: parseInt(item.quantity, 10) || 1,
+          expectedUnitCost: (Number(item.unitCost) || 0).toFixed(2),
+        } as any);
+      }
     }
 
     return res.status(201).json({ success: true, message: 'Draft purchase order created successfully.', newPo });
