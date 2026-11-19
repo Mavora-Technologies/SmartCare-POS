@@ -30,9 +30,11 @@ async function ensureForecastingTables() {
 
 function resolveAuthContext(req: Request) {
   const user = (req as any).user || {};
-  const rawTenant = Number(user?.tenantId ?? user?.tenant_id ?? 0);
-  const rawBranch = Number(user?.branchId ?? user?.branch_id ?? 0);
-  const rawUser = Number(user?.userId ?? user?.id ?? 0);
+  const rawTenant = Number(user?.tenantId ?? user?.tenant_id ?? req.body?.tenantId ?? 0);
+  const rawBranch = Number(
+    user?.branchId ?? user?.branch_id ?? req.headers['x-branch-id'] ?? req.body?.branchId ?? 0
+  );
+  const rawUser = Number(user?.userId ?? user?.id ?? req.body?.userId ?? 0);
   const tokenName =
     user?.fullName ||
     user?.name ||
@@ -98,10 +100,12 @@ export async function getDemandForecast(req: Request, res: Response) {
     const horizonDays = [7, 14, 30].includes(horizonDaysRaw) ? horizonDaysRaw : 7;
 
     const surgeFactorRaw = Number(req.query.surgeFactor ?? 1.0);
-    const surgeFactor = !isNaN(surgeFactorRaw) && surgeFactorRaw > 0 && surgeFactorRaw <= 5 ? surgeFactorRaw : 1.0;
+    const surgeFactor =
+      !isNaN(surgeFactorRaw) && surgeFactorRaw > 0 && surgeFactorRaw <= 5 ? surgeFactorRaw : 1.0;
 
     const laborTargetRaw = Number(req.query.laborTargetPct ?? 22);
-    const laborTargetPct = !isNaN(laborTargetRaw) && laborTargetRaw > 0 && laborTargetRaw <= 100 ? laborTargetRaw : 22;
+    const laborTargetPct =
+      !isNaN(laborTargetRaw) && laborTargetRaw > 0 && laborTargetRaw <= 100 ? laborTargetRaw : 22;
 
     // 1. Active tenant staff count from users table
     let activeStaffCount = 0;
@@ -180,7 +184,7 @@ export async function getDemandForecast(req: Request, res: Response) {
         if (r.shiftDate) scheduledRotaByDate[String(r.shiftDate).slice(0, 10)] = Number(r.hours || 0);
       }
     } catch {
-      // Optional table if staff planner uses another table name
+      // Optional table
     }
 
     // 4. Persisted per-day modifiers for this tenant
@@ -206,13 +210,11 @@ export async function getDemandForecast(req: Request, res: Response) {
       }
     }
 
-    // Overall average fallback when a specific DOW has no historical sales yet
     const overallAvgDailyRev =
       totalHistoricalDays > 0 ? totalHistoricalRevenue / totalHistoricalDays : 0;
     const overallAvgDailyOrd =
       totalHistoricalDays > 0 ? totalHistoricalOrders / totalHistoricalDays : 0;
 
-    // Productivity benchmark: revenue produced per labor hour from historical sales & shifts
     let historicalLaborHours = 0;
     try {
       const lhRes = await db.execute(sql`
@@ -242,13 +244,9 @@ export async function getDemandForecast(req: Request, res: Response) {
 
       const dowStat = dowStats[dow];
       const baseDailySales =
-        dowStat && dowStat.count > 0
-          ? dowStat.totalRevenue / dowStat.count
-          : overallAvgDailyRev;
+        dowStat && dowStat.count > 0 ? dowStat.totalRevenue / dowStat.count : overallAvgDailyRev;
       const baseDailyOrders =
-        dowStat && dowStat.count > 0
-          ? dowStat.totalOrders / dowStat.count
-          : overallAvgDailyOrd;
+        dowStat && dowStat.count > 0 ? dowStat.totalOrders / dowStat.count : overallAvgDailyOrd;
 
       const savedMod = modifierByDate[isoDate];
       const dayMultiplier = savedMod ? savedMod.multiplier : 1.0;
@@ -258,7 +256,6 @@ export async function getDemandForecast(req: Request, res: Response) {
       const projectedDispensations = Math.round(baseDailyOrders * effectiveFactor);
       const budgetCeiling = Number(((projectedSales * laborTargetPct) / 100).toFixed(2));
 
-      // Recommended counter/dispensary vs stockroom hours derived from demand & staffing
       const rawRecommendedHours =
         avgRevenuePerHour > 0
           ? projectedSales / avgRevenuePerHour
@@ -327,13 +324,12 @@ export async function getDemandForecast(req: Request, res: Response) {
       days.reduce((sum: number, d: any) => sum + d.totalHoursNeeded, 0).toFixed(1)
     );
 
-    // Data-driven confidence score based on real historical days in sample (never a hardcoded number)
     const confidencePct =
       totalHistoricalDays === 0
         ? null
         : Math.min(96.0, Number((55 + Math.min(40, totalHistoricalDays * 0.65)).toFixed(1)));
 
-    // Log audited forecast run in report_executions for bidirectional Reports Hub sync
+    // Bidirectional sync: record audited forecast run in report_executions if present
     try {
       const operatorName = await resolveOperatorName(tenantId, userId, tokenName);
       const execId = `FCT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
@@ -415,7 +411,9 @@ export async function saveForecastDayModifier(req: Request, res: Response) {
 
     const forecastDate = String(req.body?.forecastDate || '').trim();
     const multiplier = Number(req.body?.multiplier ?? 1.0);
-    const serviceProfile = String(req.body?.serviceProfile || 'Standard Dispensary').trim().slice(0, 80);
+    const serviceProfile = String(req.body?.serviceProfile || 'Standard Dispensary')
+      .trim()
+      .slice(0, 80);
     const notes = req.body?.notes ? String(req.body.notes).trim().slice(0, 250) : null;
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(forecastDate)) {

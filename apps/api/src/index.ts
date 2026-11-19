@@ -33,9 +33,9 @@ import employeesRoutes from './modules/employees/employees.routes';
 import rolesRoutes from './modules/roles/roles.routes';
 import supplierReturnsRoutes from './modules/inventory/returns.routes';
 import supplierInvoicesRoutes from './modules/inventory/invoices.routes';
-import batchRoutes from './modules/inventory/batches.routes'; 
+import batchRoutes from './modules/inventory/batches.routes';
 // ADDED WASTAGE ROUTE IMPORT
-import wastageRoutes from './modules/inventory/wastage.routes'; 
+import wastageRoutes from './modules/inventory/wastage.routes';
 
 // Controller Imports for Dropdowns
 import { getPrescribers, getFacilities } from './modules/prescriptions/prescriptions.controller';
@@ -55,16 +55,28 @@ const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-se
 
 app.use(express.json());
 
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
-}));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
-app.use(cors({
-  origin: '*',
-  credentials: false,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-tenant-id', 'x-branch-id', 'x-terminal-id', 'X-Requested-With', 'x-user-role']
-}));
+app.use(
+  cors({
+    origin: '*',
+    credentials: false,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-tenant-id',
+      'x-branch-id',
+      'x-terminal-id',
+      'X-Requested-With',
+      'x-user-role',
+    ],
+  })
+);
 
 app.get('/', (req: Request, res: Response) => {
   res.status(200).json({ message: 'SmartCare POS Enterprise API is running securely' });
@@ -78,7 +90,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 // Secure Enterprise Context Middleware: Extracts claims strictly from verified Bearer JWT tokens
 const requireEnterpriseContext = (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
-  
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Missing or malformed authorization token. Access denied.' });
   }
@@ -87,15 +99,27 @@ const requireEnterpriseContext = (req: Request, res: Response, next: NextFunctio
     const token = authHeader.split(' ')[1];
     const decoded: any = jwt.verify(token, JWT_SECRET);
 
+    const resolvedBranchId = req.headers['x-branch-id']
+      ? parseInt(req.headers['x-branch-id'] as string, 10)
+      : decoded.branchId || null;
+
+    (req as any).user = {
+      ...decoded,
+      userId: decoded.userId ?? decoded.id ?? null,
+      tenantId: decoded.tenantId ?? decoded.tenant_id ?? null,
+      branchId: resolvedBranchId,
+      role: decoded.role ?? '',
+    };
+
     if (!req.body) req.body = {};
-    
-    req.body.tenantId = decoded.tenantId;
-    req.body.branchId = req.headers['x-branch-id'] ? parseInt(req.headers['x-branch-id'] as string) : (decoded.branchId || 1);
-    req.body.userId = decoded.userId;
+
+    req.body.tenantId = decoded.tenantId ?? decoded.tenant_id;
+    req.body.branchId = resolvedBranchId || 1;
+    req.body.userId = decoded.userId ?? decoded.id;
     req.body.userRole = decoded.role;
-    
+
     if (req.headers['x-terminal-id']) {
-      req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string);
+      req.body.terminalId = parseInt(req.headers['x-terminal-id'] as string, 10);
     } else {
       req.body.terminalId = 1;
     }
@@ -117,7 +141,7 @@ app.use('/api/reports', requireEnterpriseContext, reportsRoutes);
 app.use('/api/ai', requireEnterpriseContext, aiRoutes);
 app.use('/api/customers', requireEnterpriseContext, customersRoutes);
 app.use('/api/payments', requireEnterpriseContext, paymentsRoutes);
-app.use('/api/sales', requireEnterpriseContext, posRoutes); 
+app.use('/api/sales', requireEnterpriseContext, posRoutes);
 app.use('/api/audit', auditLogRoutes);
 app.use('/api/compliance', requireEnterpriseContext, complianceRoutes);
 app.use('/api/analytics', requireEnterpriseContext, analyticsRoutes);

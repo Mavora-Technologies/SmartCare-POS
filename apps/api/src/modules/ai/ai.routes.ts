@@ -1,10 +1,25 @@
 import { Router } from 'express';
-import { getAIRecommendationsHandler, approveAIRecommendationHandler } from './ai.controller';
-import { requireEnterpriseContext } from '../../middleware/auth/rbac';
+import {
+  getCopilotWorkspace,
+  createCopilotSession,
+  askCopilotAdvisor,
+  deleteCopilotSession,
+} from './copilot.controller';
+import {
+  getDemandForecast,
+  saveForecastDayModifier,
+} from './forecasting.controller';
 
 const router = Router();
 
-router.get('/recommendations', requireEnterpriseContext, getAIRecommendationsHandler);
-router.post('/recommendations/:id/approve', requireEnterpriseContext, approveAIRecommendationHandler);
+// SmartCare AI Copilot routes
+router.get('/copilot', getCopilotWorkspace);
+router.post('/copilot/sessions', createCopilotSession);
+router.post('/copilot/ask', askCopilotAdvisor);
+router.delete('/copilot/sessions/:id', deleteCopilotSession);
+
+// Pharmacy Predictive Demand & Dispensary Capacity Forecasting routes
+router.get('/forecasting', getDemandForecast);
+router.put('/forecasting/modifiers', saveForecastDayModifier);
 
 export default router;
