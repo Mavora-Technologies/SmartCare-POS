@@ -16,95 +16,35 @@
       "static/chunks/main-app.js",
       "static/chunks/app/loading.js"
     ],
+    "/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/page.js"
+    ],
+    "/login/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/login/page.js"
+    ],
     "/dashboard/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/layout.js"
     ],
-    "/dashboard/inventory/transfer/page": [
+    "/dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/transfer/page.js"
+      "static/chunks/app/dashboard/page.js"
     ],
-    "/dashboard/inventory/audits/page": [
+    "/dashboard/payments/settlement/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/audits/page.js"
+      "static/chunks/app/dashboard/payments/settlement/page.js"
     ],
-    "/dashboard/inventory/procurement/invoices/page": [
+    "/_not-found/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/invoices/page.js"
-    ],
-    "/dashboard/inventory/procurement/grn/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/grn/page.js"
-    ],
-    "/dashboard/inventory/procurement/returns/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/returns/page.js"
-    ],
-    "/dashboard/inventory/procurement/wastage/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/wastage/page.js"
-    ],
-    "/dashboard/inventory/expiry/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/expiry/page.js"
-    ],
-    "/dashboard/inventory/procurement/wastage/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/wastage/new/page.js"
-    ],
-    "/dashboard/inventory/procurement/suppliers/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/suppliers/page.js"
-    ],
-    "/dashboard/inventory/procurement/orders/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/orders/page.js"
-    ],
-    "/dashboard/inventory/procurement/requests/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/requests/page.js"
-    ],
-    "/dashboard/inventory/procurement/suppliers/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/suppliers/new/page.js"
-    ],
-    "/dashboard/inventory/procurement/reorder/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/reorder/page.js"
-    ],
-    "/dashboard/inventory/procurement/requests/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/requests/new/page.js"
-    ],
-    "/dashboard/inventory/new/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/new/page.js"
-    ],
-    "/dashboard/inventory/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/page.js"
-    ],
-    "/dashboard/inventory/movements/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/movements/page.js"
+      "static/chunks/app/_not-found/page.js"
     ]
   }
 }

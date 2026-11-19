@@ -1,7 +1,6 @@
 {
-  "/dashboard/inventory/transfer/page": "app/dashboard/inventory/transfer/page.js",
-  "/dashboard/inventory/movements/page": "app/dashboard/inventory/movements/page.js",
-  "/dashboard/inventory/procurement/returns/page": "app/dashboard/inventory/procurement/returns/page.js",
-  "/dashboard/inventory/audits/page": "app/dashboard/inventory/audits/page.js",
-  "/dashboard/inventory/procurement/orders/page": "app/dashboard/inventory/procurement/orders/page.js"
+  "/_not-found/page": "app/_not-found/page.js",
+  "/login/page": "app/login/page.js",
+  "/dashboard/payments/settlement/page": "app/dashboard/payments/settlement/page.js",
+  "/dashboard/page": "app/dashboard/page.js"
 }
