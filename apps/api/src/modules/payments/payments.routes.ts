@@ -51,8 +51,22 @@ import {
   issueEtimsCreditNote,
   exportItaxCsv,
 } from './etims.controller';
+import {
+  getRegistersSnapshot,
+  registerPosTerminal,
+  openTillShiftSession,
+  recordSafeDropAction,
+  reconcileAndCloseShift,
+} from './till-registers.controller';
 
 const router = Router();
+
+// POS Cash Drawer Registers & Cashier Till Shifts routes
+router.get('/till-registers', requireEnterpriseContext, getRegistersSnapshot);
+router.post('/till-registers/terminals', requireEnterpriseContext, registerPosTerminal);
+router.post('/till-registers/open', requireEnterpriseContext, openTillShiftSession);
+router.post('/till-registers/safe-drop', requireEnterpriseContext, recordSafeDropAction);
+router.post('/till-registers/close', requireEnterpriseContext, reconcileAndCloseShift);
 
 // Treasury & Tender Settlement Cockpit routes
 router.get('/settlement', requireEnterpriseContext, getSettlementLedger);
