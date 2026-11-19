@@ -23,6 +23,11 @@ import {
   autoMatchReconciliation,
   recordUnrecordedStatementLine,
 } from './reconciliation.controller';
+import {
+  getRefundsLedger,
+  createRefundDocument,
+  updateRefundStockDisposition,
+} from './refunds.controller';
 
 const router = Router();
 
@@ -31,12 +36,17 @@ router.get('/settlement', requireEnterpriseContext, getSettlementLedger);
 router.post('/settlement', requireEnterpriseContext, createSettlementDocument);
 router.patch('/settlement/:id/clear', requireEnterpriseContext, clearSettlementDocument);
 
-// Bank Statement Reconciliation Workbench (Two-Sided FEBAN) routes
+// Bank Statement Reconciliation Workbench routes
 router.get('/reconciliation', requireEnterpriseContext, getReconciliationWorkbench);
 router.post('/reconciliation/import', requireEnterpriseContext, importBankStatementFeed);
 router.post('/reconciliation/match', requireEnterpriseContext, matchBookAndStatementLine);
 router.post('/reconciliation/auto-match', requireEnterpriseContext, autoMatchReconciliation);
 router.post('/reconciliation/lines/:id/record-adjustment', requireEnterpriseContext, recordUnrecordedStatementLine);
+
+// Refunds & Credit Memos routes
+router.get('/refunds', requireEnterpriseContext, getRefundsLedger);
+router.post('/refunds', requireEnterpriseContext, createRefundDocument);
+router.patch('/refunds/:id/disposition', requireEnterpriseContext, updateRefundStockDisposition);
 
 // M-Pesa Express & Daraja Gateway routes
 router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
