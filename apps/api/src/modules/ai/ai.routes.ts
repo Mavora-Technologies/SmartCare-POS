@@ -14,6 +14,10 @@ import {
   dismissPurchasingSuggestion,
   convertSuggestionToPurchaseOrder,
 } from './purchasing.controller';
+import {
+  getFormularyMatrix,
+  updateFormularyPricing,
+} from './formulary.controller';
 
 const router = Router();
 
@@ -31,5 +35,9 @@ router.put('/forecasting/modifiers', saveForecastDayModifier);
 router.get('/purchasing', getPredictivePurchasingQueue);
 router.post('/purchasing/:medicineId/dismiss', dismissPurchasingSuggestion);
 router.post('/purchasing/auto-po', convertSuggestionToPurchaseOrder);
+
+// Pharmacy Formulary & Contribution Matrix routes
+router.get('/formulary', getFormularyMatrix);
+router.patch('/formulary/pricing', updateFormularyPricing);
 
 export default router;
