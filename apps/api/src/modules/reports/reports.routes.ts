@@ -19,12 +19,20 @@ import {
   getSalesAnalyticsOverview,
   logSalesAnalyticsExport,
 } from './sales-analytics.controller';
+import {
+  getMarginAnalytics,
+  updateMedicineUnitCost,
+  logMarginAnalyticsExport,
+} from './margin-analytics.controller';
 
 const router = Router();
 
-// Pharmacy Sales Analytics Overview routes
+// Pharmacy Sales & Margin Analytics routes
 router.get('/analytics/sales', requireEnterpriseContext, getSalesAnalyticsOverview);
 router.post('/analytics/sales/export-audit', requireEnterpriseContext, logSalesAnalyticsExport);
+router.get('/analytics/margins', requireEnterpriseContext, getMarginAnalytics);
+router.patch('/analytics/margins/unit-cost', requireEnterpriseContext, updateMedicineUnitCost);
+router.post('/analytics/margins/export-audit', requireEnterpriseContext, logMarginAnalyticsExport);
 
 // SuiteAnalytics Hub & Query Engine routes
 router.get('/hub', requireEnterpriseContext, getReportsHub);
