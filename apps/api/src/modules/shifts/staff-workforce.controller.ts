@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
+import bcrypt from 'bcryptjs';
 
 let workforceTablesReady = false;
 
@@ -350,6 +351,7 @@ export async function provisionEmployee(req: Request, res: Response) {
 
     const fullName = String(req.body?.fullName || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '').trim();
     const phone = String(req.body?.phone || '').trim();
     const role = String(req.body?.role || '').trim().toUpperCase();
     const posPin = String(req.body?.posPin || '').trim();
@@ -357,6 +359,9 @@ export async function provisionEmployee(req: Request, res: Response) {
 
     if (!fullName || !email || !role) {
       return res.status(400).json({ error: 'Full name, email, and role are required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ error: 'Login password is required (minimum 6 characters).' });
     }
     if (posPin && !/^\d{4,8}$/.test(posPin)) {
       return res.status(400).json({ error: 'POS fast-login PIN must be 4 to 8 digits.' });
@@ -369,7 +374,9 @@ export async function provisionEmployee(req: Request, res: Response) {
     const colRes = await db.execute(sql`
       SELECT column_name FROM information_schema.columns WHERE table_name = 'users';
     `);
-    const cols = new Set((((colRes as any).rows || colRes || []) as any[]).map((c: any) => String(c.column_name)));
+    const cols = new Set(
+      (((colRes as any).rows || colRes || []) as any[]).map((c: any) => String(c.column_name))
+    );
 
     const dupRes = await db.execute(sql`
       SELECT id FROM users WHERE tenant_id = ${tenantId} AND LOWER(email) = ${email} LIMIT 1;
@@ -378,24 +385,81 @@ export async function provisionEmployee(req: Request, res: Response) {
       return res.status(409).json({ error: 'An employee with this email already exists in your pharmacy.' });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     if (cols.has('full_name') && cols.has('password_hash')) {
       await db.execute(sql`
         INSERT INTO users (tenant_id, branch_id, full_name, first_name, last_name, email, phone, role, pos_pin, password_hash, is_active)
-        VALUES (${tenantId}, ${targetBranchId}, ${fullName}, ${firstName}, ${lastName}, ${email}, ${phone || null}, ${role}, ${posPin || null}, 'PROVISIONED_INVITE_PENDING', TRUE);
+        VALUES (${tenantId}, ${targetBranchId}, ${fullName}, ${firstName}, ${lastName}, ${email}, ${phone || null}, ${role}, ${posPin || null}, ${hashedPassword}, TRUE);
       `);
-    } else if (cols.has('full_name')) {
+    } else if (cols.has('full_name') && cols.has('password')) {
       await db.execute(sql`
-        INSERT INTO users (tenant_id, branch_id, full_name, email, phone, role, pos_pin, is_active)
-        VALUES (${tenantId}, ${targetBranchId}, ${fullName}, ${email}, ${phone || null}, ${role}, ${posPin || null}, TRUE);
+        INSERT INTO users (tenant_id, branch_id, full_name, email, phone, role, pos_pin, password, is_active)
+        VALUES (${tenantId}, ${targetBranchId}, ${fullName}, ${email}, ${phone || null}, ${role}, ${posPin || null}, ${hashedPassword}, TRUE);
+      `);
+    } else if (cols.has('first_name') && cols.has('password_hash')) {
+      await db.execute(sql`
+        INSERT INTO users (tenant_id, branch_id, first_name, last_name, email, phone, role, pos_pin, password_hash, is_active)
+        VALUES (${tenantId}, ${targetBranchId}, ${firstName}, ${lastName}, ${email}, ${phone || null}, ${role}, ${posPin || null}, ${hashedPassword}, TRUE);
       `);
     } else {
       return res.status(400).json({ error: 'Users table schema requires manual provisioning.' });
     }
 
-    return res.status(201).json({ success: true, message: `Provisioned ${fullName} (${role}).` });
+    return res.status(201).json({
+      success: true,
+      message: `Provisioned ${fullName} (${role}). They can now sign in with their email and password.`,
+    });
   } catch (error: any) {
     console.error('PROVISION EMPLOYEE ERROR:', error);
     return res.status(500).json({ error: error.message || 'Failed to provision employee.' });
+  }
+}
+
+export async function resetEmployeePassword(req: Request, res: Response) {
+  try {
+    const { tenantId } = resolveAuthContext(req);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized: Enterprise context missing.' });
+
+    const empId = Number(req.params.id);
+    const password = String(req.body?.password || '').trim();
+    if (isNaN(empId) || empId <= 0 || password.length < 6) {
+      return res.status(400).json({ error: 'Valid employee ID and password (min 6 characters) are required.' });
+    }
+
+    const colRes = await db.execute(sql`
+      SELECT column_name FROM information_schema.columns WHERE table_name = 'users';
+    `);
+    const cols = new Set(
+      (((colRes as any).rows || colRes || []) as any[]).map((c: any) => String(c.column_name))
+    );
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    let upd: any;
+    if (cols.has('password_hash')) {
+      upd = await db.execute(sql`
+        UPDATE users SET password_hash = ${hashedPassword}
+        WHERE id = ${empId} AND tenant_id = ${tenantId}
+        RETURNING id;
+      `);
+    } else if (cols.has('password')) {
+      upd = await db.execute(sql`
+        UPDATE users SET password = ${hashedPassword}
+        WHERE id = ${empId} AND tenant_id = ${tenantId}
+        RETURNING id;
+      `);
+    } else {
+      return res.status(400).json({ error: 'Password column not found on users table.' });
+    }
+
+    if ((((upd as any).rows || upd || []) as any[]).length === 0) {
+      return res.status(404).json({ error: 'Employee not found for this pharmacy tenant.' });
+    }
+
+    return res.status(200).json({ success: true, message: 'Password updated. Staff member can now sign in.' });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message || 'Failed to reset employee password.' });
   }
 }
 
@@ -488,7 +552,6 @@ export async function getEnterpriseRoles(req: Request, res: Response) {
       isCustom: true,
     }));
 
-    // Also include any active role names present on tenant users so they appear in the matrix
     const knownNames = new Set(customRoles.map((c: any) => c.roleName.toUpperCase()));
     const derivedRoles = Object.keys(countByRole)
       .filter((rn) => !knownNames.has(rn.toUpperCase()))

@@ -1,483 +1,484 @@
 'use client';
 
-import { useEffect, useState, JSX } from 'react';
-import { useRouter } from 'next/navigation';
-import { 
-  Users, UserPlus, Search, Shield, Key, UserX, UserCheck, 
-  RefreshCw, Building2, Fingerprint, Edit3, Power, X 
+import { useState, useEffect, useCallback, JSX } from 'react';
+import Link from 'next/link';
+import { apiClient } from '@/lib/apiClient';
+import {
+  Shield,
+  Plus,
+  RefreshCw,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
-
-interface Employee {
+interface BranchOption {
   id: number;
-  employeeIdentifier: string;
-  firstName: string;
-  lastName: string;
+  name: string;
+}
+
+interface EmployeeRow {
+  id: number;
+  fullName: string;
   email: string;
-  phone?: string;
-  jobTitle: string;
-  systemRole: string;
-  status: string;
-  shiftStatus: string;
-  posPinHash?: string;
-  branchName?: string;
-  lastLoginAt?: string;
-}
-
-interface Branch {
-  id: number;
+  phone: string;
+  role: string;
+  branchId: number | null;
   branchName: string;
-  location?: string;
-}
-
-interface RoleItem {
-  id: number;
-  roleName: string;
-  roleSlug: string;
+  isActive: boolean;
+  hasPin: boolean;
+  lastAccess: string | null;
+  onDuty: boolean;
 }
 
 export default function EmployeesDirectoryPage(): JSX.Element {
-  const router = useRouter();
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [rolesList, setRolesList] = useState<RoleItem[]>([]);
-  const [stats, setStats] = useState({ total: 0, active: 0, pinEnrolled: 0, outlets: 0, deactivated: 0 });
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [outletFilter, setOutletFilter] = useState('All Outlets');
-  const [roleFilter, setRoleFilter] = useState('All Functional Roles');
-  const [statusFilter, setStatusFilter] = useState('All Statuses');
-  
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [kpis, setKpis] = useState({
+    totalWorkforce: 0,
+    activeDutyCount: 0,
+    pinEnrolledCount: 0,
+    operatingOutletsCount: 0,
+    deactivatedCount: 0,
+  });
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRow[]>([]);
 
-  // Form state precisely aligned with the enterprise modal screenshot specification
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
+  const [search, setSearch] = useState('');
+  const [branchFilter, setBranchFilter] = useState('ALL');
+  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [isProvisionOpen, setIsProvisionOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    fullName: '',
     email: '',
+    password: '',
     phone: '',
-    systemRole: 'Administrator',
-    branchId: '1',
-    portalPassword: '',
-    posPin: ''
+    role: '',
+    branchId: '',
+    posPin: '',
   });
 
-  const getHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
-    return {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'x-tenant-id': String(user.tenantId || '1'),
-      'x-branch-id': String(user.branchId || '1')
-    };
-  };
-
-  const fetchEnterpriseData = async () => {
+  const loadDirectory = useCallback(async () => {
     try {
       setLoading(true);
-      const headers = getHeaders();
-
-      // Fetch employees, dynamic pharmacy branches/outlets, and custom RBAC roles in parallel
-      const [empRes, branchRes, rolesRes] = await Promise.all([
-        fetch(`${API_URL}/api/employees`, { headers }),
-        fetch(`${API_URL}/api/branches`, { headers }).catch(() => ({ ok: false, json: () => [] })),
-        fetch(`${API_URL}/api/roles`, { headers }).catch(() => ({ ok: false, json: () => [] }))
-      ]);
-
-      const empData = empRes.ok ? await empRes.json() : { employees: [] };
-      const empList = empData.employees || [];
-      
-      const branchData = typeof branchRes.json === 'function' ? await branchRes.json() : [];
-      const branchList = Array.isArray(branchData) ? branchData : (branchData.branches || [{ id: 1, branchName: 'Hugo Caffee Main Branch (MAIN)' }]);
-
-      const rolesData = typeof rolesRes.json === 'function' ? await rolesRes.json() : [];
-      const rolesArr = Array.isArray(rolesData) ? rolesData : [];
-
-      setEmployees(empList);
-      setBranches(branchList);
-      setRolesList(rolesArr);
-
-      setStats({
-        total: empList.length,
-        active: empList.filter((e: any) => e.status === 'ACTIVE').length,
-        pinEnrolled: empList.filter((e: any) => e.posPinHash).length,
-        outlets: branchList.length,
-        deactivated: empList.filter((e: any) => e.status !== 'ACTIVE').length
-      });
-    } catch (err) {
-      console.error('FETCH ENTERPRISE DATA ERROR:', err);
+      setError(null);
+      const data = await apiClient('/api/shift-planner/directory');
+      if (data) {
+        if (data.kpis) setKpis(data.kpis);
+        const bList = Array.isArray(data.branches) ? data.branches : [];
+        const rList = Array.isArray(data.roles) ? data.roles : [];
+        setBranches(bList);
+        setRoles(rList);
+        setEmployees(Array.isArray(data.employees) ? data.employees : []);
+        setForm((prev) => ({
+          ...prev,
+          role: prev.role || rList[0] || '',
+          branchId: prev.branchId || (bList[0] ? String(bList[0].id) : ''),
+        }));
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to load workforce directory.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchEnterpriseData();
   }, []);
 
-  const handleCreateEmployee = async (e: React.FormEvent) => {
+  useEffect(() => {
+    loadDirectory();
+  }, [loadDirectory]);
+
+  const handleProvision = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
-      const res = await fetch(`${API_URL}/api/employees`, {
+      setSubmitting(true);
+      const res = await apiClient('/api/shift-planner/employees', {
         method: 'POST',
-        headers: getHeaders(),
         body: JSON.stringify({
-          ...formData,
-          employeeIdentifier: 'EMP-' + Math.floor(1000 + Math.random() * 9000),
-          jobTitle: formData.systemRole,
-          department: 'Pharmacy & Operations'
-        })
+          fullName: form.fullName.trim(),
+          email: form.email.trim(),
+          password: form.password.trim(),
+          phone: form.phone.trim() || null,
+          role: form.role.trim(),
+          branchId: form.branchId ? Number(form.branchId) : null,
+          posPin: form.posPin.trim() || null,
+        }),
       });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Failed to provision employee account');
-      }
-      await fetchEnterpriseData();
-      setIsModalOpen(false);
-      setFormData({
-        firstName: '', lastName: '', email: '', phone: '',
-        systemRole: 'Administrator', branchId: '1',
-        portalPassword: '', posPin: ''
-      });
+      setIsProvisionOpen(false);
+      setForm((prev) => ({ ...prev, fullName: '', email: '', password: '', phone: '', posPin: '' }));
+      setFeedback(res?.message || 'Employee provisioned.');
+      await loadDirectory();
     } catch (err: any) {
-      alert(err.message);
+      alert(err.message || 'Failed to provision employee.');
     } finally {
-      setSaving(false);
+      setSubmitting(false);
     }
   };
 
-  const handleSuspendToggle = async (emp: Employee) => {
-    const isSuspended = emp.status === 'SUSPENDED';
-    if (!isSuspended) {
-      const reason = prompt('Enter suspension reason:');
-      if (!reason) return;
-      await fetch(`${API_URL}/api/employees/${emp.id}/suspend`, {
-        method: 'POST', headers: getHeaders(), body: JSON.stringify({ suspensionReason: reason })
-      });
-    } else {
-      if (!confirm('Reinstate this employee?')) return;
-      await fetch(`${API_URL}/api/employees/${emp.id}/reinstate`, { method: 'POST', headers: getHeaders() });
-    }
-    fetchEnterpriseData();
-  };
-
-  const handleResetPin = async (id: number) => {
-    const newPin = prompt('Enter new 4-digit POS PIN:');
-    if (!newPin) return;
+  const handleResetPassword = async (emp: EmployeeRow) => {
+    const newPwd = window.prompt(`Enter new login password for ${emp.fullName} (min 6 chars):`);
+    if (!newPwd || newPwd.trim().length < 6) return;
     try {
-      const res = await fetch(`${API_URL}/api/employees/${id}/reset-pin`, {
-        method: 'POST', headers: getHeaders(), body: JSON.stringify({ newPin })
+      const res = await apiClient(`/api/shift-planner/employees/${emp.id}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ password: newPwd.trim() }),
       });
-      if (!res.ok) throw new Error('Failed to reset PIN');
-      alert('POS PIN updated successfully.');
-      fetchEnterpriseData();
+      setFeedback(res?.message || `Password updated for ${emp.fullName}.`);
     } catch (err: any) {
-      alert(err.message);
+      alert(err.message || 'Failed to reset password.');
     }
   };
 
-  const filteredEmployees = employees.filter(e => {
-    const matchesSearch = `${e.firstName} ${e.lastName}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          e.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (e.phone && e.phone.includes(searchQuery));
-    const matchesStatus = statusFilter === 'All Statuses' || e.status.toUpperCase() === statusFilter.toUpperCase();
-    const matchesRole = roleFilter === 'All Functional Roles' || e.systemRole?.toUpperCase() === roleFilter.toUpperCase();
-    return matchesSearch && matchesStatus && matchesRole;
+  const handleToggleStatus = async (empId: number) => {
+    try {
+      await apiClient(`/api/shift-planner/employees/${empId}/toggle`, { method: 'PATCH' });
+      await loadDirectory();
+    } catch (err: any) {
+      setError(err.message || 'Failed to update employee status.');
+    }
+  };
+
+  const filtered = employees.filter((e) => {
+    if (branchFilter !== 'ALL' && String(e.branchId) !== branchFilter) return false;
+    if (roleFilter !== 'ALL' && e.role !== roleFilter) return false;
+    if (statusFilter === 'ACTIVE' && !e.isActive) return false;
+    if (statusFilter === 'DEACTIVATED' && e.isActive) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      e.fullName.toLowerCase().includes(q) ||
+      e.email.toLowerCase().includes(q) ||
+      e.phone.toLowerCase().includes(q)
+    );
   });
 
   return (
-    <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
-      
-      {/* Top Header Bar */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f8fafc] min-h-screen font-sans animate-fadeIn">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 w-full">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-[#366498] uppercase tracking-wider mb-1">
-            <span className="px-2.5 py-0.5 bg-blue-50 rounded-full">HUMAN CAPITAL & ORGANIZATION</span>
-            <span className="text-slate-300">›</span>
-            <span className="text-slate-500 font-medium">Employee Master Roster & Access Controls</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Workforce & Employee Directory</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Administer staff profiles, branch assignments, role-based security clearances, and POS fast-login PIN credentials.</p>
+          <p className="text-[11px] font-bold text-[#0554F4] uppercase tracking-wider mb-1">
+            HUMAN CAPITAL &amp; ORGANIZATION &rsaquo; EMPLOYEE MASTER ROSTER &amp; ACCESS CONTROLS
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#041F56] tracking-tight">
+            Workforce &amp; Employee Directory
+          </h1>
+          <p className="text-[#176E84] text-xs sm:text-sm mt-1">
+            Administer pharmacy staff profiles, branch assignments, role clearances, and POS fast-login PINs.
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={() => router.push('/dashboard/staff/roles')}
-            className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm"
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+          <Link
+            href="/dashboard/staff/roles"
+            className="px-4 py-2.5 bg-white hover:bg-gray-50 text-[#041F56] border border-gray-200 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Shield className="h-4 w-4 text-[#366498]" /> RBAC Clearances
-          </button>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="px-5 py-2.5 bg-[#0066FF] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-md"
+            <Shield className="w-4 h-4 text-[#0554F4]" /> RBAC Clearances
+          </Link>
+          <button
+            type="button"
+            onClick={() => setIsProvisionOpen(true)}
+            className="px-5 py-2.5 bg-[#0554F4] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <UserPlus className="h-4 w-4" /> Provision Employee
+            <Plus className="w-4 h-4" /> Provision Employee
           </button>
-          <button onClick={fetchEnterpriseData} className="p-2.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl shadow-sm">
-            <RefreshCw className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={loadDirectory}
+            className="p-2.5 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 rounded-xl"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* 5 KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Workforce</p>
-            <p className="text-3xl font-black text-slate-900 mt-1">{stats.total}</p>
-          </div>
-          <div className="p-3 bg-blue-50 text-[#366498] rounded-2xl"><Users className="w-5 h-5" /></div>
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-bold text-rose-700 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
+      )}
 
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center">
-          <div>
-            <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Active Duty</p>
-            <p className="text-3xl font-black text-emerald-700 mt-1">{stats.active}</p>
-          </div>
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl"><UserCheck className="w-5 h-5" /></div>
+      {feedback && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-bold text-emerald-800 flex items-center justify-between">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> {feedback}
+          </span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      )}
 
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center">
-          <div>
-            <p className="text-[11px] font-bold text-purple-600 uppercase tracking-wider">POS PIN Enrolled</p>
-            <p className="text-3xl font-black text-purple-700 mt-1">{stats.pinEnrolled}</p>
-          </div>
-          <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl"><Fingerprint className="w-5 h-5" /></div>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 w-full">
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-gray-400 uppercase">TOTAL WORKFORCE</span>
+          <h2 className="text-2xl font-black text-[#041F56] font-mono mt-1.5">{kpis.totalWorkforce}</h2>
         </div>
-
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center">
-          <div>
-            <p className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">Operating Outlets</p>
-            <p className="text-3xl font-black text-blue-700 mt-1">{stats.outlets}</p>
-          </div>
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl"><Building2 className="w-5 h-5" /></div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-emerald-600 uppercase">ACTIVE DUTY</span>
+          <h2 className="text-2xl font-black text-emerald-600 font-mono mt-1.5">{kpis.activeDutyCount}</h2>
         </div>
-
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center col-span-2 md:col-span-1">
-          <div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Deactivated</p>
-            <p className="text-3xl font-black text-slate-700 mt-1">{stats.deactivated}</p>
-          </div>
-          <div className="p-3 bg-slate-100 text-slate-500 rounded-2xl"><UserX className="w-5 h-5" /></div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-purple-600 uppercase">POS PIN ENROLLED</span>
+          <h2 className="text-2xl font-black text-purple-700 font-mono mt-1.5">{kpis.pinEnrolledCount}</h2>
+        </div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-[#0554F4] uppercase">OPERATING BRANCHES</span>
+          <h2 className="text-2xl font-black text-[#0554F4] font-mono mt-1.5">{kpis.operatingOutletsCount}</h2>
+        </div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-gray-400 uppercase">DEACTIVATED</span>
+          <h2 className="text-2xl font-black text-gray-700 font-mono mt-1.5">{kpis.deactivatedCount}</h2>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white p-4 rounded-3xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-center gap-4 justify-between">
-        <div className="flex items-center gap-3 w-full md:w-96 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-200">
-          <Search className="h-4 w-4 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="Search name, email, phone..." 
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent outline-none text-xs font-semibold text-slate-800"
+      <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col lg:flex-row justify-between gap-3">
+        <div className="relative w-full lg:w-96">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, phone..."
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 bg-gray-50/50 outline-none focus:ring-2 focus:ring-[#0554F4]"
           />
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto">
-          <select value={outletFilter} onChange={e => setOutletFilter(e.target.value)} className="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 px-4 py-2.5 rounded-2xl outline-none">
-            <option>All Outlets</option>
-            {branches.map(b => <option key={b.id}>{b.branchName}</option>)}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-[#041F56] bg-white"
+          >
+            <option value="ALL">All Branches ({branches.length})</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
           </select>
-          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 px-4 py-2.5 rounded-2xl outline-none">
-            <option>All Functional Roles</option>
-            <option>Administrator</option>
-            <option>Manager</option>
-            <option>Pharmacist</option>
-            <option>Cashier</option>
-            {rolesList.map(r => <option key={r.id}>{r.roleName}</option>)}
+
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-[#041F56] bg-white"
+          >
+            <option value="ALL">All Functional Roles</option>
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
           </select>
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 px-4 py-2.5 rounded-2xl outline-none">
-            <option>All Statuses</option>
-            <option>Active</option>
-            <option>Suspended</option>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-[#041F56] bg-white"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="DEACTIVATED">Deactivated</option>
           </select>
         </div>
       </div>
 
-      {/* Master Employee Ledger Table */}
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-          <h3 className="text-xs font-black text-slate-500 uppercase tracking-wider">Master Employee Ledger ({filteredEmployees.length} Records)</h3>
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100">
+          <h2 className="text-xs font-black text-[#041F56] uppercase tracking-wider">
+            MASTER EMPLOYEE LEDGER ({filtered.length} RECORDS)
+          </h2>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100 text-left">
-            <thead className="bg-slate-50/80 text-[11px] font-black text-slate-400 uppercase tracking-wider">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[960px] divide-y divide-gray-100 text-left">
+            <thead className="bg-gray-50/70">
               <tr>
-                <th className="px-6 py-3.5">Employee Details</th>
-                <th className="px-6 py-3.5">Role & Security Clearance</th>
-                <th className="px-6 py-3.5">Base Outlet</th>
-                <th className="px-6 py-3.5">POS Fast-Login</th>
-                <th className="px-6 py-3.5">Last System Access</th>
-                <th className="px-6 py-3.5">Employment State</th>
-                <th className="px-6 py-3.5 text-right">Actions</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">EMPLOYEE DETAILS</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">ROLE &amp; CLEARANCE</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">BASE BRANCH</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">POS FAST-LOGIN</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">EMPLOYMENT STATE</th>
+                <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase text-right">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+            <tbody className="divide-y divide-gray-100 text-xs font-medium">
               {loading ? (
-                <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-400 font-bold animate-pulse">Loading master employee ledger from database...</td></tr>
-              ) : filteredEmployees.length === 0 ? (
-                <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-500 font-medium">No employee records found.</td></tr>
+                <tr>
+                  <td colSpan={6} className="px-6 py-14 text-center text-gray-400 animate-pulse">
+                    Loading pharmacy staff roster...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-14 text-center text-gray-400">
+                    No employee records found. Click <strong>Provision Employee</strong> to add staff.
+                  </td>
+                </tr>
               ) : (
-                filteredEmployees.map(emp => {
-                  const initials = `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase();
-                  const hasPin = Boolean(emp.posPinHash);
-
-                  return (
-                    <tr key={emp.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                            {initials || 'ST'}
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-sm">{emp.firstName} {emp.lastName}</div>
-                            <div className="text-[11px] text-slate-400">✉ {emp.email}</div>
-                            {emp.phone && <div className="text-[11px] text-slate-400">📞 {emp.phone}</div>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="px-2.5 py-1 bg-slate-100 text-slate-800 rounded-lg text-[11px] font-extrabold tracking-wide uppercase">
-                          {emp.systemRole || 'CASHIER'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-slate-600 font-semibold flex items-center gap-1.5 pt-6">
-                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                        {emp.branchName || 'Hugo Caffee Main Branch'}
-                      </td>
-                      <td className="px-6 py-4">
-                        {hasPin ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[11px] font-bold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> PIN Configured
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-700 rounded-full text-[11px] font-bold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Not Enrolled
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-slate-500 font-mono text-[11px]">
-                        <div>{emp.lastLoginAt ? new Date(emp.lastLoginAt).toLocaleDateString() : '11/12/2026'}</div>
-                        <div className="text-slate-400">{emp.lastLoginAt ? new Date(emp.lastLoginAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '04:15 PM'}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold ${
-                          emp.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${emp.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-rose-500'}`}></span>
-                          {emp.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right space-x-1">
-                        <button onClick={() => handleResetPin(emp.id)} title="Reset POS PIN" className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">
-                          <Key className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => alert(`Editing profile for ${emp.firstName}`)} title="Edit Profile" className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors">
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => handleSuspendToggle(emp)} title={emp.status === 'ACTIVE' ? 'Suspend Employee' : 'Reinstate Employee'} className={`p-2 rounded-xl transition-colors ${emp.status === 'ACTIVE' ? 'bg-rose-50 hover:bg-rose-100 text-rose-600' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'}`}>
-                          <Power className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                filtered.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-gray-50/60">
+                    <td className="px-6 py-4">
+                      <p className="font-bold text-[#041F56]">{emp.fullName}</p>
+                      <p className="text-[11px] text-gray-400">{emp.email || emp.phone || '—'}</p>
+                    </td>
+                    <td className="px-6 py-4 font-mono font-bold text-[#0554F4]">{emp.role}</td>
+                    <td className="px-6 py-4 text-gray-700">{emp.branchName}</td>
+                    <td className="px-6 py-4 font-mono text-gray-600">
+                      {emp.hasPin ? 'PIN Enrolled' : 'Standard Login'}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                          emp.isActive
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-gray-100 text-gray-500 border-gray-200'
+                        }`}
+                      >
+                        {emp.onDuty ? 'ON DUTY' : emp.isActive ? 'ACTIVE' : 'DEACTIVATED'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleResetPassword(emp)}
+                        className="text-xs font-bold text-amber-600 hover:underline"
+                      >
+                        Set Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(emp.id)}
+                        className="text-xs font-bold text-[#0554F4] hover:underline"
+                      >
+                        {emp.isActive ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Provision New Employee Account Modal (Adopted from design reference) */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden my-8">
-            
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white">
+      {isProvisionOpen && (
+        <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100 space-y-4">
+            <div className="flex justify-between items-start pb-3 border-b border-gray-100">
               <div>
-                <h3 className="text-xl font-black text-slate-900 tracking-tight">Provision New Employee Account</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Assign role clearance, default branch, and credentials</p>
+                <h2 className="text-lg font-black text-[#041F56]">Provision Pharmacy Staff</h2>
+                <p className="text-xs text-gray-500">Adds a staff profile with login credentials</p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 p-2 rounded-full hover:bg-slate-100">
+              <button type="button" onClick={() => setIsProvisionOpen(false)} className="text-gray-400 hover:text-gray-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            <form onSubmit={handleCreateEmployee} className="p-6 space-y-4 bg-white">
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">First Name *</label>
-                  <input required type="text" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} placeholder="e.g. Samuel" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Last Name *</label>
-                  <input required type="text" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} placeholder="e.g. Ochieng" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
+            <form onSubmit={handleProvision} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-black text-[#041F56] mb-1">Full Name *</label>
+                <input
+                  required
+                  type="text"
+                  value={form.fullName}
+                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                />
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Work Email *</label>
-                  <input required type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="samuel@servora.com" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Phone Number</label>
-                  <input type="text" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} placeholder="2547XXXXXXXX" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
+              <div>
+                <label className="block text-xs font-black text-[#041F56] mb-1">Work Email *</label>
+                <input
+                  required
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                />
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-black text-[#041F56] mb-1">Login Password *</label>
+                <input
+                  required
+                  minLength={6}
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Minimum 6 characters"
+                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Functional Role *</label>
-                  <select value={formData.systemRole} onChange={e => setFormData({...formData, systemRole: e.target.value})} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]">
-                    <option value="Administrator">Administrator</option>
-                    <option value="Manager">Manager</option>
-                    <option value="Pharmacist">Pharmacist</option>
-                    <option value="Cashier">Cashier</option>
-                    {rolesList.map(r => <option key={r.id} value={r.roleName}>{r.roleName}</option>)}
+                  <label className="block text-xs font-black text-[#041F56] mb-1">Role *</label>
+                  <input
+                    required
+                    type="text"
+                    list="directory-roles"
+                    value={form.role}
+                    onChange={(e) => setForm({ ...form, role: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-900"
+                  />
+                  <datalist id="directory-roles">
+                    {roles.map((r) => (
+                      <option key={r} value={r} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-[#041F56] mb-1">Base Branch</label>
+                  <select
+                    value={form.branchId}
+                    onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-bold text-[#041F56] bg-white"
+                  >
+                    <option value="">All Branches</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Default Base Outlet *</label>
-                  <select value={formData.branchId} onChange={e => setFormData({...formData, branchId: e.target.value})} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]">
-                    {branches.map(b => <option key={b.id} value={b.id}>{b.branchName}</option>)}
-                  </select>
+                  <label className="block text-xs font-black text-[#041F56] mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black text-[#041F56] mb-1">POS PIN (4–8 digits)</label>
+                  <input
+                    type="password"
+                    maxLength={8}
+                    value={form.posPin}
+                    onChange={(e) => setForm({ ...form, posPin: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs font-mono text-gray-900"
+                  />
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Portal Password *</label>
-                  <input required type="password" value={formData.portalPassword} onChange={e => setFormData({...formData, portalPassword: e.target.value})} placeholder="Minimum 8 characters" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">POS Fast-Login PIN (4 Digits)</label>
-                  <input type="text" maxLength={4} value={formData.posPin} onChange={e => setFormData({...formData, posPin: e.target.value})} placeholder="e.g. 1234" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#0066FF]" />
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex gap-3">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-3 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-gray-100">
+                <button type="button" onClick={() => setIsProvisionOpen(false)} className="px-4 py-2 bg-gray-100 rounded-xl text-xs font-bold">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="flex-1 py-3 text-sm font-bold text-white bg-[#0066FF] hover:bg-blue-700 rounded-xl shadow-md transition-all">
-                  {saving ? 'Provisioning Account...' : 'Provision Account'}
+                <button type="submit" disabled={submitting} className="px-5 py-2 bg-[#0554F4] text-white rounded-xl text-xs font-bold">
+                  {submitting ? 'Saving...' : 'Save Employee'}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 }

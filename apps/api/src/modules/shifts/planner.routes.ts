@@ -6,6 +6,7 @@ import {
 import {
   getWorkforceDirectory,
   provisionEmployee,
+  resetEmployeePassword,
   updateEmployeePin,
   toggleEmployeeStatus,
   getEnterpriseRoles,
@@ -28,6 +29,7 @@ const router = Router();
 // Workforce & Employee Directory
 router.get('/directory', getWorkforceDirectory);
 router.post('/employees', provisionEmployee);
+router.patch('/employees/:id/password', resetEmployeePassword);
 router.patch('/employees/:id/pin', updateEmployeePin);
 router.patch('/employees/:id/toggle', toggleEmployeeStatus);
 
