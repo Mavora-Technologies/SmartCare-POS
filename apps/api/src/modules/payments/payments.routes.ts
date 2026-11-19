@@ -8,13 +8,31 @@ import {
   createSettlementDocument,
   clearSettlementDocument,
 } from './settlement.controller';
+import {
+  getMpesaConsole,
+  initiateStkPush,
+  initiateB2bPayout,
+  queryStkPushStatus,
+  handleDarajaStkCallback,
+  handleDarajaB2bCallback,
+} from './mpesa.controller';
 
 const router = Router();
 
-// Treasury & Tender Settlement Cockpit routes (placed above parameterized routes)
+// Treasury & Tender Settlement Cockpit routes
 router.get('/settlement', requireEnterpriseContext, getSettlementLedger);
 router.post('/settlement', requireEnterpriseContext, createSettlementDocument);
 router.patch('/settlement/:id/clear', requireEnterpriseContext, clearSettlementDocument);
+
+// M-Pesa Express & Daraja Gateway routes (Tenant-Authenticated)
+router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
+router.post('/mpesa/stk-push', requireEnterpriseContext, initiateStkPush);
+router.post('/mpesa/b2b', requireEnterpriseContext, initiateB2bPayout);
+router.post('/mpesa/:id/query', requireEnterpriseContext, queryStkPushStatus);
+
+// Safaricom Daraja Async Webhooks (Called by Safaricom servers - tenant resolved from DB CheckoutRequestID/ConversationID)
+router.post('/mpesa/callback', handleDarajaStkCallback);
+router.post('/mpesa/b2b-callback', handleDarajaB2bCallback);
 
 // Original POS Payments feed
 router.get('/', requireEnterpriseContext, async (req: Request, res: Response) => {
