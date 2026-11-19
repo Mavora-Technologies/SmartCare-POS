@@ -1,6 +1,7 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
-  "/login/page": "app/login/page.js",
-  "/dashboard/payments/settlement/page": "app/dashboard/payments/settlement/page.js",
-  "/dashboard/page": "app/dashboard/page.js"
+  "/dashboard/staff/employees/page": "app/dashboard/staff/employees/page.js",
+  "/dashboard/ai/automations/page": "app/dashboard/ai/automations/page.js",
+  "/dashboard/staff/roles/page": "app/dashboard/staff/roles/page.js",
+  "/dashboard/staff/performance/page": "app/dashboard/staff/performance/page.js",
+  "/dashboard/ai/copilot/page": "app/dashboard/ai/copilot/page.js"
 }
