@@ -16,6 +16,13 @@ import {
   handleDarajaStkCallback,
   handleDarajaB2bCallback,
 } from './mpesa.controller';
+import {
+  getReconciliationWorkbench,
+  importBankStatementFeed,
+  matchBookAndStatementLine,
+  autoMatchReconciliation,
+  recordUnrecordedStatementLine,
+} from './reconciliation.controller';
 
 const router = Router();
 
@@ -24,13 +31,20 @@ router.get('/settlement', requireEnterpriseContext, getSettlementLedger);
 router.post('/settlement', requireEnterpriseContext, createSettlementDocument);
 router.patch('/settlement/:id/clear', requireEnterpriseContext, clearSettlementDocument);
 
-// M-Pesa Express & Daraja Gateway routes (Tenant-Authenticated)
+// Bank Statement Reconciliation Workbench (Two-Sided FEBAN) routes
+router.get('/reconciliation', requireEnterpriseContext, getReconciliationWorkbench);
+router.post('/reconciliation/import', requireEnterpriseContext, importBankStatementFeed);
+router.post('/reconciliation/match', requireEnterpriseContext, matchBookAndStatementLine);
+router.post('/reconciliation/auto-match', requireEnterpriseContext, autoMatchReconciliation);
+router.post('/reconciliation/lines/:id/record-adjustment', requireEnterpriseContext, recordUnrecordedStatementLine);
+
+// M-Pesa Express & Daraja Gateway routes
 router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
 router.post('/mpesa/stk-push', requireEnterpriseContext, initiateStkPush);
 router.post('/mpesa/b2b', requireEnterpriseContext, initiateB2bPayout);
 router.post('/mpesa/:id/query', requireEnterpriseContext, queryStkPushStatus);
 
-// Safaricom Daraja Async Webhooks (Called by Safaricom servers - tenant resolved from DB CheckoutRequestID/ConversationID)
+// Safaricom Daraja Async Webhooks
 router.post('/mpesa/callback', handleDarajaStkCallback);
 router.post('/mpesa/b2b-callback', handleDarajaB2bCallback);
 
