@@ -9,6 +9,11 @@ import {
   getDemandForecast,
   saveForecastDayModifier,
 } from './forecasting.controller';
+import {
+  getPredictivePurchasingQueue,
+  dismissPurchasingSuggestion,
+  convertSuggestionToPurchaseOrder,
+} from './purchasing.controller';
 
 const router = Router();
 
@@ -21,5 +26,10 @@ router.delete('/copilot/sessions/:id', deleteCopilotSession);
 // Pharmacy Predictive Demand & Dispensary Capacity Forecasting routes
 router.get('/forecasting', getDemandForecast);
 router.put('/forecasting/modifiers', saveForecastDayModifier);
+
+// Pharmacy Predictive Purchasing & Autonomous Replenishment routes
+router.get('/purchasing', getPredictivePurchasingQueue);
+router.post('/purchasing/:medicineId/dismiss', dismissPurchasingSuggestion);
+router.post('/purchasing/auto-po', convertSuggestionToPurchaseOrder);
 
 export default router;
