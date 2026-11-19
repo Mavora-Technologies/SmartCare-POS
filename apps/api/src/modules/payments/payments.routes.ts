@@ -28,6 +28,12 @@ import {
   createRefundDocument,
   updateRefundStockDisposition,
 } from './refunds.controller';
+import {
+  getZReportSummary,
+  openCashShift,
+  closeCashShift,
+  approveCashShift,
+} from './zreport.controller';
 
 const router = Router();
 
@@ -47,6 +53,12 @@ router.post('/reconciliation/lines/:id/record-adjustment', requireEnterpriseCont
 router.get('/refunds', requireEnterpriseContext, getRefundsLedger);
 router.post('/refunds', requireEnterpriseContext, createRefundDocument);
 router.patch('/refunds/:id/disposition', requireEnterpriseContext, updateRefundStockDisposition);
+
+// End-of-Day Z-Report & Multi-Tender Shift Reconciliation routes
+router.get('/z-report', requireEnterpriseContext, getZReportSummary);
+router.post('/z-report/shifts/open', requireEnterpriseContext, openCashShift);
+router.post('/z-report/shifts/:id/close', requireEnterpriseContext, closeCashShift);
+router.post('/z-report/shifts/:id/approve', requireEnterpriseContext, approveCashShift);
 
 // M-Pesa Express & Daraja Gateway routes
 router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
