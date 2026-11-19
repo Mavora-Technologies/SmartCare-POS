@@ -30,6 +30,11 @@ import {
   updateMedicineReorderLevel,
   logInventoryAnalyticsExport,
 } from './inventory-analytics.controller';
+import {
+  getStaffEfficiencyAnalytics,
+  saveStaffAppraisal,
+  logEfficiencyAnalyticsExport,
+} from './efficiency-analytics.controller';
 
 const router = Router();
 
@@ -43,6 +48,9 @@ router.get('/analytics/inventory', requireEnterpriseContext, getInventoryAnalyti
 router.post('/analytics/inventory/batches/:batchId/disposition', requireEnterpriseContext, recordBatchDisposition);
 router.patch('/analytics/inventory/reorder-level', requireEnterpriseContext, updateMedicineReorderLevel);
 router.post('/analytics/inventory/export-audit', requireEnterpriseContext, logInventoryAnalyticsExport);
+router.get('/analytics/efficiency', requireEnterpriseContext, getStaffEfficiencyAnalytics);
+router.post('/analytics/efficiency/appraisals', requireEnterpriseContext, saveStaffAppraisal);
+router.post('/analytics/efficiency/export-audit', requireEnterpriseContext, logEfficiencyAnalyticsExport);
 
 // SuiteAnalytics Hub & Query Engine routes
 router.get('/hub', requireEnterpriseContext, getReportsHub);
