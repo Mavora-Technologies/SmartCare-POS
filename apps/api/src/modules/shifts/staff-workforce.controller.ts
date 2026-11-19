@@ -21,10 +21,14 @@ async function ensureWorkforceTables() {
     );
   `);
 
-  await db.execute(sql`
-    CREATE UNIQUE INDEX IF NOT EXISTS uq_enterprise_roles_tenant_name
-    ON enterprise_roles (tenant_id, LOWER(role_name));
-  `);
+  try {
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_enterprise_roles_tenant_name
+      ON enterprise_roles (tenant_id, LOWER(role_name));
+    `);
+  } catch {
+    // Non-blocking index creation
+  }
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS staff_shifts (
@@ -52,14 +56,19 @@ async function ensureWorkforceTables() {
     );
   `);
 
-  await db.execute(sql`
-    ALTER TABLE staff_shifts ADD COLUMN IF NOT EXISTS break_minutes INTEGER NOT NULL DEFAULT 0;
-  `);
-
-  await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS idx_staff_shifts_tenant_date
-    ON staff_shifts (tenant_id, shift_date DESC);
-  `);
+  try {
+    await db.execute(sql`
+      ALTER TABLE staff_shifts ADD COLUMN IF NOT EXISTS break_minutes INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE staff_shifts ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW();
+      ALTER TABLE staff_shifts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW();
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS idx_staff_shifts_tenant_date
+      ON staff_shifts (tenant_id, shift_date DESC);
+    `);
+  } catch {
+    // Non-blocking
+  }
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS shift_handovers (
@@ -87,21 +96,34 @@ async function ensureWorkforceTables() {
     );
   `);
 
-  await db.execute(sql`
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS shift_type VARCHAR(40) DEFAULT 'Morning Shift';
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS handover_date DATE DEFAULT CURRENT_DATE;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS opening_float NUMERIC(14, 2) NOT NULL DEFAULT 0;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS cash_variance NUMERIC(14, 2) NOT NULL DEFAULT 0;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS stock_alerts_note TEXT;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS facility_health_note TEXT;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS checklist JSONB;
-    ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS status VARCHAR(32) NOT NULL DEFAULT 'PENDING_REVIEW';
-  `);
-
-  await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS idx_shift_handovers_tenant
-    ON shift_handovers (tenant_id, created_at DESC);
-  `);
+  try {
+    await db.execute(sql`
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS branch_name VARCHAR(200);
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS shift_type VARCHAR(40) DEFAULT 'Morning Shift';
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS handover_date DATE DEFAULT CURRENT_DATE;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS outgoing_user_id INTEGER;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS outgoing_name VARCHAR(255);
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS incoming_user_id INTEGER;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS incoming_name VARCHAR(255);
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS opening_float NUMERIC(14, 2) NOT NULL DEFAULT 0;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS till_cash_amount NUMERIC(14, 2) NOT NULL DEFAULT 0;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS cash_variance NUMERIC(14, 2) NOT NULL DEFAULT 0;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS pending_items_summary TEXT;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS stock_alerts_note TEXT;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS facility_health_note TEXT;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS handover_notes TEXT;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS checklist JSONB;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS status VARCHAR(32) NOT NULL DEFAULT 'PENDING_REVIEW';
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS acknowledged_at TIMESTAMP;
+      ALTER TABLE shift_handovers ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW();
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS idx_shift_handovers_tenant
+      ON shift_handovers (tenant_id, created_at DESC);
+    `);
+  } catch {
+    // Non-blocking
+  }
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS cash_register_shifts (
@@ -132,14 +154,18 @@ async function ensureWorkforceTables() {
     );
   `);
 
-  await db.execute(sql`
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS shift_type VARCHAR(40) DEFAULT 'Morning Shift';
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS max_till_limit NUMERIC(14, 2) DEFAULT 0;
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_open_till BOOLEAN DEFAULT TRUE;
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_refunds BOOLEAN DEFAULT FALSE;
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_discounts BOOLEAN DEFAULT FALSE;
-    ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS supervisor_notes TEXT;
-  `);
+  try {
+    await db.execute(sql`
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS shift_type VARCHAR(40) DEFAULT 'Morning Shift';
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS max_till_limit NUMERIC(14, 2) DEFAULT 0;
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_open_till BOOLEAN DEFAULT TRUE;
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_refunds BOOLEAN DEFAULT FALSE;
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS allow_discounts BOOLEAN DEFAULT FALSE;
+      ALTER TABLE cash_register_shifts ADD COLUMN IF NOT EXISTS supervisor_notes TEXT;
+    `);
+  } catch {
+    // Non-blocking
+  }
 
   try {
     await db.execute(sql`
@@ -895,7 +921,7 @@ export async function getShiftHandovers(req: Request, res: Response) {
         SELECT *
         FROM shift_handovers
         WHERE tenant_id = ${tenantId}
-        ORDER BY created_at DESC, id DESC
+        ORDER BY id DESC
         LIMIT 100;
       `),
       db.execute(sql`
@@ -911,7 +937,7 @@ export async function getShiftHandovers(req: Request, res: Response) {
       branchName: String(h.branch_name || 'Main Dispensary'),
       shiftType: String(h.shift_type || 'Morning Shift'),
       handoverDate: String(h.handover_date || h.created_at || '').slice(0, 10),
-      outgoingName: String(h.outgoing_name),
+      outgoingName: String(h.outgoing_name || '—'),
       incomingName: h.incoming_name || '—',
       openingFloat: Number(h.opening_float || 0),
       tillCashAmount: Number(h.till_cash_amount || 0),
@@ -919,10 +945,10 @@ export async function getShiftHandovers(req: Request, res: Response) {
       pendingItemsSummary: h.pending_items_summary || null,
       stockAlertsNote: h.stock_alerts_note || null,
       facilityHealthNote: h.facility_health_note || null,
-      handoverNotes: String(h.handover_notes),
+      handoverNotes: String(h.handover_notes || ''),
       checklist: h.checklist || null,
       status: String(h.status || 'PENDING_REVIEW'),
-      createdAt: h.created_at,
+      createdAt: h.created_at || null,
     }));
 
     const tillRows = (((tRes as any).rows || tRes || []) as any[]);
