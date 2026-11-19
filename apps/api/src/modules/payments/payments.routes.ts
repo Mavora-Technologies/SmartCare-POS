@@ -34,6 +34,12 @@ import {
   closeCashShift,
   approveCashShift,
 } from './zreport.controller';
+import {
+  getExpensesLedger,
+  createExpenseVoucher,
+  reviewExpenseVoucher,
+  disburseExpenseVoucher,
+} from './expenses.controller';
 
 const router = Router();
 
@@ -59,6 +65,12 @@ router.get('/z-report', requireEnterpriseContext, getZReportSummary);
 router.post('/z-report/shifts/open', requireEnterpriseContext, openCashShift);
 router.post('/z-report/shifts/:id/close', requireEnterpriseContext, closeCashShift);
 router.post('/z-report/shifts/:id/approve', requireEnterpriseContext, approveCashShift);
+
+// Corporate Expense Management & Employee Claims routes
+router.get('/expenses', requireEnterpriseContext, getExpensesLedger);
+router.post('/expenses', requireEnterpriseContext, createExpenseVoucher);
+router.patch('/expenses/:id/review', requireEnterpriseContext, reviewExpenseVoucher);
+router.post('/expenses/:id/disburse', requireEnterpriseContext, disburseExpenseVoucher);
 
 // M-Pesa Express & Daraja Gateway routes
 router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
