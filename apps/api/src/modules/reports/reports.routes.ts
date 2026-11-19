@@ -35,8 +35,20 @@ import {
   saveStaffAppraisal,
   logEfficiencyAnalyticsExport,
 } from './efficiency-analytics.controller';
+import {
+  getCustomBuilderMetadata,
+  executeCustomBuilderQuery,
+  saveCustomBuilderTemplate,
+  logCustomBuilderExport,
+} from './custom-builder.controller';
 
 const router = Router();
+
+// Custom Report Builder routes
+router.get('/custom/metadata', requireEnterpriseContext, getCustomBuilderMetadata);
+router.post('/custom/run', requireEnterpriseContext, executeCustomBuilderQuery);
+router.post('/custom/templates', requireEnterpriseContext, saveCustomBuilderTemplate);
+router.post('/custom/export-audit', requireEnterpriseContext, logCustomBuilderExport);
 
 // Pharmacy Analytics Overview routes
 router.get('/analytics/sales', requireEnterpriseContext, getSalesAnalyticsOverview);
