@@ -1,347 +1,342 @@
 'use client';
 
-import { useEffect, useState, JSX } from 'react';
-import { ShieldCheck, Plus, Lock, X } from 'lucide-react';
+import { useState, useEffect, useCallback, JSX } from 'react';
+import { apiClient } from '@/lib/apiClient';
+import { Shield, Plus, RefreshCw, Search, Users, X, CheckCircle2 } from 'lucide-react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
-
-interface Role {
-  id: number;
-  roleName: string;
-  roleSlug: string;
+interface AuthorityItem {
+  key: string;
+  label: string;
   description: string;
-  permissions: { permissionKey: string }[];
+  highAuthority: boolean;
 }
 
-const PERMISSION_GROUPS = [
-  {
-    category: 'Point of Sale & Guest Service',
-    permissions: [
-      { key: 'ACCESS_POS', label: 'Access POS Terminal', desc: 'Can sign into active POS registers' },
-      { key: 'PROCESS_CHECKOUTS', label: 'Process Checkouts', desc: 'Can tender cash, card, and mobile payments' },
-      { key: 'VOID_ITEMS', label: 'Void Order Items', desc: 'Can void live ticket lines after firing' },
-      { key: 'APPLY_DISCOUNTS', label: 'Apply Custom Discounts', desc: 'Can override item and order pricing' },
-      { key: 'VIEW_LEDGER', label: 'View Order Ledger', desc: 'Can inspect past guest bills and receipts' },
-      { key: 'MANAGE_LAYOUT', label: 'Manage Floor Layout', desc: 'Can merge, split, and transfer tables' },
-      { key: 'MANAGE_RESERVATIONS', label: 'Manage Reservations Desk', desc: 'Can create bookings and manage waitlist' },
-    ]
-  },
-  {
-    category: 'Pharmacy Clinical Operations',
-    permissions: [
-      { key: 'VERIFY_PRESCRIPTIONS', label: 'Verify Prescriptions', desc: 'Can clinically review and approve patient prescriptions' },
-      { key: 'DISPENSE_MEDICINES', label: 'Dispense Medicines', desc: 'Can execute batch dispensing and reduce stock balances' },
-      { key: 'VIEW_PATIENT_RECORDS', label: 'View Patient Records', desc: 'Can access patient history and medication profiles' },
-    ]
-  },
-  {
-    category: 'Inventory, Logistics & Bins',
-    permissions: [
-      { key: 'VIEW_VALUATIONS', label: 'View Stock Valuations', desc: 'Can inspect on-hand inventory levels and bins' },
-      { key: 'DIRECT_ADJUSTMENTS', label: 'Direct Stock Adjustments', desc: 'Can post manual stock variance writes' },
-      { key: 'TRANSFERS_FLEET', label: 'Transfers & Logistics Fleet', desc: 'Can dispatch inter-branch consignments and carrier vans' },
-      { key: 'PERFORM_STOCKTAKES', label: 'Perform Stocktakes', desc: 'Can initiate and finalize physical inventory audits' },
-    ]
-  },
-  {
-    category: 'Purchasing & Vendor Management',
-    permissions: [
-      { key: 'VIEW_POS', label: 'View Purchase Orders', desc: 'Can browse vendor records and requisitions' },
-      { key: 'APPROVE_POS', label: 'Create & Approve POs', desc: 'Can commit purchase contracts to vendors' },
-      { key: 'INTAKE_GRN', label: 'Intake Goods Received (GRN)', desc: 'Can inspect inbound shipments and credit inventory' },
-    ]
-  },
-  {
-    category: 'Treasury, Settlements & Ledger',
-    permissions: [
-      { key: 'VIEW_PAYMENTS', label: 'View Payment Ledgers', desc: 'Can review transaction settlement archives' },
-      { key: 'BANK_RECON', label: 'Bank & M-Pesa Reconciliation', desc: 'Can balance bank accounts and statements' },
-      { key: 'OPEN_FLOATS', label: 'Open Drawer Floats', desc: 'Can view cashier shift tills and cash counts' },
-      { key: 'Z_OUT', label: 'End of Day Z-Out', desc: 'Can execute final drawer balancing and variances' },
-      { key: 'PROCESS_REFUNDS', label: 'Process Payment Refunds', desc: 'Can authorize money reversals to customers' },
-      { key: 'BI_REPORTS', label: 'Access Executive BI Reports', desc: 'Can generate profit/loss and gross margin reports' },
-    ]
-  },
-  {
-    category: 'Human Capital & Workforce Access',
-    permissions: [
-      { key: 'VIEW_DIRECTORY', label: 'View Employee Directory', desc: 'Can browse staff profiles and basic contact data' },
-      { key: 'PROVISION_STAFF', label: 'Provision Staff & Reset PINs', desc: 'Can create accounts and configure POS credentials' },
-      { key: 'ADMIN_RBAC', label: 'Administer RBAC Clearances', desc: 'Can configure functional role permissions' },
-    ]
-  },
-  {
-    category: 'Organization & System Settings',
-    permissions: [
-      { key: 'VIEW_TOPOLOGY', label: 'View System Topology', desc: 'Can review branch details and fiscal parameters' },
-      { key: 'MODIFY_ARCH', label: 'Modify Company Architecture', desc: 'Can alter tax settings, eTIMS, and hardware integrations' },
-    ]
-  }
-];
+interface AuthorityGroup {
+  group: string;
+  items: AuthorityItem[];
+}
 
-export default function RolesPermissionsPage(): JSX.Element {
-  const [roles, setRoles] = useState<Role[]>([]);
+interface RoleRecord {
+  id: number;
+  roleName: string;
+  description: string | null;
+  permissions: string[];
+  staffCount: number;
+  isCustom: boolean;
+}
+
+export default function StaffRolesMatrixPage(): JSX.Element {
+  const [catalog, setCatalog] = useState<AuthorityGroup[]>([]);
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [selectedRoleName, setSelectedRoleName] = useState<string>('');
+  const [roleSearch, setRoleSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [roleName, setRoleName] = useState('');
-  const [roleSlug, setRoleSlug] = useState('');
-  const [description, setDescription] = useState('');
-  const [selectedPermissions, setSelectedPermissions] = useState<Record<string, boolean>>({});
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [isNewRoleOpen, setIsNewRoleOpen] = useState(false);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [newRoleDesc, setNewRoleDesc] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const getHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
-    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
-    return {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'x-tenant-id': String(user.tenantId || '1'),
-      'x-branch-id': String(user.branchId || '1')
-    };
-  };
-
-  const fetchRoles = async () => {
+  const loadRoles = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_URL}/api/roles`, { headers: getHeaders() });
-      if (!res.ok) throw new Error('Failed to fetch roles');
-      const data = await res.json();
-      setRoles(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error(err);
+      const data = await apiClient('/api/shift-planner/roles');
+      if (data) {
+        setCatalog(Array.isArray(data.authorityCatalog) ? data.authorityCatalog : []);
+        const rList: RoleRecord[] = Array.isArray(data.roles) ? data.roles : [];
+        setRoles(rList);
+        setSelectedRoleName((prev) => prev || rList[0]?.roleName || '');
+      }
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchRoles();
   }, []);
 
-  const handleTogglePerm = (key: string) => {
-    setSelectedPermissions(prev => ({ ...prev, [key]: !prev[key] }));
-  };
+  useEffect(() => {
+    loadRoles();
+  }, [loadRoles]);
 
-  const handleSelectAllGroup = (groupPerms: { key: string }[]) => {
-    const keys = groupPerms.map(p => p.key);
-    const allSelected = keys.every(k => selectedPermissions[k]);
-    setSelectedPermissions(prev => {
-      const next = { ...prev };
-      keys.forEach(k => { next[k] = !allSelected; });
-      return next;
-    });
-  };
+  const activeRole = roles.find((r) => r.roleName === selectedRoleName) || roles[0] || null;
+  const activePermsSet = new Set<string>(activeRole?.permissions || []);
 
-  const selectedCount = Object.values(selectedPermissions).filter(Boolean).length;
+  const handleTogglePermission = async (permKey: string) => {
+    if (!activeRole) return;
+    const nextPerms = activePermsSet.has(permKey)
+      ? Array.from(activePermsSet).filter((k) => k !== permKey)
+      : [...Array.from(activePermsSet), permKey];
 
-  const handleCreateRole = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
     try {
-      const activeKeys = Object.keys(selectedPermissions).filter(k => selectedPermissions[k]);
-
-      const res = await fetch(`${API_URL}/api/roles`, {
+      setSaving(true);
+      await apiClient('/api/shift-planner/roles', {
         method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({ roleName, roleSlug, description, selectedPermissions: activeKeys })
+        body: JSON.stringify({
+          roleName: activeRole.roleName,
+          description: activeRole.description,
+          permissions: nextPerms,
+        }),
       });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Failed to provision security profile');
-      }
-
-      await fetchRoles();
-      setIsModalOpen(false);
-      setRoleName('');
-      setRoleSlug('');
-      setDescription('');
-      setSelectedPermissions({});
+      setFeedback(`Updated authority "${permKey}" for ${activeRole.roleName}.`);
+      await loadRoles();
     } catch (err: any) {
-      alert(err.message);
+      alert(err.message || 'Failed to update authority.');
     } finally {
       setSaving(false);
     }
   };
 
+  const handleCreateCustomRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      const res = await apiClient('/api/shift-planner/roles', {
+        method: 'POST',
+        body: JSON.stringify({
+          roleName: newRoleName.trim(),
+          description: newRoleDesc.trim() || null,
+          permissions: activeRole?.permissions || [],
+        }),
+      });
+      setIsNewRoleOpen(false);
+      const createdName = newRoleName.trim().toUpperCase();
+      setNewRoleName('');
+      setNewRoleDesc('');
+      setSelectedRoleName(createdName);
+      setFeedback(res?.message || 'Role created.');
+      await loadRoles();
+    } catch (err: any) {
+      alert(err.message || 'Failed to create role.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredRoles = roles.filter((r) =>
+    !roleSearch.trim()
+      ? true
+      : r.roleName.toLowerCase().includes(roleSearch.trim().toLowerCase()) ||
+        (r.description || '').toLowerCase().includes(roleSearch.trim().toLowerCase())
+  );
+
+  const totalCatalogItems = catalog.reduce((sum, g) => sum + g.items.length, 0);
+
   return (
-    <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f8fafc] min-h-screen font-sans animate-fadeIn">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-            <ShieldCheck className="h-7 w-7 text-[#366498]" /> Enterprise Role-Based Access Control
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">Manage custom security profiles, granular functional permissions, and operational clearances.</p>
+          <p className="text-[11px] font-bold text-gray-400 mb-1">
+            Staff Directory &rsaquo; <span className="text-[#041F56]">Security Clearances &amp; RBAC</span>
+          </p>
+          <div className="flex items-center gap-2.5">
+            <Shield className="w-6 h-6 text-[#0554F4]" />
+            <h1 className="text-2xl sm:text-3xl font-black text-[#041F56] tracking-tight">
+              Role Clearances &amp; Access Authority Matrix
+            </h1>
+          </div>
+          <p className="text-[#176E84] text-xs sm:text-sm mt-1">
+            Configure pharmacy dispensing boundaries, cash drawer access, and override authorizations across your tenant.
+          </p>
         </div>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-[#366498] text-white px-5 py-2.5 rounded-xl shadow-sm hover:bg-[#23456b] text-sm font-bold transition-all flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" /> Provision Custom Enterprise Role
-        </button>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsNewRoleOpen(true)}
+            className="px-5 py-2.5 bg-[#0554F4] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" /> Provision Custom Role
+          </button>
+          <button
+            type="button"
+            onClick={loadRoles}
+            className="p-2.5 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 rounded-xl"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
-      {/* Roles Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {loading ? (
-          <div className="col-span-2 p-12 text-center text-slate-400 font-bold animate-pulse">Loading security roles...</div>
-        ) : roles.length === 0 ? (
-          <div className="col-span-2 p-12 text-center text-slate-500 bg-white rounded-3xl border border-slate-100">No custom roles provisioned yet. Click the button above to create one.</div>
-        ) : (
-          roles.map(role => (
-            <div key={role.id} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">{role.roleName}</h3>
-                  <span className="inline-block mt-1 px-2.5 py-0.5 bg-slate-100 font-mono text-slate-600 rounded text-xs font-bold">{role.roleSlug}</span>
-                  <p className="text-sm text-slate-500 mt-2">{role.description || 'No functional description provided.'}</p>
-                </div>
-                <span className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-xs font-bold">Active Profile</span>
-              </div>
+      {feedback && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-bold text-emerald-800 flex items-center justify-between">
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> {feedback}
+          </span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-              <div className="border-t border-slate-100 pt-3">
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Assigned Clearances ({role.permissions?.length || 0})</p>
-                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                  {role.permissions?.map((p, idx) => (
-                    <span key={idx} className="px-2.5 py-1 bg-blue-50 text-[#366498] rounded-lg text-xs font-medium flex items-center gap-1">
-                      <Lock className="w-3 h-3" /> {p.permissionKey}
-                    </span>
-                  ))}
-                </div>
-              </div>
+      {loading ? (
+        <div className="bg-white p-14 rounded-3xl text-center text-xs text-gray-400 animate-pulse">
+          Loading pharmacy role matrix...
+        </div>
+      ) : roles.length === 0 ? (
+        <div className="bg-white p-14 rounded-3xl shadow-sm border border-gray-100 text-center space-y-3">
+          <p className="text-sm font-black text-[#041F56]">No roles found in tenant directory yet</p>
+          <p className="text-xs text-gray-500">
+            Click <strong>Provision Custom Role</strong> above to define a pharmacy role and configure its authority boundaries.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Left: Security Roles List */}
+          <div className="xl:col-span-4 bg-white p-5 rounded-3xl shadow-sm border border-gray-100 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xs font-black text-[#041F56]">Security Roles ({roles.length})</h2>
+              <span className="text-[11px] text-gray-400">
+                {roles.filter((r) => r.isCustom).length} Custom &bull; {roles.filter((r) => !r.isCustom).length} Directory
+              </span>
             </div>
-          ))
-        )}
-      </div>
 
-      {/* Provision Custom Enterprise Role Modal (Exact Reference UI) */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden my-8">
-            
-            {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white">
-              <div>
-                <h2 className="text-xl font-black text-slate-900 tracking-tight">Provision Custom Enterprise Role</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Map granular permissions and operational clearances</p>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={roleSearch}
+                onChange={(e) => setRoleSearch(e.target.value)}
+                placeholder="Search roles..."
+                className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900 outline-none"
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              {filteredRoles.map((r) => {
+                const selected = activeRole?.roleName === r.roleName;
+                return (
+                  <button
+                    key={r.roleName}
+                    type="button"
+                    onClick={() => setSelectedRoleName(r.roleName)}
+                    className={`w-full p-4 rounded-2xl border text-left transition-all space-y-1.5 ${
+                      selected
+                        ? 'bg-[#F5F8FE] border-[#0554F4]'
+                        : 'bg-white border-gray-100 hover:border-gray-200'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-xs font-black text-[#041F56]">{r.roleName}</span>
+                      <span className="px-2 py-0.5 rounded bg-blue-50 text-[#0554F4] text-[10px] font-bold">
+                        {r.staffCount} Staff
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-500 line-clamp-2">
+                      {r.description || 'Pharmacy operational role'}
+                    </p>
+                    <p className="text-[10px] font-mono font-bold text-[#0554F4] pt-1">
+                      {r.permissions.length} Authorities Enabled
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Authority Matrix for Selected Role */}
+          {activeRole && (
+            <div className="xl:col-span-8 bg-white p-6 rounded-3xl shadow-sm border border-gray-100 space-y-6">
+              <div className="border-b border-gray-100 pb-4">
+                <h2 className="text-lg font-black text-[#041F56]">{activeRole.roleName}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {activeRole.description || 'Configure functional permissions for this pharmacy role.'}
+                </p>
+                <div className="mt-3 p-3.5 rounded-2xl bg-[#F5F8FE] border border-blue-100 flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#041F56] inline-flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#0554F4]" /> Currently assigned to{' '}
+                    {activeRole.staffCount} active employee(s)
+                  </span>
+                  <span className="font-mono font-bold text-[#0554F4]">
+                    {activeRole.permissions.length} of {totalCatalogItems} Enabled
+                  </span>
+                </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 p-2 rounded-full hover:bg-slate-100">
+
+              {catalog.map((grp) => (
+                <div key={grp.group} className="space-y-3">
+                  <h3 className="text-xs font-black text-[#041F56]">{grp.group}</h3>
+                  <div className="divide-y divide-gray-100 border border-gray-100 rounded-2xl overflow-hidden">
+                    {grp.items.map((item) => {
+                      const enabled = activePermsSet.has(item.key);
+                      return (
+                        <div
+                          key={item.key}
+                          className="p-4 flex items-center justify-between gap-4 bg-white hover:bg-gray-50/50"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[#041F56]">{item.label}</span>
+                              {item.highAuthority && (
+                                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                                  High Authority
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500">{item.description}</p>
+                            <p className="text-[10px] font-mono text-gray-400">{item.key}</p>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => handleTogglePermission(item.key)}
+                            className={`px-3 py-1 rounded-full text-[10px] font-bold border transition-all shrink-0 ${
+                              enabled
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-gray-100 text-gray-500 border-gray-200'
+                            }`}
+                          >
+                            {enabled ? 'Authorized' : 'Restricted'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {isNewRoleOpen && (
+        <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100 space-y-4">
+            <div className="flex justify-between items-start pb-3 border-b border-gray-100">
+              <h2 className="text-lg font-black text-[#041F56]">Provision Custom Role</h2>
+              <button type="button" onClick={() => setIsNewRoleOpen(false)} className="text-gray-400">
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            <form onSubmit={handleCreateRole} className="p-6 space-y-6 max-h-[70vh] overflow-y-auto bg-white">
-              
-              {/* Role Title & Slug */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1.5">Role Title *</label>
-                  <input 
-                    required 
-                    type="text" 
-                    value={roleName} 
-                    onChange={e => setRoleName(e.target.value)} 
-                    placeholder="e.g. Floor Shift Lead" 
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#366498]" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1.5">System Identifier Slug *</label>
-                  <input 
-                    required 
-                    type="text" 
-                    value={roleSlug} 
-                    onChange={e => setRoleSlug(e.target.value)} 
-                    placeholder="E.G. SHIFT_SUPERVISOR" 
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#366498]" 
-                  />
-                </div>
-              </div>
-
-              {/* Functional Description */}
+            <form onSubmit={handleCreateCustomRole} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">Functional Description</label>
-                <input 
-                  type="text" 
-                  value={description} 
-                  onChange={e => setDescription(e.target.value)} 
-                  placeholder="e.g. Responsible for opening floats, floor supervision, and cashier shift z-outs" 
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-[#366498]" 
+                <label className="block text-xs font-black text-[#041F56] mb-1">Role Name *</label>
+                <input
+                  required
+                  type="text"
+                  value={newRoleName}
+                  onChange={(e) => setNewRoleName(e.target.value)}
+                  placeholder="e.g. PHARMACIST_IN_CHARGE"
+                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-mono font-bold text-gray-900 uppercase"
                 />
               </div>
-
-              {/* Functional Permissions Header */}
-              <div className="pt-2 border-t border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">Functional Permissions ({selectedCount} Selected)</h3>
+              <div>
+                <label className="block text-xs font-black text-[#041F56] mb-1">Description</label>
+                <input
+                  type="text"
+                  value={newRoleDesc}
+                  onChange={(e) => setNewRoleDesc(e.target.value)}
+                  placeholder="Scope of responsibilities and clearances"
+                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
+                />
               </div>
-
-              {/* Permission Groups */}
-              <div className="space-y-6">
-                {PERMISSION_GROUPS.map(group => {
-                  const groupKeys = group.permissions.map(p => p.key);
-                  const allSelectedInGroup = groupKeys.every(k => selectedPermissions[k]);
-
-                  return (
-                    <div key={group.category} className="border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                      <div className="bg-slate-50 px-5 py-3 border-b border-slate-200 flex justify-between items-center">
-                        <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">{group.category}</span>
-                        <button 
-                          type="button" 
-                          onClick={() => handleSelectAllGroup(group.permissions)} 
-                          className="text-xs font-bold text-[#366498] hover:underline"
-                        >
-                          {allSelectedInGroup ? 'Deselect All' : 'Select All'}
-                        </button>
-                      </div>
-
-                      <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-white">
-                        {group.permissions.map(perm => {
-                          const isChecked = !!selectedPermissions[perm.key];
-                          return (
-                            <div 
-                              key={perm.key} 
-                              onClick={() => handleTogglePerm(perm.key)}
-                              className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                                isChecked ? 'border-[#366498] bg-blue-50/30 ring-1 ring-[#366498]' : 'border-slate-200 hover:border-slate-300 bg-white'
-                              }`}
-                            >
-                              <input 
-                                type="checkbox" 
-                                checked={isChecked} 
-                                onChange={() => {}} 
-                                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#366498] focus:ring-[#366498] pointer-events-none" 
-                              />
-                              <div>
-                                <p className="text-sm font-bold text-slate-900 leading-tight">{perm.label}</p>
-                                <p className="text-xs text-slate-500 mt-1 leading-normal">{perm.desc}</p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Footer Actions */}
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3 sticky bottom-0 bg-white py-3">
-                <button 
-                  type="button" 
-                  onClick={() => setIsModalOpen(false)} 
-                  className="px-6 py-3 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-                >
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-gray-100">
+                <button type="button" onClick={() => setIsNewRoleOpen(false)} className="px-4 py-2 bg-gray-100 rounded-xl text-xs font-bold">
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
-                  disabled={saving} 
-                  className="px-8 py-3 text-sm font-bold text-white bg-[#0066FF] hover:bg-blue-700 rounded-xl shadow-md transition-all disabled:opacity-50"
-                >
-                  {saving ? 'Saving Security Profile...' : 'Save Security Profile'}
+                <button type="submit" disabled={saving} className="px-5 py-2 bg-[#0554F4] text-white rounded-xl text-xs font-bold">
+                  {saving ? 'Saving...' : 'Create Role'}
                 </button>
               </div>
-
             </form>
           </div>
         </div>

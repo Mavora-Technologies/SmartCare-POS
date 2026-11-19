@@ -1,121 +1,247 @@
 'use client';
-import { useEffect, useState, JSX } from 'react';
-import { Fingerprint, Search, LogIn, LogOut as LogOutIcon, Clock } from 'lucide-react';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
+import { useState, useEffect, useCallback, JSX } from 'react';
+import { apiClient } from '@/lib/apiClient';
+import { Fingerprint, LogIn, RefreshCw, Search } from 'lucide-react';
 
-export default function AttendancePage(): JSX.Element {
-  const [logs, setLogs] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function WorkforceAttendanceLedgerPage(): JSX.Element {
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [tab, setTab] = useState<'ALL' | 'ON_DUTY'>('ALL');
+  const [branchFilter, setBranchFilter] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedEmp, setSelectedEmp] = useState('');
-  
-  const getHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') : null;
-    const user = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('smartcare_user') || '{}') : {};
-    return { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', 'x-tenant-id': String(user.tenantId || '1'), 'x-branch-id': String(user.branchId || '1') };
+  const [loading, setLoading] = useState(true);
+
+  const loadAttendance = useCallback(async () => {
+    try {
+      setLoading(true);
+      const q = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
+      const data = await apiClient(`/api/shift-planner/shifts${q}`);
+      if (data) {
+        setShifts(Array.isArray(data.shifts) ? data.shifts : []);
+        setBranches(Array.isArray(data.branches) ? data.branches : []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useEffect(() => {
+    loadAttendance();
+  }, [loadAttendance]);
+
+  const handleClock = async (shiftId: number, action: 'CLOCK_IN' | 'CLOCK_OUT', isManualOverride = false) => {
+    try {
+      await apiClient(`/api/shift-planner/shifts/${shiftId}/clock`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, isManualOverride }),
+      });
+      await loadAttendance();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update attendance.');
+    }
   };
 
-  const fetchData = async () => {
-    setLoading(true);
-    const [attRes, empRes] = await Promise.all([
-      fetch(`${API_URL}/api/attendance`, { headers: getHeaders() }),
-      fetch(`${API_URL}/api/employees`, { headers: getHeaders() })
-    ]);
-    const attData = await attRes.json();
-    const empData = await empRes.json();
-    setLogs(attData.logs || []);
-    setEmployees(empData.employees || []);
-    setLoading(false);
-  };
+  const branchFiltered = shifts.filter((s) =>
+    branchFilter === 'ALL' ? true : String(s.branchId) === branchFilter
+  );
+  const onDutyRows = branchFiltered.filter((s) => s.clockInAt && !s.clockOutAt);
+  const completedRows = branchFiltered.filter((s) => s.clockOutAt);
+  const pendingReviewRows = branchFiltered.filter((s) => s.attendanceFlag === 'MANUAL_OVERRIDE');
+  const totalTrackedHours = branchFiltered.reduce(
+    (sum, s) => sum + (s.clockInAt ? Number(s.scheduledHours || 0) : 0),
+    0
+  );
 
-  useEffect(() => { fetchData(); }, []);
-
-  const handleClockIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await fetch(`${API_URL}/api/attendance/clock-in`, {
-      method: 'POST', headers: getHeaders(), body: JSON.stringify({ employeeId: Number(selectedEmp) })
-    });
-    setIsModalOpen(false);
-    fetchData();
-  };
-
-  const handleClockOut = async (id: number) => {
-    if(!confirm('Clock out this employee?')) return;
-    await fetch(`${API_URL}/api/attendance/clock-out/${id}`, { method: 'PUT', headers: getHeaders() });
-    fetchData();
-  };
-
-  const filtered = logs.filter(l => `${l.firstName} ${l.lastName}`.toLowerCase().includes(search.toLowerCase()));
+  const rowsToShow = tab === 'ON_DUTY' ? onDutyRows : branchFiltered;
 
   return (
-    <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
-      <div className="flex justify-between items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 bg-[#f8fafc] min-h-screen font-sans animate-fadeIn">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 flex items-center gap-3"><Fingerprint className="text-purple-600"/> Clock-In & Attendance</h1>
-          <p className="text-sm text-slate-500 mt-1">Track shift attendance, biometric validations, and real-time active duty staff.</p>
+          <p className="text-[11px] font-bold text-gray-400 mb-1">
+            Workforce Directory &rsaquo; <span className="text-[#041F56]">Time &amp; Attendance</span>
+          </p>
+          <div className="flex items-center gap-2.5">
+            <Fingerprint className="w-6 h-6 text-[#0554F4]" />
+            <h1 className="text-2xl sm:text-3xl font-black text-[#041F56] tracking-tight">
+              Workforce Attendance &amp; Time Card Ledger
+            </h1>
+          </div>
+          <p className="text-[#176E84] text-xs sm:text-sm mt-1">
+            Audit live on-duty pharmacy staff, verify shift punctuality, and record clock-in/out actions.
+          </p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="bg-purple-600 text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-md">
-          <LogIn className="w-4 h-4"/> Manual Clock-In Override
-        </button>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const target = shifts.find((s) => !s.clockInAt);
+              if (target) handleClock(target.id, 'CLOCK_IN', true);
+              else alert('No unclocked shift available for manual clock-in.');
+            }}
+            className="px-5 py-2.5 bg-[#0554F4] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <LogIn className="w-4 h-4" /> Manual Clock-In
+          </button>
+          <button
+            type="button"
+            onClick={loadAttendance}
+            className="p-2.5 bg-white hover:bg-gray-50 text-gray-600 border border-gray-200 rounded-xl"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-        <div className="flex items-center gap-2 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 w-96 mb-6">
-          <Search className="w-4 h-4 text-slate-400" />
-          <input type="text" placeholder="Search staff records..." value={search} onChange={e => setSearch(e.target.value)} className="bg-transparent outline-none text-sm w-full font-medium"/>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-gray-400 uppercase">ON DUTY RIGHT NOW</span>
+          <h2 className="text-2xl font-black text-emerald-600 mt-1.5">{onDutyRows.length} Staff</h2>
         </div>
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-black text-slate-400 uppercase">
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-gray-400 uppercase">TOTAL HOURS TRACKED</span>
+          <h2 className="text-2xl font-black text-[#041F56] font-mono mt-1.5">{totalTrackedHours} hrs</h2>
+        </div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-purple-600 uppercase">COMPLETED SHIFTS</span>
+          <h2 className="text-2xl font-black text-purple-700 font-mono mt-1.5">{completedRows.length}</h2>
+        </div>
+        <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100">
+          <span className="text-[10px] font-black text-amber-600 uppercase">MANUAL OVERRIDES</span>
+          <h2 className="text-2xl font-black text-amber-600 font-mono mt-1.5">{pendingReviewRows.length}</h2>
+        </div>
+      </div>
+
+      <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-wrap justify-between items-center gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('ALL')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              tab === 'ALL' ? 'bg-[#041F56] text-white' : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            Timesheet Ledger ({branchFiltered.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('ON_DUTY')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              tab === 'ON_DUTY' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            &bull; Live Duty ({onDutyRows.length})
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-64">
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter employee or branch..."
+              className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-900"
+            />
+          </div>
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-bold text-[#041F56] bg-white"
+          >
+            <option value="ALL">All Branch Locations ({branches.length})</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-x-auto">
+        <table className="w-full min-w-[920px] divide-y divide-gray-100 text-left">
+          <thead className="bg-gray-50/70">
             <tr>
-              <th className="px-6 py-4 rounded-tl-xl">Staff Member</th>
-              <th className="px-6 py-4">Clock-In Time</th>
-              <th className="px-6 py-4">Clock-Out Time</th>
-              <th className="px-6 py-4">Status Flags</th>
-              <th className="px-6 py-4 rounded-tr-xl text-right">Action</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">EMPLOYEE</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">SHIFT DATE &amp; BRANCH</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">IN / OUT TIMESTAMPS</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">DURATION</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase">AUDIT STATE</th>
+              <th className="px-6 py-3.5 text-[10px] font-black text-gray-400 uppercase text-right">ACTION</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 font-medium">
-            {loading ? <tr><td colSpan={5} className="p-8 text-center animate-pulse">Loading attendance...</td></tr> : 
-             filtered.map(l => (
-              <tr key={l.id} className="hover:bg-slate-50/50">
-                <td className="px-6 py-4"><span className="font-bold text-slate-900">{l.firstName} {l.lastName}</span><br/><span className="text-xs text-slate-400">{l.employeeIdentifier}</span></td>
-                <td className="px-6 py-4 flex items-center gap-2 pt-6"><Clock className="w-4 h-4 text-emerald-500"/> {new Date(l.clockInTime).toLocaleString()}</td>
-                <td className="px-6 py-4">{l.clockOutTime ? new Date(l.clockOutTime).toLocaleString() : <span className="text-amber-500 font-bold">Active Shift</span>}</td>
-                <td className="px-6 py-4">
-                  {l.isLate && <span className="px-2 py-1 bg-rose-50 text-rose-700 text-xs rounded-full mr-2">Late In</span>}
-                  {l.isEarlyLeave && <span className="px-2 py-1 bg-amber-50 text-amber-700 text-xs rounded-full">Early Out</span>}
-                  {!l.isLate && !l.isEarlyLeave && <span className="px-2 py-1 bg-emerald-50 text-emerald-700 text-xs rounded-full">On Time</span>}
-                </td>
-                <td className="px-6 py-4 text-right">
-                  {!l.clockOutTime && <button onClick={() => handleClockOut(l.id)} className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ml-auto"><LogOutIcon className="w-3 h-3"/> End Shift</button>}
+          <tbody className="divide-y divide-gray-100 text-xs font-medium">
+            {rowsToShow.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-6 py-14 text-center text-gray-400">
+                  No time card records found.
                 </td>
               </tr>
-            ))}
+            ) : (
+              rowsToShow.map((s) => {
+                const isOnDuty = Boolean(s.clockInAt && !s.clockOutAt);
+                return (
+                  <tr key={s.id} className="hover:bg-gray-50/60">
+                    <td className="px-6 py-4">
+                      <p className="font-bold text-[#041F56]">{s.staffName}</p>
+                      <p className="text-[10px] font-mono text-gray-400">{s.staffRole || 'STAFF'}</p>
+                    </td>
+                    <td className="px-6 py-4">
+                      <p className="font-mono font-bold text-gray-800">{s.shiftDate}</p>
+                      <p className="text-[10px] text-gray-400">{s.branchName || 'Main Dispensary'}</p>
+                    </td>
+                    <td className="px-6 py-4 font-mono text-[11px]">
+                      <div className="text-emerald-700">
+                        In: {s.clockInAt ? new Date(s.clockInAt).toLocaleTimeString('en-KE') : '—'}
+                      </div>
+                      <div className="text-gray-500">
+                        Out: {s.clockOutAt ? new Date(s.clockOutAt).toLocaleTimeString('en-KE') : isOnDuty ? '(Active)' : '—'}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 font-mono font-bold text-[#041F56]">{s.scheduledHours} hrs</td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                          isOnDuty
+                            ? 'bg-blue-50 text-[#0554F4] border-blue-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {isOnDuty ? 'On Duty' : s.attendanceFlag}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {!s.clockInAt ? (
+                        <button
+                          type="button"
+                          onClick={() => handleClock(s.id, 'CLOCK_IN')}
+                          className="px-3 py-1.5 bg-[#0554F4] text-white rounded-xl text-[11px] font-bold"
+                        >
+                          Clock In
+                        </button>
+                      ) : !s.clockOutAt ? (
+                        <button
+                          type="button"
+                          onClick={() => handleClock(s.id, 'CLOCK_OUT')}
+                          className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-[11px] font-bold"
+                        >
+                          Clock Out
+                        </button>
+                      ) : (
+                        <span className="text-gray-400 text-[11px]">Closed</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
-
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-          <form onSubmit={handleClockIn} className="bg-white p-8 rounded-3xl w-full max-w-md shadow-xl space-y-5">
-            <h2 className="text-xl font-black text-slate-900">Manual Staff Clock-In</h2>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Select Employee</label>
-              <select required value={selectedEmp} onChange={e=>setSelectedEmp(e.target.value)} className="w-full border border-slate-200 p-3 rounded-xl text-sm outline-none">
-                <option value="">Choose...</option>
-                {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>)}
-              </select>
-            </div>
-            <div className="pt-4 flex gap-3">
-              <button type="button" onClick={()=>setIsModalOpen(false)} className="flex-1 p-3 bg-slate-100 text-slate-700 rounded-xl font-bold text-sm">Cancel</button>
-              <button type="submit" className="flex-1 p-3 bg-purple-600 text-white rounded-xl font-bold text-sm">Clock In</button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
