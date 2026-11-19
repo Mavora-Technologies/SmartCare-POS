@@ -24,15 +24,25 @@ import {
   updateMedicineUnitCost,
   logMarginAnalyticsExport,
 } from './margin-analytics.controller';
+import {
+  getInventoryAnalytics,
+  recordBatchDisposition,
+  updateMedicineReorderLevel,
+  logInventoryAnalyticsExport,
+} from './inventory-analytics.controller';
 
 const router = Router();
 
-// Pharmacy Sales & Margin Analytics routes
+// Pharmacy Analytics Overview routes
 router.get('/analytics/sales', requireEnterpriseContext, getSalesAnalyticsOverview);
 router.post('/analytics/sales/export-audit', requireEnterpriseContext, logSalesAnalyticsExport);
 router.get('/analytics/margins', requireEnterpriseContext, getMarginAnalytics);
 router.patch('/analytics/margins/unit-cost', requireEnterpriseContext, updateMedicineUnitCost);
 router.post('/analytics/margins/export-audit', requireEnterpriseContext, logMarginAnalyticsExport);
+router.get('/analytics/inventory', requireEnterpriseContext, getInventoryAnalytics);
+router.post('/analytics/inventory/batches/:batchId/disposition', requireEnterpriseContext, recordBatchDisposition);
+router.patch('/analytics/inventory/reorder-level', requireEnterpriseContext, updateMedicineReorderLevel);
+router.post('/analytics/inventory/export-audit', requireEnterpriseContext, logInventoryAnalyticsExport);
 
 // SuiteAnalytics Hub & Query Engine routes
 router.get('/hub', requireEnterpriseContext, getReportsHub);
