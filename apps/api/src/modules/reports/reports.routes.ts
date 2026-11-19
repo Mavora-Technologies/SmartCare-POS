@@ -41,8 +41,18 @@ import {
   saveCustomBuilderTemplate,
   logCustomBuilderExport,
 } from './custom-builder.controller';
+import {
+  getExportCenterData,
+  queueAsynchronousExport,
+  downloadExportPackage,
+} from './export-center.controller';
 
 const router = Router();
+
+// Enterprise Data Exports & File Center routes
+router.get('/exports', requireEnterpriseContext, getExportCenterData);
+router.post('/exports/queue', requireEnterpriseContext, queueAsynchronousExport);
+router.get('/exports/:exportReference/download', requireEnterpriseContext, downloadExportPackage);
 
 // Custom Report Builder routes
 router.get('/custom/metadata', requireEnterpriseContext, getCustomBuilderMetadata);
