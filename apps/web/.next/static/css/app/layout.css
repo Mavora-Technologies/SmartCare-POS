@@ -1063,6 +1063,9 @@ video {
 .min-w-full {
   min-width: 100%;
 }
+.min-w-\[1220px\] {
+  min-width: 1220px;
+}
 .max-w-2xl {
   max-width: 42rem;
 }

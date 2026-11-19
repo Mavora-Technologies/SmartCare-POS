@@ -34,8 +34,8 @@ interface SettlementTransaction {
   amount: number;
   supplierId?: number | null;
   supplierInvoiceId?: number | null;
-  counterpartyName: string;
-  counterpartyRef: string;
+  counterpartyName: string | null;
+  counterpartyRef: string | null;
   description: string | null;
   clearingStatus: 'POSTED_UNRECONCILED' | 'RECONCILED';
   reconciledAt: string | null;
@@ -66,22 +66,14 @@ interface OpenInvoiceOption {
   paymentStatus: string;
 }
 
-const CLEARING_ACCOUNTS = [
-  'M-Pesa B2B Corporate Paybill',
-  'M-Pesa Till / Buy Goods Clearing',
-  'Pharmacy Corporate Bank Account (EFT / RTGS)',
+// Standard base tender types merged with live tenant DB channels
+const BASE_PAYMENT_METHODS = ['M-Pesa', 'Bank Transfer / EFT', 'Cash', 'Card / PDQ', 'Cheque', 'Insurance / SHA'];
+const BASE_CLEARING_CHANNELS = [
+  'M-Pesa Clearing',
+  'Bank Transfer Clearing',
   'POS Cash Drawer Register',
-  'Card / PDQ Terminal Clearing',
-  'Insurance / SHA Remittance Account',
-];
-
-const PAYMENT_METHODS = [
-  'M-Pesa B2B Paybill / Buy Goods',
-  'Bank Wire / EFT / RTGS',
-  'Pharmacy Cash Drawer / Petty Cash',
-  'Card / PDQ Terminal',
-  'Cheque Settlement',
-  'Insurance / SHA Direct Credit',
+  'Card Clearing',
+  'Insurance / SHA Clearing',
 ];
 
 export default function TenderSettlementPage() {
@@ -94,6 +86,8 @@ export default function TenderSettlementPage() {
   });
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [openInvoices, setOpenInvoices] = useState<OpenInvoiceOption[]>([]);
+  const [paymentMethodOptions, setPaymentMethodOptions] = useState<string[]>(BASE_PAYMENT_METHODS);
+  const [clearingChannelOptions, setClearingChannelOptions] = useState<string[]>(BASE_CLEARING_CHANNELS);
 
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -101,16 +95,17 @@ export default function TenderSettlementPage() {
   const [workbenchMode, setWorkbenchMode] = useState(false);
   const [clearingId, setClearingId] = useState<string | number | null>(null);
 
-  // Inspect Drawer State
+  // Inspect Audit Modal State
   const [inspectedDoc, setInspectedDoc] = useState<SettlementTransaction | null>(null);
 
   // Post Payment Document Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [customChannelMode, setCustomChannelMode] = useState(false);
   const [formData, setFormData] = useState({
     flowDirection: 'OUTBOUND_AP' as 'OUTBOUND_AP' | 'INBOUND_AR',
-    paymentMethod: PAYMENT_METHODS[0],
-    clearingChannel: CLEARING_ACCOUNTS[0],
+    paymentMethod: BASE_PAYMENT_METHODS[0],
+    clearingChannel: BASE_CLEARING_CHANNELS[0],
     supplierInvoiceId: '',
     supplierId: '',
     counterpartyName: '',
@@ -133,6 +128,16 @@ export default function TenderSettlementPage() {
         setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
         if (data.summary) {
           setSummary(data.summary);
+        }
+        if (data.options) {
+          const mergedMethods = Array.from(
+            new Set([...(data.options.paymentMethods || []), ...BASE_PAYMENT_METHODS])
+          );
+          const mergedChannels = Array.from(
+            new Set([...(data.options.clearingChannels || []), ...BASE_CLEARING_CHANNELS])
+          );
+          setPaymentMethodOptions(mergedMethods);
+          setClearingChannelOptions(mergedChannels);
         }
       }
 
@@ -163,7 +168,7 @@ export default function TenderSettlementPage() {
     fetchSettlementData();
   }, [fetchSettlementData]);
 
-  // Auto-populate supplier and balance when allocating to an open supplier invoice
+  // Auto-populate supplier and amount when allocating to an open supplier invoice
   const handleInvoiceSelect = (invoiceId: string) => {
     if (!invoiceId) {
       setFormData((prev) => ({ ...prev, supplierInvoiceId: '' }));
@@ -186,7 +191,7 @@ export default function TenderSettlementPage() {
       supplierInvoiceId: invoiceId,
       supplierId: matchedSupplier ? String(matchedSupplier.id) : prev.supplierId,
       amount: amountToPay > 0 ? String(amountToPay) : prev.amount,
-      description: prev.description || `Settlement for Supplier Invoice ${matchedInvoice.invoiceNumber}`,
+      description: prev.description || `Settlement for Invoice ${matchedInvoice.invoiceNumber}`,
     }));
   };
 
@@ -197,6 +202,11 @@ export default function TenderSettlementPage() {
       return;
     }
 
+    if (!formData.clearingChannel.trim()) {
+      alert('Please specify a treasury clearing account.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       await apiClient('/api/payments/settlement', {
@@ -204,7 +214,7 @@ export default function TenderSettlementPage() {
         body: JSON.stringify({
           flowDirection: formData.flowDirection,
           paymentMethod: formData.paymentMethod,
-          clearingChannel: formData.clearingChannel,
+          clearingChannel: formData.clearingChannel.trim(),
           supplierInvoiceId:
             formData.flowDirection === 'OUTBOUND_AP' && formData.supplierInvoiceId
               ? Number(formData.supplierInvoiceId)
@@ -215,7 +225,7 @@ export default function TenderSettlementPage() {
               : null,
           counterpartyName:
             formData.flowDirection === 'INBOUND_AR'
-              ? formData.counterpartyName || 'Pharmacy Collection / Insurer'
+              ? formData.counterpartyName.trim()
               : null,
           amount: Number(formData.amount),
           referenceCode: formData.referenceCode.trim() || null,
@@ -224,10 +234,11 @@ export default function TenderSettlementPage() {
       });
 
       setIsModalOpen(false);
+      setCustomChannelMode(false);
       setFormData({
         flowDirection: 'OUTBOUND_AP',
-        paymentMethod: PAYMENT_METHODS[0],
-        clearingChannel: CLEARING_ACCOUNTS[0],
+        paymentMethod: paymentMethodOptions[0] || BASE_PAYMENT_METHODS[0],
+        clearingChannel: clearingChannelOptions[0] || BASE_CLEARING_CHANNELS[0],
         supplierInvoiceId: '',
         supplierId: '',
         counterpartyName: '',
@@ -251,7 +262,6 @@ export default function TenderSettlementPage() {
         body: JSON.stringify({
           sourceType: tx.sourceType,
           originPaymentId: tx.originPaymentId,
-          snapshot: { amount: tx.amount },
         }),
       });
       if (inspectedDoc && inspectedDoc.id === tx.id) {
@@ -271,11 +281,11 @@ export default function TenderSettlementPage() {
 
   const renderChannelIcon = (channel: string) => {
     const c = (channel || '').toLowerCase();
-    if (c.includes('mpesa') || c.includes('m-pesa')) return <Smartphone className="w-3.5 h-3.5 text-emerald-600" />;
-    if (c.includes('card') || c.includes('pdq')) return <CreditCard className="w-3.5 h-3.5 text-indigo-600" />;
-    if (c.includes('bank') || c.includes('eft')) return <Building2 className="w-3.5 h-3.5 text-blue-600" />;
-    if (c.includes('insurance') || c.includes('sha')) return <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />;
-    return <Wallet className="w-3.5 h-3.5 text-amber-600" />;
+    if (c.includes('mpesa') || c.includes('m-pesa')) return <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
+    if (c.includes('card') || c.includes('pdq')) return <CreditCard className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
+    if (c.includes('bank') || c.includes('eft')) return <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />;
+    if (c.includes('insurance') || c.includes('sha')) return <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />;
+    return <Wallet className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
   };
 
   const filteredTransactions = transactions.filter((t) => {
@@ -315,7 +325,7 @@ export default function TenderSettlementPage() {
             Payments &amp; Treasury Operations
           </h1>
           <p className="text-gray-500 text-xs sm:text-sm mt-1">
-            Audit outbound pharmaceutical supplier payouts (AP), POS &amp; insurance collections (AR), M-Pesa B2B channels, and cash drawer reconciliations.
+            Audit outbound pharmaceutical supplier payouts (AP), POS &amp; insurance collections (AR), M-Pesa channels, and cash drawer reconciliations.
           </p>
         </div>
 
@@ -323,7 +333,7 @@ export default function TenderSettlementPage() {
           <button
             type="button"
             onClick={() => setWorkbenchMode((prev) => !prev)}
-            className={`px-5 py-3 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-2 ${
+            className={`px-5 py-3 rounded-2xl text-xs font-bold border transition-all flex items-center justify-center gap-2 whitespace-nowrap ${
               workbenchMode
                 ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-sm'
                 : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
@@ -336,7 +346,7 @@ export default function TenderSettlementPage() {
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="bg-[#0554F4] hover:bg-blue-700 text-white px-6 py-3 rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 flex-shrink-0"
+            className="bg-[#0554F4] hover:bg-blue-700 text-white px-6 py-3 rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 flex-shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" /> Post Payment Document
           </button>
@@ -358,7 +368,7 @@ export default function TenderSettlementPage() {
             <h2 className="text-2xl font-black text-rose-600 tracking-tight font-mono">
               {formatKES(summary.outboundApPayouts)}
             </h2>
-            <p className="text-[11px] font-bold text-rose-500/80 mt-1">Disbursed to drug suppliers</p>
+            <p className="text-[11px] font-bold text-rose-500/80 mt-1">Disbursed to suppliers</p>
           </div>
         </div>
 
@@ -413,7 +423,7 @@ export default function TenderSettlementPage() {
             <h2 className="text-2xl font-black text-amber-600 tracking-tight">
               {summary.pendingClearingCount} Documents
             </h2>
-            <p className="text-[11px] font-bold text-amber-600/80 mt-1">Awaiting bank/till reconciliation</p>
+            <p className="text-[11px] font-bold text-amber-600/80 mt-1">Awaiting statement reconciliation</p>
           </div>
         </div>
       </div>
@@ -430,7 +440,7 @@ export default function TenderSettlementPage() {
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 bg-white rounded-full text-[11px] font-black text-amber-800 border border-amber-200">
+          <span className="px-3 py-1 bg-white rounded-full text-[11px] font-black text-amber-800 border border-amber-200 whitespace-nowrap">
             {filteredTransactions.length} Unreconciled
           </span>
         </div>
@@ -461,7 +471,7 @@ export default function TenderSettlementPage() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key as any)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                 activeTab === tab.key
                   ? 'bg-gray-900 text-white shadow-sm'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
@@ -476,31 +486,31 @@ export default function TenderSettlementPage() {
       {/* Settlement Ledger Table */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[1180px] divide-y divide-gray-100 text-left">
+          <table className="w-full min-w-[1220px] divide-y divide-gray-100 text-left">
             <thead className="bg-gray-50/80">
               <tr>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   DOCUMENT # &amp; DATE
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   FLOW &amp; DIRECTION
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   TREASURY CLEARING CHANNEL
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   TRANSACTION / RECEIPT REF
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   COUNTERPARTY / INVOICE REF
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider text-right">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider text-right whitespace-nowrap">
                   AMOUNT (KES)
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider whitespace-nowrap">
                   CLEARING STATUS
                 </th>
-                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider text-right">
+                <th className="px-6 py-4 text-[11px] font-black text-[#1a56db] uppercase tracking-wider text-right whitespace-nowrap">
                   ACTIONS
                 </th>
               </tr>
@@ -525,16 +535,16 @@ export default function TenderSettlementPage() {
 
                   return (
                     <tr key={tx.id} className="hover:bg-gray-50/60 transition-colors">
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <p className="font-mono font-bold text-gray-900">{tx.documentNumber}</p>
                         <p className="text-[10px] text-gray-400 font-mono mt-0.5">
                           {tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : '—'}
                         </p>
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`px-2.5 py-1 inline-flex items-center gap-1 rounded-md text-[10px] font-black ${
+                          className={`px-2.5 py-1 inline-flex items-center gap-1 rounded-md text-[10px] font-black whitespace-nowrap ${
                             isInbound
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-rose-50 text-rose-700 border border-rose-200'
@@ -549,24 +559,28 @@ export default function TenderSettlementPage() {
                         </span>
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2 text-gray-800 font-semibold">
                           {renderChannelIcon(tx.clearingChannel)}
                           <span>{tx.clearingChannel}</span>
                         </div>
                       </td>
 
-                      <td className="px-6 py-4 font-mono font-semibold text-gray-700">
+                      <td className="px-6 py-4 font-mono font-semibold text-gray-700 whitespace-nowrap">
                         {tx.referenceCode || '—'}
                       </td>
 
                       <td className="px-6 py-4">
-                        <p className="font-bold text-[#0554F4]">{tx.counterpartyRef}</p>
-                        <p className="text-[11px] text-gray-500">{tx.counterpartyName}</p>
+                        <p className="font-bold text-[#0554F4] whitespace-nowrap">
+                          {tx.counterpartyRef || '—'}
+                        </p>
+                        {tx.counterpartyName && (
+                          <p className="text-[11px] text-gray-500">{tx.counterpartyName}</p>
+                        )}
                       </td>
 
                       <td
-                        className={`px-6 py-4 text-right font-mono font-black ${
+                        className={`px-6 py-4 text-right font-mono font-black whitespace-nowrap ${
                           isInbound ? 'text-emerald-600' : 'text-rose-600'
                         }`}
                       >
@@ -574,31 +588,31 @@ export default function TenderSettlementPage() {
                         {formatKES(tx.amount)}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 whitespace-nowrap">
                         <span
-                          className={`px-3 py-1 inline-flex items-center gap-1.5 rounded-full text-[10px] font-bold ${
+                          className={`px-3 py-1 inline-flex items-center gap-1.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                             isCleared
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-blue-50 text-blue-700 border border-blue-200'
                           }`}
                         >
                           {isCleared ? (
-                            <CheckCircle2 className="w-3 h-3" />
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
                           ) : (
-                            <Clock className="w-3 h-3" />
+                            <Clock className="w-3 h-3 shrink-0" />
                           )}
                           {isCleared ? 'RECONCILED' : 'POSTED UNRECONCILED'}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           {!isCleared && (
                             <button
                               type="button"
                               disabled={clearingId === tx.id}
                               onClick={() => handleClearTransaction(tx)}
-                              className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1 disabled:opacity-50"
+                              className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               {clearingId === tx.id ? 'Clearing...' : 'Clear'}
@@ -607,7 +621,7 @@ export default function TenderSettlementPage() {
                           <button
                             type="button"
                             onClick={() => setInspectedDoc(tx)}
-                            className="px-3 py-1.5 bg-blue-50/70 hover:bg-blue-100/70 text-[#0554F4] rounded-lg text-[11px] font-bold transition-all"
+                            className="px-3 py-1.5 bg-blue-50/70 hover:bg-blue-100/70 text-[#0554F4] rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
                           >
                             Inspect &rarr;
                           </button>
@@ -676,7 +690,7 @@ export default function TenderSettlementPage() {
                     onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
                     className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   >
-                    {PAYMENT_METHODS.map((method) => (
+                    {paymentMethodOptions.map((method) => (
                       <option key={method} value={method}>
                         {method}
                       </option>
@@ -686,21 +700,48 @@ export default function TenderSettlementPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-black uppercase text-gray-600 mb-1.5">
-                  Treasury Clearing Account *
-                </label>
-                <select
-                  required
-                  value={formData.clearingChannel}
-                  onChange={(e) => setFormData({ ...formData, clearingChannel: e.target.value })}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
-                >
-                  {CLEARING_ACCOUNTS.map((acc) => (
-                    <option key={acc} value={acc}>
-                      {acc}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="block text-[11px] font-black uppercase text-gray-600">
+                    Treasury Clearing Account *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomChannelMode((prev) => !prev);
+                      setFormData((prev) => ({
+                        ...prev,
+                        clearingChannel: !customChannelMode ? '' : clearingChannelOptions[0] || '',
+                      }));
+                    }}
+                    className="text-[11px] font-bold text-[#0554F4] hover:underline"
+                  >
+                    {customChannelMode ? 'Select from list' : '+ Custom Account / Paybill'}
+                  </button>
+                </div>
+
+                {customChannelMode ? (
+                  <input
+                    required
+                    type="text"
+                    value={formData.clearingChannel}
+                    onChange={(e) => setFormData({ ...formData, clearingChannel: e.target.value })}
+                    placeholder="Enter your Paybill, Till, or Bank Account name"
+                    className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
+                  />
+                ) : (
+                  <select
+                    required
+                    value={formData.clearingChannel}
+                    onChange={(e) => setFormData({ ...formData, clearingChannel: e.target.value })}
+                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
+                  >
+                    {clearingChannelOptions.map((acc) => (
+                      <option key={acc} value={acc}>
+                        {acc}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               {/* Conditional AP Invoice Allocation Box */}
@@ -736,7 +777,7 @@ export default function TenderSettlementPage() {
                     min="0.01"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                    placeholder="e.g. 45000.00"
+                    placeholder="0.00"
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none font-mono focus:ring-2 focus:ring-[#0554F4]"
                   />
                 </div>
@@ -749,7 +790,7 @@ export default function TenderSettlementPage() {
                     type="text"
                     value={formData.referenceCode}
                     onChange={(e) => setFormData({ ...formData, referenceCode: e.target.value })}
-                    placeholder="e.g. QK8912KL99"
+                    placeholder="Transaction reference code"
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none font-mono uppercase focus:ring-2 focus:ring-[#0554F4]"
                   />
                 </div>
@@ -777,14 +818,14 @@ export default function TenderSettlementPage() {
               ) : (
                 <div>
                   <label className="block text-[11px] font-black uppercase text-gray-600 mb-1.5">
-                    Payer / Insurance Scheme / Patient Name *
+                    Payer / Insurance Scheme / Customer Name *
                   </label>
                   <input
                     required
                     type="text"
                     value={formData.counterpartyName}
                     onChange={(e) => setFormData({ ...formData, counterpartyName: e.target.value })}
-                    placeholder="e.g. SHA Insurance Remittance / Jubilee Health / Counter Cash Deposit"
+                    placeholder="Enter payer or insurer name"
                     className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   />
                 </div>
@@ -798,7 +839,7 @@ export default function TenderSettlementPage() {
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="e.g. Monthly antibiotics & cold-chain distributor settlement"
+                  placeholder="Optional payment narration"
                   className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                 />
               </div>
@@ -874,11 +915,11 @@ export default function TenderSettlementPage() {
               </div>
               <div className="flex justify-between py-2 border-b border-gray-50">
                 <span className="text-gray-500 font-semibold">Counterparty</span>
-                <span className="font-bold text-gray-900">{inspectedDoc.counterpartyName}</span>
+                <span className="font-bold text-gray-900">{inspectedDoc.counterpartyName || '—'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-gray-50">
                 <span className="text-gray-500 font-semibold">Linked Reference</span>
-                <span className="font-bold text-[#0554F4]">{inspectedDoc.counterpartyRef}</span>
+                <span className="font-bold text-[#0554F4]">{inspectedDoc.counterpartyRef || '—'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-gray-50">
                 <span className="text-gray-500 font-semibold">Clearing Status</span>

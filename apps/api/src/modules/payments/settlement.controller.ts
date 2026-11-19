@@ -10,7 +10,7 @@ async function ensureSettlementTable() {
     CREATE TABLE IF NOT EXISTS treasury_settlements (
       id SERIAL PRIMARY KEY,
       tenant_id INTEGER NOT NULL,
-      branch_id INTEGER DEFAULT 1,
+      branch_id INTEGER,
       document_number VARCHAR(64) NOT NULL,
       flow_direction VARCHAR(20) NOT NULL,
       payment_method VARCHAR(100) NOT NULL,
@@ -39,19 +39,53 @@ async function ensureSettlementTable() {
 
 function resolveContext(req: Request) {
   const user = (req as any).user;
-  const tenantId = Number(user?.tenantId || req.body?.tenantId || 0);
-  const branchId = Number(req.body?.branchId || user?.branchId || 1);
-  const userId = Number(user?.userId || user?.id || req.body?.userId || 1);
-  return { tenantId, branchId, userId };
+  const rawTenant = Number(user?.tenantId ?? req.body?.tenantId ?? 0);
+  const rawBranch = Number(req.body?.branchId ?? user?.branchId ?? 0);
+  const rawUser = Number(user?.userId ?? user?.id ?? req.body?.userId ?? 0);
+
+  return {
+    tenantId: !isNaN(rawTenant) && rawTenant > 0 ? rawTenant : 0,
+    branchId: !isNaN(rawBranch) && rawBranch > 0 ? rawBranch : null,
+    userId: !isNaN(rawUser) && rawUser > 0 ? rawUser : null,
+  };
 }
 
-function mapChannelLabel(method: string): string {
+function mapChannelLabel(method: string | null): string {
   const m = (method || '').toLowerCase();
+  if (!m) return 'Unspecified Channel';
   if (m.includes('mpesa') || m.includes('m-pesa')) return 'M-Pesa Clearing';
   if (m.includes('card') || m.includes('pdq')) return 'Card Clearing';
   if (m.includes('bank') || m.includes('eft') || m.includes('rtgs')) return 'Bank Transfer Clearing';
   if (m.includes('insurance') || m.includes('sha') || m.includes('nhif')) return 'Insurance / SHA Clearing';
-  return 'POS Cash Drawer Register';
+  if (m.includes('cash')) return 'POS Cash Drawer Register';
+  return method as string;
+}
+
+async function fetchTenantCustomerMap(tenantId: number) {
+  const customerMap: { [id: number]: string } = {};
+  try {
+    const custRes = await db.execute(sql`
+      SELECT
+        c.id,
+        COALESCE(
+          NULLIF(TRIM(to_jsonb(c)->>'full_name'), ''),
+          NULLIF(TRIM(to_jsonb(c)->>'name'), ''),
+          NULLIF(TRIM(CONCAT(COALESCE(to_jsonb(c)->>'first_name', ''), ' ', COALESCE(to_jsonb(c)->>'last_name', ''))), ''),
+          NULLIF(TRIM(to_jsonb(c)->>'phone'), '')
+        ) AS "customerName"
+      FROM customers c
+      WHERE c.tenant_id = ${tenantId};
+    `);
+    const rows: any[] = ((custRes as any).rows || custRes || []) as any[];
+    for (const c of rows) {
+      if (c.id && c.customerName) {
+        customerMap[Number(c.id)] = String(c.customerName);
+      }
+    }
+  } catch {
+    // Gracefully skip if tenant uses a different customer table structure
+  }
+  return customerMap;
 }
 
 export async function getSettlementLedger(req: Request, res: Response) {
@@ -77,16 +111,14 @@ export async function getSettlementLedger(req: Request, res: Response) {
         ts.supplier_invoice_id AS "supplierInvoiceId",
         ts.origin_payment_id AS "originPaymentId",
         COALESCE(
-          ts.counterparty_name,
-          to_jsonb(s)->>'company_name',
-          to_jsonb(s)->>'supplier_name',
-          to_jsonb(s)->>'name',
-          'Walk-In / General'
+          NULLIF(TRIM(ts.counterparty_name), ''),
+          NULLIF(TRIM(to_jsonb(s)->>'company_name'), ''),
+          NULLIF(TRIM(to_jsonb(s)->>'supplier_name'), ''),
+          NULLIF(TRIM(to_jsonb(s)->>'name'), '')
         ) AS "counterpartyName",
         COALESCE(
-          ts.counterparty_ref,
-          si.invoice_number,
-          'Unallocated'
+          NULLIF(TRIM(ts.counterparty_ref), ''),
+          NULLIF(TRIM(si.invoice_number), '')
         ) AS "counterpartyRef",
         ts.description,
         ts.clearing_status AS "clearingStatus",
@@ -99,7 +131,8 @@ export async function getSettlementLedger(req: Request, res: Response) {
       ORDER BY ts.created_at DESC;
     `);
 
-    const settledRows: any[] = ((ledgerRes as any).rows || ledgerRes).map((row: any) => ({
+    const rawLedger: any[] = ((ledgerRes as any).rows || ledgerRes || []) as any[];
+    const settledRows: any[] = rawLedger.map((row: any) => ({
       ...row,
       sourceType: 'TREASURY_DOCUMENT',
       amount: Number(row.amount || 0),
@@ -111,50 +144,80 @@ export async function getSettlementLedger(req: Request, res: Response) {
         .map((r) => Number(r.originPaymentId))
     );
 
-    // 2. Sync live POS inbound AR payments via INNER JOIN sales (matches exact schema)
+    // 2. Sync live POS inbound AR payments via INNER JOIN sales (strict tenant isolation)
     let livePosRows: any[] = [];
-    try {
-      const posRes = await db.execute(sql`
-        SELECT
-          p.id,
-          p.sale_id AS "saleId",
-          p.payment_method AS "paymentMethod",
-          p.amount AS "rawAmount",
-          p.status,
-          COALESCE(
-            to_jsonb(p)->>'transaction_reference',
-            to_jsonb(p)->>'reference',
-            to_jsonb(p)->>'mpesa_receipt_number',
-            'SRV-' || p.id::text
-          ) AS "referenceCode",
-          COALESCE(p.created_at, NOW()) AS "createdAt"
-        FROM payments p
-        INNER JOIN sales s ON p.sale_id = s.id
-        WHERE s.tenant_id = ${tenantId}
-        ORDER BY p.created_at DESC
-        LIMIT 200;
-      `);
+    const discoveredMethods = new Set();
+    const discoveredChannels = new Set();
 
-      const rawPos = (posRes as any).rows || posRes;
+    for (const row of settledRows) {
+      if (row.paymentMethod) discoveredMethods.add(row.paymentMethod);
+      if (row.clearingChannel) discoveredChannels.add(row.clearingChannel);
+    }
+
+    try {
+      const [posRes, customerMap] = await Promise.all([
+        db.execute(sql`
+          SELECT
+            p.id,
+            p.sale_id AS "saleId",
+            p.payment_method AS "paymentMethod",
+            p.amount AS "rawAmount",
+            p.status,
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(p)->>'transaction_reference'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'mpesa_receipt_number'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'mpesa_code'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'reference'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'receipt_number'), ''),
+              NULLIF(TRIM(to_jsonb(s)->>'receipt_number'), '')
+            ) AS "referenceCode",
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(s)->>'customer_name'), ''),
+              NULLIF(TRIM(to_jsonb(s)->>'patient_name'), '')
+            ) AS "saleCustomerName",
+            (to_jsonb(s)->>'customer_id') AS "customerId",
+            COALESCE(p.created_at, NOW()) AS "createdAt"
+          FROM payments p
+          INNER JOIN sales s ON p.sale_id = s.id
+          WHERE s.tenant_id = ${tenantId}
+            AND LOWER(COALESCE(p.status, 'completed')) NOT IN ('failed', 'cancelled', 'void')
+          ORDER BY p.created_at DESC
+          LIMIT 200;
+        `),
+        fetchTenantCustomerMap(tenantId),
+      ]);
+
+      const rawPos: any[] = ((posRes as any).rows || posRes || []) as any[];
+
       livePosRows = rawPos
         .filter((p: any) => !syncedOriginIds.has(Number(p.id)))
         .map((p: any) => {
           const amount = Number(p.rawAmount || 0);
+          const channel = mapChannelLabel(p.paymentMethod);
+          if (p.paymentMethod) discoveredMethods.add(p.paymentMethod);
+          if (channel && channel !== 'Unspecified Channel') discoveredChannels.add(channel);
+
+          const customerIdNum = Number(p.customerId || 0);
+          const resolvedCustomer =
+            p.saleCustomerName ||
+            (customerIdNum > 0 ? customerMap[customerIdNum] : null) ||
+            null;
+
           return {
             id: `pos-${p.id}`,
             originPaymentId: Number(p.id),
             sourceType: 'POS_PAYMENT',
             documentNumber: `PMT-${String(p.id).padStart(6, '0')}`,
             flowDirection: 'INBOUND_AR',
-            paymentMethod: p.paymentMethod || 'Cash',
-            clearingChannel: mapChannelLabel(p.paymentMethod),
-            referenceCode: p.referenceCode,
+            paymentMethod: p.paymentMethod || 'Unspecified',
+            clearingChannel: channel,
+            referenceCode: p.referenceCode || null,
             amount,
             supplierId: null,
             supplierInvoiceId: null,
-            counterpartyName: 'Pharmacy POS Customer',
-            counterpartyRef: p.saleId ? `POS Sale #${p.saleId}` : `Receipt #${p.id}`,
-            description: 'Automated inbound collection synced from Pharmacy POS checkout',
+            counterpartyName: resolvedCustomer,
+            counterpartyRef: p.saleId ? `POS Sale #${p.saleId}` : `Payment #${p.id}`,
+            description: null,
             clearingStatus: 'POSTED_UNRECONCILED',
             reconciledAt: null,
             createdAt: p.createdAt,
@@ -169,7 +232,7 @@ export async function getSettlementLedger(req: Request, res: Response) {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 
-    // 4. Calculate live KPI summaries
+    // 4. Calculate live KPI summaries strictly from tenant records
     const outboundApPayouts = allTransactions
       .filter((t) => t.flowDirection === 'OUTBOUND_AP')
       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
@@ -188,6 +251,10 @@ export async function getSettlementLedger(req: Request, res: Response) {
         inboundArReceipts,
         netCashPosition: inboundArReceipts - outboundApPayouts,
         pendingClearingCount,
+      },
+      options: {
+        paymentMethods: Array.from(discoveredMethods),
+        clearingChannels: Array.from(discoveredChannels),
       },
       transactions: allTransactions,
     });
@@ -219,9 +286,16 @@ export async function createSettlementDocument(req: Request, res: Response) {
     } = req.body;
 
     const numericAmount = Number(amount);
-    if (!flowDirection || !paymentMethod || !clearingChannel || isNaN(numericAmount) || numericAmount <= 0) {
+    if (
+      !flowDirection ||
+      !['OUTBOUND_AP', 'INBOUND_AR'].includes(flowDirection) ||
+      !paymentMethod?.trim() ||
+      !clearingChannel?.trim() ||
+      isNaN(numericAmount) ||
+      numericAmount <= 0
+    ) {
       return res.status(400).json({
-        error: 'Payment flow, disbursement method, clearing account, and a valid positive amount are required.',
+        error: 'Valid payment flow, method, clearing account, and positive amount are required.',
       });
     }
 
@@ -230,9 +304,8 @@ export async function createSettlementDocument(req: Request, res: Response) {
 
     let resolvedSupplierId = supplierId ? Number(supplierId) : null;
     let resolvedInvoiceId = supplierInvoiceId ? Number(supplierInvoiceId) : null;
-    let resolvedCounterpartyName = counterpartyName || null;
-    let resolvedCounterpartyRef =
-      flowDirection === 'OUTBOUND_AP' ? 'On-Account Prepayment' : 'Direct Treasury Collection';
+    let resolvedCounterpartyName = counterpartyName?.trim() || null;
+    let resolvedCounterpartyRef: string | null = null;
 
     // Validate & resolve linked Supplier Invoice strictly within this tenant
     if (flowDirection === 'OUTBOUND_AP' && resolvedInvoiceId) {
@@ -242,15 +315,19 @@ export async function createSettlementDocument(req: Request, res: Response) {
           si.supplier_id AS "supplierId",
           si.invoice_number AS "invoiceNumber",
           si.invoice_total AS "invoiceTotal",
-          COALESCE(to_jsonb(s)->>'company_name', to_jsonb(s)->>'supplier_name', to_jsonb(s)->>'name') AS "supplierName"
+          COALESCE(
+            NULLIF(TRIM(to_jsonb(s)->>'company_name'), ''),
+            NULLIF(TRIM(to_jsonb(s)->>'supplier_name'), ''),
+            NULLIF(TRIM(to_jsonb(s)->>'name'), '')
+          ) AS "supplierName"
         FROM supplier_invoices si
         LEFT JOIN suppliers s ON si.supplier_id = s.id AND s.tenant_id = ${tenantId}
         WHERE si.id = ${resolvedInvoiceId} AND si.tenant_id = ${tenantId}
         LIMIT 1;
       `);
 
-      const invRows = (invRes as any).rows || invRes;
-      if (!invRows || invRows.length === 0) {
+      const invRows: any[] = ((invRes as any).rows || invRes || []) as any[];
+      if (invRows.length === 0) {
         return res.status(404).json({ error: 'Selected supplier invoice not found for this pharmacy tenant.' });
       }
 
@@ -260,15 +337,21 @@ export async function createSettlementDocument(req: Request, res: Response) {
       resolvedCounterpartyRef = invoice.invoiceNumber;
     } else if (resolvedSupplierId) {
       const supRes = await db.execute(sql`
-        SELECT COALESCE(to_jsonb(s)->>'company_name', to_jsonb(s)->>'supplier_name', to_jsonb(s)->>'name') AS "supplierName"
+        SELECT COALESCE(
+          NULLIF(TRIM(to_jsonb(s)->>'company_name'), ''),
+          NULLIF(TRIM(to_jsonb(s)->>'supplier_name'), ''),
+          NULLIF(TRIM(to_jsonb(s)->>'name'), '')
+        ) AS "supplierName"
         FROM suppliers s
         WHERE s.id = ${resolvedSupplierId} AND s.tenant_id = ${tenantId}
         LIMIT 1;
       `);
-      const supRows = (supRes as any).rows || supRes;
-      if (supRows && supRows[0]?.supplierName) {
-        resolvedCounterpartyName = supRows[0].supplierName;
+      const supRows: any[] = ((supRes as any).rows || supRes || []) as any[];
+      if (supRows.length === 0) {
+        return res.status(404).json({ error: 'Selected supplier not found for this pharmacy tenant.' });
       }
+      resolvedCounterpartyName = supRows[0].supplierName || resolvedCounterpartyName;
+      resolvedCounterpartyRef = 'On-Account';
     }
 
     // 1. Insert Treasury Payment Document
@@ -295,24 +378,24 @@ export async function createSettlementDocument(req: Request, res: Response) {
         ${branchId},
         ${documentNumber},
         ${flowDirection},
-        ${paymentMethod},
-        ${clearingChannel},
-        ${referenceCode || null},
+        ${paymentMethod.trim()},
+        ${clearingChannel.trim()},
+        ${referenceCode?.trim() || null},
         ${numericAmount.toFixed(2)},
         ${resolvedSupplierId},
         ${resolvedInvoiceId},
         ${resolvedCounterpartyName},
         ${resolvedCounterpartyRef},
-        ${description || null},
+        ${description?.trim() || null},
         'POSTED_UNRECONCILED',
         ${userId}
       )
       RETURNING *;
     `);
 
-    const createdDoc = ((insertRes as any).rows || insertRes)[0];
+    const createdDoc = (((insertRes as any).rows || insertRes || []) as any[])[0];
 
-    // 2. BIDIRECTIONAL SYNC: Automatically update Supplier Invoice payment status
+    // 2. BIDIRECTIONAL SYNC: Update Supplier Invoice payment status based on cumulative tenant payments
     let updatedInvoiceStatus: string | null = null;
     if (flowDirection === 'OUTBOUND_AP' && resolvedInvoiceId) {
       const sumRes = await db.execute(sql`
@@ -328,7 +411,7 @@ export async function createSettlementDocument(req: Request, res: Response) {
         GROUP BY si.id, si.invoice_total;
       `);
 
-      const agg = ((sumRes as any).rows || sumRes)[0];
+      const agg = (((sumRes as any).rows || sumRes || []) as any[])[0];
       if (agg) {
         const totalPaid = Number(agg.totalPaid || 0);
         const invoiceTotal = Number(agg.invoiceTotal || 0);
@@ -363,57 +446,72 @@ export async function clearSettlementDocument(req: Request, res: Response) {
     await ensureSettlementTable();
 
     const { id } = req.params;
-    const { sourceType, originPaymentId, snapshot } = req.body;
+    const { sourceType, originPaymentId } = req.body;
 
-    // Case A: Clearing a live POS payment (joins sales to verify tenant ownership)
+    // Case A: Clearing a live POS payment (joins sales to enforce strict tenant ownership)
     if (sourceType === 'POS_PAYMENT' || String(id).startsWith('pos-')) {
       const rawPosId = Number(originPaymentId || String(id).replace('pos-', ''));
       if (!rawPosId || isNaN(rawPosId)) {
         return res.status(400).json({ error: 'Invalid POS payment identifier.' });
       }
 
-      const verifyPos = await db.execute(sql`
-        SELECT
-          p.id,
-          p.sale_id AS "saleId",
-          p.payment_method AS "paymentMethod",
-          p.amount AS "rawAmount",
-          COALESCE(
-            to_jsonb(p)->>'transaction_reference',
-            to_jsonb(p)->>'reference',
-            to_jsonb(p)->>'mpesa_receipt_number',
-            'SRV-' || p.id::text
-          ) AS "referenceCode",
-          COALESCE(p.created_at, NOW()) AS "createdAt"
-        FROM payments p
-        INNER JOIN sales s ON p.sale_id = s.id
-        WHERE p.id = ${rawPosId} AND s.tenant_id = ${tenantId}
-        LIMIT 1;
-      `);
+      const [verifyPos, customerMap] = await Promise.all([
+        db.execute(sql`
+          SELECT
+            p.id,
+            p.sale_id AS "saleId",
+            p.payment_method AS "paymentMethod",
+            p.amount AS "rawAmount",
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(p)->>'transaction_reference'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'mpesa_receipt_number'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'mpesa_code'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'reference'), ''),
+              NULLIF(TRIM(to_jsonb(p)->>'receipt_number'), ''),
+              NULLIF(TRIM(to_jsonb(s)->>'receipt_number'), '')
+            ) AS "referenceCode",
+            COALESCE(
+              NULLIF(TRIM(to_jsonb(s)->>'customer_name'), ''),
+              NULLIF(TRIM(to_jsonb(s)->>'patient_name'), '')
+            ) AS "saleCustomerName",
+            (to_jsonb(s)->>'customer_id') AS "customerId",
+            COALESCE(p.created_at, NOW()) AS "createdAt"
+          FROM payments p
+          INNER JOIN sales s ON p.sale_id = s.id
+          WHERE p.id = ${rawPosId} AND s.tenant_id = ${tenantId}
+          LIMIT 1;
+        `),
+        fetchTenantCustomerMap(tenantId),
+      ]);
 
-      const posRow = ((verifyPos as any).rows || verifyPos)[0];
+      const posRow = (((verifyPos as any).rows || verifyPos || []) as any[])[0];
       if (!posRow) {
         return res.status(404).json({ error: 'POS payment not found in your pharmacy tenant.' });
       }
 
-      // Prevent duplicate reconciled rows if clicked twice
+      // Idempotency guard: prevent duplicate reconciled entries
       const existingCheck = await db.execute(sql`
         SELECT id FROM treasury_settlements
         WHERE tenant_id = ${tenantId} AND origin_payment_id = ${posRow.id}
         LIMIT 1;
       `);
-      const existingRows = (existingCheck as any).rows || existingCheck;
-      if (existingRows && existingRows.length > 0) {
+      const existingRows: any[] = ((existingCheck as any).rows || existingCheck || []) as any[];
+      if (existingRows.length > 0) {
         await db.execute(sql`
           UPDATE treasury_settlements
           SET clearing_status = 'RECONCILED', reconciled_at = NOW(), reconciled_by = ${userId}
           WHERE id = ${existingRows[0].id} AND tenant_id = ${tenantId};
         `);
-        return res.status(200).json({ success: true, message: 'POS collection already reconciled.' });
+        return res.status(200).json({ success: true, message: 'POS collection reconciled.' });
       }
 
-      const amount = Number(posRow.rawAmount || snapshot?.amount || 0);
+      const amount = Number(posRow.rawAmount || 0);
       const docNum = `PMT-${String(posRow.id).padStart(6, '0')}`;
+      const customerIdNum = Number(posRow.customerId || 0);
+      const resolvedCustomer =
+        posRow.saleCustomerName ||
+        (customerIdNum > 0 ? customerMap[customerIdNum] : null) ||
+        null;
 
       await db.execute(sql`
         INSERT INTO treasury_settlements (
@@ -440,14 +538,14 @@ export async function clearSettlementDocument(req: Request, res: Response) {
           ${branchId},
           ${docNum},
           'INBOUND_AR',
-          ${posRow.paymentMethod || 'Cash'},
+          ${posRow.paymentMethod || 'Unspecified'},
           ${mapChannelLabel(posRow.paymentMethod)},
-          ${posRow.referenceCode},
+          ${posRow.referenceCode || null},
           ${amount.toFixed(2)},
           ${posRow.id},
-          'Pharmacy POS Customer',
-          ${posRow.saleId ? `POS Sale #${posRow.saleId}` : `Receipt #${posRow.id}`},
-          'Reconciled Pharmacy POS checkout collection',
+          ${resolvedCustomer},
+          ${posRow.saleId ? `POS Sale #${posRow.saleId}` : `Payment #${posRow.id}`},
+          NULL,
           'RECONCILED',
           NOW(),
           ${userId},
@@ -461,6 +559,10 @@ export async function clearSettlementDocument(req: Request, res: Response) {
 
     // Case B: Clearing an existing treasury_settlements document
     const docId = Number(id);
+    if (isNaN(docId) || docId <= 0) {
+      return res.status(400).json({ error: 'Invalid treasury document ID.' });
+    }
+
     const updateRes = await db.execute(sql`
       UPDATE treasury_settlements
       SET
@@ -471,7 +573,7 @@ export async function clearSettlementDocument(req: Request, res: Response) {
       RETURNING *;
     `);
 
-    const updated = ((updateRes as any).rows || updateRes)[0];
+    const updated = (((updateRes as any).rows || updateRes || []) as any[])[0];
     if (!updated) {
       return res.status(404).json({ error: 'Treasury document not found.' });
     }
