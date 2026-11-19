@@ -36,10 +36,21 @@ import {
 } from './zreport.controller';
 import {
   getExpensesLedger,
+  createExpenseGlAccount,
+  archiveExpenseGlAccount,
   createExpenseVoucher,
   reviewExpenseVoucher,
   disburseExpenseVoucher,
 } from './expenses.controller';
+import {
+  getEtimsDashboard,
+  saveEtimsDeviceSettings,
+  createEtimsTaxCode,
+  archiveEtimsTaxCode,
+  transmitSaleToEtims,
+  issueEtimsCreditNote,
+  exportItaxCsv,
+} from './etims.controller';
 
 const router = Router();
 
@@ -68,9 +79,20 @@ router.post('/z-report/shifts/:id/approve', requireEnterpriseContext, approveCas
 
 // Corporate Expense Management & Employee Claims routes
 router.get('/expenses', requireEnterpriseContext, getExpensesLedger);
+router.post('/expenses/gl-accounts', requireEnterpriseContext, createExpenseGlAccount);
+router.delete('/expenses/gl-accounts/:id', requireEnterpriseContext, archiveExpenseGlAccount);
 router.post('/expenses', requireEnterpriseContext, createExpenseVoucher);
 router.patch('/expenses/:id/review', requireEnterpriseContext, reviewExpenseVoucher);
 router.post('/expenses/:id/disburse', requireEnterpriseContext, disburseExpenseVoucher);
+
+// Statutory Tax Ledger & KRA eTIMS Fiscal Compliance routes
+router.get('/etims', requireEnterpriseContext, getEtimsDashboard);
+router.get('/etims/export', requireEnterpriseContext, exportItaxCsv);
+router.put('/etims/settings', requireEnterpriseContext, saveEtimsDeviceSettings);
+router.post('/etims/tax-codes', requireEnterpriseContext, createEtimsTaxCode);
+router.delete('/etims/tax-codes/:id', requireEnterpriseContext, archiveEtimsTaxCode);
+router.post('/etims/transmit/:saleId', requireEnterpriseContext, transmitSaleToEtims);
+router.post('/etims/invoices/:id/credit-note', requireEnterpriseContext, issueEtimsCreditNote);
 
 // M-Pesa Express & Daraja Gateway routes
 router.get('/mpesa', requireEnterpriseContext, getMpesaConsole);
