@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { db } from '../../config/db';
 import { sql } from 'drizzle-orm';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 
 let workforceTablesReady = false;
 
@@ -386,8 +386,8 @@ export async function provisionEmployee(req: Request, res: Response) {
     if (!fullName || !email || !role) {
       return res.status(400).json({ error: 'Full name, email, and role are required.' });
     }
-    if (!password || password.length < 6) {
-      return res.status(400).json({ error: 'Login password is required (minimum 6 characters).' });
+    if (!password || password.length < 8) {
+      return res.status(400).json({ error: 'Login password is required (minimum 8 characters).' });
     }
     if (posPin && !/^\d{4,8}$/.test(posPin)) {
       return res.status(400).json({ error: 'POS fast-login PIN must be 4 to 8 digits.' });
@@ -449,8 +449,8 @@ export async function resetEmployeePassword(req: Request, res: Response) {
 
     const empId = Number(req.params.id);
     const password = String(req.body?.password || '').trim();
-    if (isNaN(empId) || empId <= 0 || password.length < 6) {
-      return res.status(400).json({ error: 'Valid employee ID and password (min 6 characters) are required.' });
+    if (isNaN(empId) || empId <= 0 || password.length < 8) {
+      return res.status(400).json({ error: 'Valid employee ID and password (min 8 characters) are required.' });
     }
 
     const colRes = await db.execute(sql`

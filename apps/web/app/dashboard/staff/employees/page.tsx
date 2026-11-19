@@ -122,8 +122,11 @@ export default function EmployeesDirectoryPage(): JSX.Element {
   };
 
   const handleResetPassword = async (emp: EmployeeRow) => {
-    const newPwd = window.prompt(`Enter new login password for ${emp.fullName} (min 6 chars):`);
-    if (!newPwd || newPwd.trim().length < 6) return;
+    const newPwd = window.prompt(`Enter new login password for ${emp.fullName} (min 8 chars):`);
+    if (!newPwd || newPwd.trim().length < 8) {
+      if (newPwd !== null) alert('Password must be at least 8 characters long.');
+      return;
+    }
     try {
       const res = await apiClient(`/api/shift-planner/employees/${emp.id}/password`, {
         method: 'PATCH',
@@ -405,11 +408,11 @@ export default function EmployeesDirectoryPage(): JSX.Element {
                 <label className="block text-xs font-black text-[#041F56] mb-1">Login Password *</label>
                 <input
                   required
-                  minLength={6}
+                  minLength={8}
                   type="password"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Minimum 6 characters"
+                  placeholder="Minimum 8 characters"
                   className="w-full px-3.5 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-900"
                 />
               </div>
