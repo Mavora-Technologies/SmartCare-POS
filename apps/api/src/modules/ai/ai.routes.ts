@@ -18,6 +18,12 @@ import {
   getFormularyMatrix,
   updateFormularyPricing,
 } from './formulary.controller';
+import {
+  getAutomationsWorkspace,
+  createOrUpdateAutomationRule,
+  testRunAutomationRule,
+  toggleAutomationRule,
+} from './automations.controller';
 
 const router = Router();
 
@@ -39,5 +45,11 @@ router.post('/purchasing/auto-po', convertSuggestionToPurchaseOrder);
 // Pharmacy Formulary & Contribution Matrix routes
 router.get('/formulary', getFormularyMatrix);
 router.patch('/formulary/pricing', updateFormularyPricing);
+
+// Pharmacy Workflow Automations & Business Process Engine routes
+router.get('/automations', getAutomationsWorkspace);
+router.post('/automations/rules', createOrUpdateAutomationRule);
+router.post('/automations/rules/:id/test-run', testRunAutomationRule);
+router.patch('/automations/rules/:id/toggle', toggleAutomationRule);
 
 export default router;
