@@ -5,16 +5,21 @@ import { apiClient } from '@/lib/apiClient';
 import { Search, Plus, DollarSign, AlertTriangle, CheckCircle, Package } from 'lucide-react';
 
 interface Invoice {
-  id: string;
+  id: number | string;
   invoiceNumber: string;
   internalRef: string;
   supplier: string;
+  supplierPhone?: string;
+  supplierEmail?: string;
+  supplierTaxPin?: string;
   invoiceTotal: number;
   vatTax: string;
   balanceDue: string;
   paymentStatus: string;
   dueDate: string;
   poNumber?: string;
+  grnNumber?: string;
+  notes?: string;
 }
 
 export default function SupplierInvoicesPage() {
@@ -319,8 +324,24 @@ export default function SupplierInvoicesPage() {
                       <td className="px-6 py-4 font-mono font-bold text-gray-900">
                         {inv.invoiceNumber}
                       </td>
-                      <td className="px-6 py-4 font-mono text-gray-500">{inv.internalRef}</td>
-                      <td className="px-6 py-4 font-bold text-gray-900">{inv.supplier}</td>
+                      <td className="px-6 py-4 font-mono text-gray-500">
+                        <p>{inv.internalRef}</p>
+                        {(inv.grnNumber || inv.poNumber) && (
+                          <p className="text-[10px] text-[#0554F4]">
+                            {[inv.grnNumber, inv.poNumber].filter(Boolean).join(' • ')}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 font-bold text-gray-900">
+                        <p>{inv.supplier}</p>
+                        {(inv.supplierPhone || inv.supplierTaxPin) && (
+                          <p className="text-[10px] font-normal text-gray-400">
+                            {[inv.supplierPhone, inv.supplierTaxPin ? `PIN: ${inv.supplierTaxPin}` : '']
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </p>
+                        )}
+                      </td>
                       <td className="px-6 py-4">
                         <span
                           className={`px-3 py-1 inline-flex items-center gap-1 rounded-full text-[10px] font-bold ${statusBadge}`}
@@ -343,7 +364,9 @@ export default function SupplierInvoicesPage() {
                       <td className="px-6 py-4 text-right">
                         <button
                           onClick={() =>
-                            alert(`Inspecting invoice details: ${inv.invoiceNumber}`)
+                            alert(
+                              `Invoice: ${inv.invoiceNumber}\nSupplier: ${inv.supplier}\nTotal: KES ${Number(inv.invoiceTotal || 0).toLocaleString()}${inv.notes ? `\nNotes: ${inv.notes}` : ''}`
+                            )
                           }
                           className="text-[#0554F4] hover:text-blue-800 font-bold text-xs"
                         >

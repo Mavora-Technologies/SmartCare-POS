@@ -65,6 +65,21 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/inventory/procurement/invoices/page.js"
+    ],
+    "/dashboard/inventory/procurement/suppliers/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/suppliers/page.js"
+    ],
+    "/dashboard/inventory/procurement/requests/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/requests/page.js"
+    ],
+    "/dashboard/inventory/procurement/orders/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/inventory/procurement/orders/page.js"
     ]
   }
 }

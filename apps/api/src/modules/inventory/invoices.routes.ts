@@ -1,10 +1,10 @@
 import { Router } from 'express';
-// FIX: Point the import into the procurement folder where the controller now lives
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
 import { getSupplierInvoices, createSupplierInvoice } from './procurement/invoices.controller';
 
 const router = Router();
 
-router.get('/', getSupplierInvoices);
-router.post('/', createSupplierInvoice);
+router.get('/', requireEnterpriseContext, getSupplierInvoices);
+router.post('/', requireEnterpriseContext, createSupplierInvoice);
 
 export default router;
