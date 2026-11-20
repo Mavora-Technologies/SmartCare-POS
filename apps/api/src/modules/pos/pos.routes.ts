@@ -1,15 +1,20 @@
 import { Router, Request, Response } from 'express';
-import { db } from '../../config/db'; 
+import { db } from '../../config/db';
 import * as schema from '../../db/schema';
 import { sql } from 'drizzle-orm';
-import { requireEnterpriseContext } from '../../middleware/auth/rbac'; 
-import { recordAuditLog } from '../../utils/audit.logger'; // AUDIT LOGGER INCLUDED
+import { requireEnterpriseContext } from '../../middleware/auth/rbac';
+import { recordAuditLog } from '../../utils/audit.logger';
+import { getSalesLedger, getSaleReceiptDetail } from './sales-ledger.controller';
 
 const router = Router();
 
+// POS Sales & Orders Ledger routes
+router.get('/ledger', requireEnterpriseContext, getSalesLedger);
+router.get('/ledger/:id', requireEnterpriseContext, getSaleReceiptDetail);
+
 router.post('/sales', requireEnterpriseContext, async (req: Request, res: Response) => {
   const { receiptNumber, paymentMethod, items, isRefund } = req.body;
-  
+
   // 1. DYNAMIC SESSION EXTRACTION
   const tenantId = req.user?.tenantId;
   const branchId = req.user?.branchId || 1;
@@ -27,7 +32,6 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
   try {
     // 2. SECURE TRANSACTION INSERTS
     await db.transaction(async (tx) => {
-      
       let calculatedSubtotal = 0;
       const validatedItems = [];
 
@@ -36,20 +40,20 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         if (!item.medicineId || !item.batchId || !item.quantity) {
           throw new Error('Invalid cart item structure.');
         }
-        
+
         // Fetch and lock the batch for update
         const batchResult = await tx.execute(
           sql`SELECT id, medicine_id, current_quantity, is_quarantined FROM medicine_batches 
               WHERE id = ${item.batchId} AND tenant_id = ${tenantId} FOR UPDATE`
         );
         const batch = batchResult.rows[0] as any;
-        
+
         if (!batch) throw new Error(`Batch ID ${item.batchId} not found in this tenant.`);
         if (Number(batch.medicine_id) !== Number(item.medicineId)) {
           throw new Error(`CRITICAL: Batch ${item.batchId} does not belong to Medicine ${item.medicineId}. Transaction aborted.`);
         }
         if (batch.is_quarantined) throw new Error(`Batch ${item.batchId} is quarantined and cannot be sold.`);
-        
+
         const absoluteQty = Math.abs(Number(item.quantity));
         if (!isRefund && Number(batch.current_quantity) < absoluteQty) {
           throw new Error(`Insufficient stock for batch ${item.batchId}. Available: ${batch.current_quantity}`);
@@ -74,7 +78,7 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
           batchId: item.batchId,
           quantity: isRefund ? -absoluteQty : absoluteQty,
           unitPrice,
-          itemSubtotal: isRefund ? -itemSubtotal : itemSubtotal
+          itemSubtotal: isRefund ? -itemSubtotal : itemSubtotal,
         });
       }
 
@@ -89,13 +93,13 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
       const [newSale] = await tx.insert(schema.sales).values({
         tenantId,
         branchId,
-        terminalId, 
-        cashierId,      
+        terminalId,
+        cashierId,
         receiptNumber: receiptNumber || `SRV-${Date.now()}`,
         subtotal: calculatedSubtotal.toString(),
         tax: calculatedTax.toString(),
         total: calculatedSubtotal.toString(),
-        paymentStatus: isRefund ? 'refunded' : 'completed'
+        paymentStatus: isRefund ? 'refunded' : 'completed',
       }).returning();
 
       // Record Items & Decrement/Increment Inventory safely
@@ -113,14 +117,14 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         await tx.execute(
           sql`UPDATE medicine_batches 
               SET current_quantity = current_quantity - ${vItem.quantity} 
-              WHERE id = ${vItem.batchId} AND tenant_id = ${tenantId}` 
+              WHERE id = ${vItem.batchId} AND tenant_id = ${tenantId}`
         );
 
         // 3. AUTOMATIC INVENTORY_BALANCES DEDUCTION IN REAL-TIME
         await tx.execute(
           sql`UPDATE inventory_balances 
               SET total_quantity = total_quantity - ${vItem.quantity} 
-              WHERE medicine_id = ${vItem.medicineId} AND tenant_id = ${tenantId} AND branch_id = ${branchId}` 
+              WHERE medicine_id = ${vItem.medicineId} AND tenant_id = ${tenantId} AND branch_id = ${branchId}`
         );
 
         // Create Stock Movement Record
@@ -133,7 +137,7 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
           movementType: isRefund ? 'return' : 'sale',
           quantity: vItem.quantity,
           reference: newSale.receiptNumber,
-          notes: isRefund ? 'Point of Sale Refund' : 'Point of Sale Transaction'
+          notes: isRefund ? 'Point of Sale Refund' : 'Point of Sale Transaction',
         });
       }
 
@@ -142,7 +146,7 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         saleId: newSale.id,
         paymentMethod: paymentMethod || 'Cash',
         amount: Math.abs(calculatedSubtotal).toString(),
-        status: isRefund ? 'refunded' : 'completed'
+        status: isRefund ? 'refunded' : 'completed',
       });
 
       // 4. FIRE AUDIT UTILITY FOR POS SALE
@@ -153,13 +157,13 @@ router.post('/sales', requireEnterpriseContext, async (req: Request, res: Respon
         action: 'CREATE',
         recordType: 'POS_SALE',
         recordId: newSale.id,
-        details: { 
-          receiptNumber: newSale.receiptNumber, 
-          totalAmount: newSale.total, 
+        details: {
+          receiptNumber: newSale.receiptNumber,
+          totalAmount: newSale.total,
           paymentMethod,
           isRefund,
-          itemsSold: validatedItems.length 
-        }
+          itemsSold: validatedItems.length,
+        },
       });
     });
 
