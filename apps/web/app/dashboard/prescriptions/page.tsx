@@ -3,6 +3,7 @@
 import { useEffect, useState, JSX } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -32,28 +33,47 @@ export default function PrescriptionsPage(): JSX.Element {
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('all');
+
+  // View Modal
   const [selectedRx, setSelectedRx] = useState<Prescription | null>(null);
+
+  // Edit Modal
+  const [editingRx, setEditingRx] = useState<Prescription | null>(null);
+  const [editForm, setEditForm] = useState({
+    patientName: '',
+    prescriberName: '',
+    facility: '',
+    status: 'PENDING_VERIFICATION',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [processingId, setProcessingId] = useState<number | null>(null);
+
+  const getAuthHeaders = (json = false) => {
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('smartcare_token') || localStorage.getItem('token')
+        : null;
+    const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
+    const user = userStr ? JSON.parse(userStr) : {};
+    const tenantId = user.tenantId || user.tenant_id;
+    const branchId = user.branchId || user.branch_id;
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (json) headers['Content-Type'] = 'application/json';
+    if (tenantId) headers['x-tenant-id'] = String(tenantId);
+    if (branchId) headers['x-branch-id'] = String(branchId);
+    return headers;
+  };
 
   const fetchPrescriptions = async () => {
     try {
       setLoading(true);
-      const token =
-        typeof window !== 'undefined'
-          ? localStorage.getItem('smartcare_token') || localStorage.getItem('token')
-          : null;
-      const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
-      const user = userStr ? JSON.parse(userStr) : {};
-      const tenantId = user.tenantId || user.tenant_id;
-      const branchId = user.branchId || user.branch_id;
-
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${token}`,
-      };
-      if (tenantId) headers['x-tenant-id'] = String(tenantId);
-      if (branchId) headers['x-branch-id'] = String(branchId);
-
-      const response = await fetch(`${API_URL}/api/prescriptions`, { headers });
+      const response = await fetch(`${API_URL}/api/prescriptions`, {
+        headers: getAuthHeaders(),
+      });
 
       if (!response.ok) {
         throw new Error('Failed to fetch prescriptions.');
@@ -79,34 +99,58 @@ export default function PrescriptionsPage(): JSX.Element {
     router.push(`/dashboard/pos?rxId=${id}`);
   };
 
-  const handleDispenseOnly = async (id: number) => {
+  const openEditModal = (rx: Prescription) => {
+    setEditingRx(rx);
+    setEditForm({
+      patientName: rx.patientName || rx.patient_name || '',
+      prescriberName: rx.prescriberName || rx.prescriber_name || '',
+      facility: rx.facility || '',
+      status: (rx.status || 'PENDING_VERIFICATION').toUpperCase(),
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRx) return;
     try {
-      setProcessingId(id);
-      const token =
-        typeof window !== 'undefined'
-          ? localStorage.getItem('smartcare_token') || localStorage.getItem('token')
-          : null;
-      const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
-      const user = userStr ? JSON.parse(userStr) : {};
-      const tenantId = user.tenantId || user.tenant_id;
-
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${token}`,
-      };
-      if (tenantId) headers['x-tenant-id'] = String(tenantId);
-
-      const response = await fetch(`${API_URL}/api/prescriptions/${id}/dispense`, {
-        method: 'POST',
-        headers,
+      setSavingEdit(true);
+      const res = await fetch(`${API_URL}/api/prescriptions/${editingRx.id}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify(editForm),
       });
-
-      if (!response.ok) throw new Error('Failed to update prescription status');
-
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to update prescription.');
+      }
+      setEditingRx(null);
       await fetchPrescriptions();
-      setSelectedRx(null);
-    } catch (error) {
-      console.error('Dispense API failed:', error);
-      alert('Could not mark prescription as dispensed. Please try again.');
+    } catch (err: any) {
+      alert(err.message || 'Failed to save changes.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async (rx: Prescription) => {
+    const patient = rx.patientName || rx.patient_name || `RX #${rx.id}`;
+    if (!window.confirm(`Delete Prescription #${rx.id} for ${patient}? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      setProcessingId(rx.id);
+      const res = await fetch(`${API_URL}/api/prescriptions/${rx.id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to delete prescription.');
+      }
+      if (selectedRx?.id === rx.id) setSelectedRx(null);
+      await fetchPrescriptions();
+    } catch (err: any) {
+      alert(err.message || 'Could not delete prescription.');
     } finally {
       setProcessingId(null);
     }
@@ -131,7 +175,7 @@ export default function PrescriptionsPage(): JSX.Element {
             Prescription Management
           </h1>
           <p className="text-sm sm:text-base text-gray-500 mt-1.5">
-            Verify, review, and send active clinical prescriptions directly to the POS terminal for payment and dispensing.
+            View, edit, delete, and send active clinical prescriptions directly to the POS terminal for payment and dispensing.
           </p>
         </div>
         <Link
@@ -175,7 +219,7 @@ export default function PrescriptionsPage(): JSX.Element {
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[900px]">
+            <table className="w-full text-left border-collapse min-w-[920px]">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
                   <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -229,7 +273,7 @@ export default function PrescriptionsPage(): JSX.Element {
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-900">{patientName}</p>
                         <p className="text-xs text-gray-400 font-mono">
-                          ID: {rx.patientId || rx.patient_id || 'N/A'}
+                          RX #{rx.id} &bull; ID: {rx.patientId || rx.patient_id || 'N/A'}
                         </p>
                       </td>
                       <td className="px-6 py-4 font-semibold text-gray-800">{prescriber}</td>
@@ -241,23 +285,32 @@ export default function PrescriptionsPage(): JSX.Element {
                           {upperStatus.replace(/_/g, ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right whitespace-nowrap space-x-2">
-                        {!isDispensed && (
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => handleSendToPos(rx.id)}
-                            className="px-4 py-2 bg-[#62C02A] hover:bg-[#57ad25] text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                            onClick={() => setSelectedRx(rx)}
+                            className="px-3 py-1.5 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1"
                           >
-                            Pay at POS &rarr;
+                            <Eye className="w-3.5 h-3.5" /> View
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRx(rx)}
-                          className="px-4 py-2 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 rounded-xl text-xs font-bold transition-all shadow-sm"
-                        >
-                          {isDispensed ? 'View Details' : 'Review'}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(rx)}
+                            className="px-3 py-1.5 bg-white text-amber-700 hover:bg-amber-600 hover:text-white border border-amber-200 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(rx)}
+                            disabled={processingId === rx.id}
+                            className="px-3 py-1.5 bg-white text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            {processingId === rx.id ? '...' : 'Delete'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -268,14 +321,14 @@ export default function PrescriptionsPage(): JSX.Element {
         )}
       </div>
 
-      {/* Review & Dispense Modal */}
+      {/* VIEW MODAL */}
       {selectedRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden p-6 sm:p-8 space-y-6">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#366498]">
-                  Clinical Verification
+                  Prescription Details
                 </span>
                 <h3 className="text-xl font-black text-gray-900 mt-0.5">
                   Prescription #{selectedRx.id}
@@ -357,25 +410,112 @@ export default function PrescriptionsPage(): JSX.Element {
                 Close
               </button>
               {(selectedRx.status || '').toUpperCase() !== 'DISPENSED' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleDispenseOnly(selectedRx.id)}
-                    disabled={processingId === selectedRx.id}
-                    className="px-5 py-3 bg-white hover:bg-gray-50 text-[#366498] border border-[#366498]/30 text-sm font-bold rounded-xl transition-all disabled:opacity-50"
-                  >
-                    {processingId === selectedRx.id ? 'Processing...' : 'Mark Dispensed Only'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSendToPos(selectedRx.id)}
-                    className="px-6 py-3 bg-[#62C02A] hover:bg-[#57ad25] text-white text-sm font-bold rounded-xl shadow-md transition-all"
-                  >
-                    Send to POS &amp; Pay &rarr;
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => handleSendToPos(selectedRx.id)}
+                  className="px-6 py-3 bg-[#62C02A] hover:bg-[#57ad25] text-white text-sm font-bold rounded-xl shadow-md transition-all"
+                >
+                  Send to POS &amp; Pay &rarr;
+                </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT MODAL */}
+      {editingRx && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden p-6 sm:p-8 space-y-5">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
+                  Edit Record
+                </span>
+                <h3 className="text-xl font-black text-gray-900 mt-0.5">
+                  Edit Prescription #{editingRx.id}
+                </h3>
+              </div>
+              <button
+                onClick={() => setEditingRx(null)}
+                className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Patient Name *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={editForm.patientName}
+                  onChange={(e) => setEditForm({ ...editForm, patientName: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-[#366498]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Prescriber Name *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={editForm.prescriberName}
+                  onChange={(e) => setEditForm({ ...editForm, prescriberName: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-[#366498]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Facility *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={editForm.facility}
+                  onChange={(e) => setEditForm({ ...editForm, facility: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-[#366498]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Status *
+                </label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                  className="w-full border border-gray-200 rounded-xl p-3 text-sm font-bold text-gray-900 bg-white outline-none focus:ring-2 focus:ring-[#366498]"
+                >
+                  <option value="PENDING_VERIFICATION">PENDING VERIFICATION</option>
+                  <option value="VERIFIED">VERIFIED</option>
+                  <option value="DISPENSED">DISPENSED</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingRx(null)}
+                  className="px-5 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-6 py-2.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm font-bold rounded-xl shadow-md disabled:opacity-50"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
