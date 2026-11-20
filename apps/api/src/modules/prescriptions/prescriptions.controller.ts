@@ -122,7 +122,6 @@ export async function createPrescription(req: Request, res: Response) {
     let createdRxId = 0;
 
     await db.transaction(async (tx) => {
-      // Verify that finalPatientId actually exists in `patients` for this tenant
       if (!isNewPatient && finalPatientId) {
         const patCheck = await tx.execute(sql`
           SELECT id FROM patients WHERE id = ${finalPatientId} AND tenant_id = ${tenantId} LIMIT 1;
@@ -132,7 +131,6 @@ export async function createPrescription(req: Request, res: Response) {
         }
       }
 
-      // Create patient record if new or if the selected ID came from customers
       if (isNewPatient || !finalPatientId) {
         const [newPat] = await tx
           .insert(schema.patients)
@@ -208,6 +206,114 @@ export async function createPrescription(req: Request, res: Response) {
   } catch (error: any) {
     console.error('CREATE PRESCRIPTION ERROR:', error);
     return res.status(500).json({ error: `Failed to capture prescription: ${error.message}` });
+  }
+}
+
+export async function updatePrescription(req: Request, res: Response) {
+  try {
+    const tenantId = resolveTenantId(req);
+    const userId = Number((req as any).user?.userId ?? (req as any).user?.id ?? 0);
+    const rawBranch = Number((req as any).user?.branchId ?? (req as any).user?.branch_id ?? req.headers['x-branch-id'] ?? 0);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+
+    const rxId = Number(req.params.id);
+    if (isNaN(rxId) || rxId <= 0) return res.status(400).json({ error: 'Invalid prescription ID.' });
+
+    const { patientName, prescriberName, facility, status } = req.body;
+    const normalizedStatus = String(status || 'PENDING_VERIFICATION').trim().toUpperCase();
+    const dispensingStatus = normalizedStatus === 'DISPENSED' ? 'dispensed' : 'pending';
+    const verificationStatus = normalizedStatus === 'VERIFIED' || normalizedStatus === 'DISPENSED' ? 'verified' : 'pending';
+
+    const updated = await db
+      .update(schema.prescriptions)
+      .set({
+        patientName: String(patientName || '').trim() || undefined,
+        prescriberName: String(prescriberName || '').trim() || undefined,
+        facility: String(facility || '').trim() || undefined,
+        status: normalizedStatus,
+        verificationStatus,
+        dispensingStatus,
+      })
+      .where(and(eq(schema.prescriptions.id, rxId), eq(schema.prescriptions.tenantId, tenantId)))
+      .returning();
+
+    if (updated.length === 0) {
+      return res.status(404).json({ error: 'Prescription not found for this pharmacy tenant.' });
+    }
+
+    if (userId > 0) {
+      const branchId = await resolveValidBranchId(tenantId, !isNaN(rawBranch) && rawBranch > 0 ? rawBranch : null);
+      await recordAuditLog({
+        tenantId,
+        branchId,
+        userId,
+        action: 'UPDATE',
+        recordType: 'PRESCRIPTION',
+        recordId: rxId,
+        details: { patientName, prescriberName, facility, status: normalizedStatus },
+      });
+    }
+
+    return res.status(200).json({ success: true, prescription: updated[0] });
+  } catch (error: any) {
+    console.error('UPDATE PRESCRIPTION ERROR:', error);
+    return res.status(500).json({ error: error.message || 'Failed to update prescription.' });
+  }
+}
+
+export async function deletePrescription(req: Request, res: Response) {
+  try {
+    const tenantId = resolveTenantId(req);
+    const userId = Number((req as any).user?.userId ?? (req as any).user?.id ?? 0);
+    const rawBranch = Number((req as any).user?.branchId ?? (req as any).user?.branch_id ?? req.headers['x-branch-id'] ?? 0);
+    if (!tenantId) return res.status(401).json({ error: 'Unauthorized enterprise context' });
+
+    const rxId = Number(req.params.id);
+    if (isNaN(rxId) || rxId <= 0) return res.status(400).json({ error: 'Invalid prescription ID.' });
+
+    await db.transaction(async (tx) => {
+      const exists = await tx.execute(sql`
+        SELECT id FROM prescriptions WHERE id = ${rxId} AND tenant_id = ${tenantId} LIMIT 1;
+      `);
+      if ((((exists as any).rows || exists || []) as any[]).length === 0) {
+        throw new Error('Prescription not found for this pharmacy tenant.');
+      }
+
+      // Clean up child records in FK order
+      await tx.execute(sql`
+        DELETE FROM dispensing_items
+        WHERE dispensing_record_id IN (
+          SELECT id FROM dispensing_records WHERE prescription_id = ${rxId} AND tenant_id = ${tenantId}
+        );
+      `);
+      await tx.execute(sql`
+        DELETE FROM dispensing_records WHERE prescription_id = ${rxId} AND tenant_id = ${tenantId};
+      `);
+      await tx.execute(sql`
+        DELETE FROM prescription_items WHERE prescription_id = ${rxId};
+      `);
+      await tx.execute(sql`
+        DELETE FROM prescriptions WHERE id = ${rxId} AND tenant_id = ${tenantId};
+      `);
+    });
+
+    if (userId > 0) {
+      const branchId = await resolveValidBranchId(tenantId, !isNaN(rawBranch) && rawBranch > 0 ? rawBranch : null);
+      await recordAuditLog({
+        tenantId,
+        branchId,
+        userId,
+        action: 'DELETE',
+        recordType: 'PRESCRIPTION',
+        recordId: rxId,
+        details: { deletedPrescriptionId: rxId },
+      });
+    }
+
+    return res.status(200).json({ success: true, message: `Prescription #${rxId} deleted.` });
+  } catch (error: any) {
+    console.error('DELETE PRESCRIPTION ERROR:', error);
+    return res.status(500).json({ error: error.message || 'Failed to delete prescription.' });
   }
 }
 
