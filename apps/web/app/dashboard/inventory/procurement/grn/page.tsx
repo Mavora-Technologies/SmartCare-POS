@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense, JSX } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { apiClient } from '@/lib/apiClient';
-import { Search, Truck, X } from 'lucide-react';
+import { Search, Truck, X, Loader2 } from 'lucide-react';
 
 interface GRNLineItem {
   id: number;
@@ -53,7 +54,10 @@ interface DockLineDraft {
   expiryDate: string;
 }
 
-export default function GoodsInwardPage() {
+function GoodsInwardContent(): JSX.Element {
+  const searchParams = useSearchParams();
+  const queryPoId = searchParams?.get('poId');
+
   const [grns, setGrns] = useState<GRNRecord[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [pendingPOs, setPendingPOs] = useState<any[]>([]);
@@ -71,6 +75,43 @@ export default function GoodsInwardPage() {
   const [inspectionNotes, setInspectionNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const applySelectedPO = useCallback(
+    (poIdStr: string, poList: any[], supList: any[]) => {
+      setSelectedPoId(poIdStr);
+      const po = poList.find((p) => String(p.id) === poIdStr);
+      if (!po) {
+        setDockLines([]);
+        setSelectedSupplierId('');
+        return;
+      }
+
+      if (po.supplierId) {
+        setSelectedSupplierId(String(po.supplierId));
+      } else if (supList[0]) {
+        setSelectedSupplierId(String(supList[0].id));
+      }
+
+      const lines: DockLineDraft[] = (po.items || []).map((line: any) => {
+        const ordered = Number(line.orderedQuantity || 0);
+        const rem = Math.max(0, Number(line.outstandingQuantity ?? ordered));
+        return {
+          purchaseOrderItemId: Number(line.id),
+          medicineId: Number(line.medicineId),
+          medicineName: String(line.medicineName || `Medicine #${line.medicineId}`),
+          orderedQuantity: ordered,
+          remainingBalance: rem,
+          receivedQuantity: rem,
+          rejectedQuantity: 0,
+          unitCost: Number(line.unitCost || 0),
+          batchNumber: '',
+          expiryDate: '',
+        };
+      });
+      setDockLines(lines);
+    },
+    []
+  );
+
   const fetchGrns = useCallback(async () => {
     try {
       setLoading(true);
@@ -80,57 +121,35 @@ export default function GoodsInwardPage() {
         apiClient('/api/inventory/procurement/suppliers').catch(() => []),
       ]);
 
-      if (Array.isArray(res)) setGrns(res);
-      if (Array.isArray(poRes)) {
-        setPendingPOs(
-          poRes.filter((o: any) => !['completed', 'received'].includes(String(o.status || '').toLowerCase()))
-        );
+      const grnList = Array.isArray(res) ? res : [];
+      const supList = Array.isArray(supRes) ? supRes : [];
+      const openPos = Array.isArray(poRes)
+        ? poRes.filter(
+            (o: any) => !['completed', 'received'].includes(String(o.status || '').toLowerCase())
+          )
+        : [];
+
+      setGrns(grnList);
+      setSuppliers(supList);
+      setPendingPOs(openPos);
+
+      if (queryPoId) {
+        const matchPo = openPos.find((o: any) => String(o.id) === String(queryPoId));
+        if (matchPo) {
+          setIsModalOpen(true);
+          applySelectedPO(String(matchPo.id), openPos, supList);
+        }
       }
-      if (Array.isArray(supRes)) setSuppliers(supRes);
     } catch (error) {
       console.error('Failed to fetch GRNs:', error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [queryPoId, applySelectedPO]);
 
   useEffect(() => {
     fetchGrns();
   }, [fetchGrns]);
-
-  const handleSelectPO = (poIdStr: string) => {
-    setSelectedPoId(poIdStr);
-    const po = pendingPOs.find((p) => String(p.id) === poIdStr);
-    if (!po) {
-      setDockLines([]);
-      setSelectedSupplierId('');
-      return;
-    }
-
-    if (po.supplierId) {
-      setSelectedSupplierId(String(po.supplierId));
-    } else if (suppliers[0]) {
-      setSelectedSupplierId(String(suppliers[0].id));
-    }
-
-    const lines: DockLineDraft[] = (po.items || []).map((line: any) => {
-      const ordered = Number(line.orderedQuantity || 0);
-      const rem = Math.max(0, Number(line.outstandingQuantity ?? ordered));
-      return {
-        purchaseOrderItemId: Number(line.id),
-        medicineId: Number(line.medicineId),
-        medicineName: String(line.medicineName || `Medicine #${line.medicineId}`),
-        orderedQuantity: ordered,
-        remainingBalance: rem,
-        receivedQuantity: rem,
-        rejectedQuantity: 0,
-        unitCost: Number(line.unitCost || 0),
-        batchNumber: '',
-        expiryDate: '',
-      };
-    });
-    setDockLines(lines);
-  };
 
   const activeSupplierObj = suppliers.find((s) => String(s.id) === selectedSupplierId);
 
@@ -411,7 +430,7 @@ export default function GoodsInwardPage() {
                   <select
                     required
                     value={selectedPoId}
-                    onChange={(e) => handleSelectPO(e.target.value)}
+                    onChange={(e) => applySelectedPO(e.target.value, pendingPOs, suppliers)}
                     className="w-full px-3 py-2.5 border border-gray-200 rounded-xl font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-[#0554F4]"
                   >
                     <option value="">-- Choose PO --</option>
@@ -617,5 +636,19 @@ export default function GoodsInwardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function GoodsInwardPage(): JSX.Element {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
+          <Loader2 className="w-8 h-8 animate-spin text-[#0554F4]" />
+        </div>
+      }
+    >
+      <GoodsInwardContent />
+    </Suspense>
   );
 }
