@@ -2,6 +2,7 @@
 
 import { useEffect, useState, JSX } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://smartcare-flame-seven.vercel.app';
 
@@ -27,6 +28,7 @@ interface Prescription {
 }
 
 export default function PrescriptionsPage(): JSX.Element {
+  const router = useRouter();
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('all');
@@ -36,31 +38,33 @@ export default function PrescriptionsPage(): JSX.Element {
   const fetchPrescriptions = async () => {
     try {
       setLoading(true);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('smartcare_token') || localStorage.getItem('token')
+          : null;
       const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
       const user = userStr ? JSON.parse(userStr) : {};
-      const tenantId = user.tenantId || '1';
-      const branchId = user.branchId || '1';
+      const tenantId = user.tenantId || user.tenant_id;
+      const branchId = user.branchId || user.branch_id;
 
-      const response = await fetch(`${API_URL}/api/prescriptions`, {
-        headers: { 
-          'Authorization': `Bearer ${token}`,
-          'x-tenant-id': String(tenantId),
-          'x-branch-id': String(branchId)
-        },
-      });
-      
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+      };
+      if (tenantId) headers['x-tenant-id'] = String(tenantId);
+      if (branchId) headers['x-branch-id'] = String(branchId);
+
+      const response = await fetch(`${API_URL}/api/prescriptions`, { headers });
+
       if (!response.ok) {
         throw new Error('Failed to fetch prescriptions.');
       }
-      
+
       const data = await response.json();
       const actualList = Array.isArray(data) ? data : data.data || data.prescriptions || [];
       setPrescriptions(actualList);
-      
     } catch (error) {
       console.error('Prescriptions fetch failed:', error);
-      setPrescriptions([]); // Secure fallback: Do not load mock data
+      setPrescriptions([]);
     } finally {
       setLoading(false);
     }
@@ -70,20 +74,30 @@ export default function PrescriptionsPage(): JSX.Element {
     fetchPrescriptions();
   }, []);
 
-  const handleDispense = async (id: number) => {
+  const handleSendToPos = (id: number) => {
+    setSelectedRx(null);
+    router.push(`/dashboard/pos?rxId=${id}`);
+  };
+
+  const handleDispenseOnly = async (id: number) => {
     try {
       setProcessingId(id);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('smartcare_token') || localStorage.getItem('token') : null;
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('smartcare_token') || localStorage.getItem('token')
+          : null;
       const userStr = typeof window !== 'undefined' ? localStorage.getItem('smartcare_user') : null;
       const user = userStr ? JSON.parse(userStr) : {};
-      const tenantId = user.tenantId || '1';
+      const tenantId = user.tenantId || user.tenant_id;
+
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+      };
+      if (tenantId) headers['x-tenant-id'] = String(tenantId);
 
       const response = await fetch(`${API_URL}/api/prescriptions/${id}/dispense`, {
         method: 'POST',
-        headers: { 
-          'Authorization': `Bearer ${token}`,
-          'x-tenant-id': String(tenantId) 
-        },
+        headers,
       });
 
       if (!response.ok) throw new Error('Failed to update prescription status');
@@ -91,9 +105,8 @@ export default function PrescriptionsPage(): JSX.Element {
       await fetchPrescriptions();
       setSelectedRx(null);
     } catch (error) {
-      console.warn('Dispense API failed, updating optimistic UI');
-      setPrescriptions(prescriptions.map(r => r.id === id ? { ...r, status: 'DISPENSED' } : r));
-      setSelectedRx(null);
+      console.error('Dispense API failed:', error);
+      alert('Could not mark prescription as dispensed. Please try again.');
     } finally {
       setProcessingId(null);
     }
@@ -101,7 +114,7 @@ export default function PrescriptionsPage(): JSX.Element {
 
   const safePrescriptions = Array.isArray(prescriptions) ? prescriptions : [];
 
-  const filteredPrescriptions = safePrescriptions.filter(rx => {
+  const filteredPrescriptions = safePrescriptions.filter((rx) => {
     const st = (rx.status || '').toUpperCase();
     if (activeTab === 'pending') return st === 'PENDING_VERIFICATION' || st === 'PENDING';
     if (activeTab === 'verified') return st === 'VERIFIED';
@@ -111,14 +124,17 @@ export default function PrescriptionsPage(): JSX.Element {
 
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6 sm:space-y-8 bg-gray-50 min-h-screen">
-      
       {/* Header Section */}
       <div className="bg-white p-6 sm:p-8 lg:p-10 rounded-3xl shadow-sm border border-gray-100 w-full flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Prescription Management</h1>
-          <p className="text-sm sm:text-base text-gray-500 mt-1.5">Verify, review, and dispense clinical prescriptions with refill and quantity controls.</p>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
+            Prescription Management
+          </h1>
+          <p className="text-sm sm:text-base text-gray-500 mt-1.5">
+            Verify, review, and send active clinical prescriptions directly to the POS terminal for payment and dispensing.
+          </p>
         </div>
-        <Link 
+        <Link
           href="/dashboard/prescriptions/new"
           className="w-full md:w-auto px-6 py-3.5 bg-[#366498] hover:bg-[#23456b] text-white text-sm sm:text-base font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 flex-shrink-0"
         >
@@ -133,8 +149,8 @@ export default function PrescriptionsPage(): JSX.Element {
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`px-6 py-2.5 rounded-full text-sm font-bold capitalize whitespace-nowrap transition-all shadow-sm ${
-              activeTab === tab 
-                ? 'bg-[#366498] text-white shadow-md' 
+              activeTab === tab
+                ? 'bg-[#366498] text-white shadow-md'
                 : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-200'
             }`}
           >
@@ -146,62 +162,101 @@ export default function PrescriptionsPage(): JSX.Element {
       {/* Prescriptions Table Container */}
       <div className="bg-white rounded-3xl shadow-sm border border-gray-100 w-full overflow-hidden">
         {loading ? (
-          <div className="p-16 text-center text-gray-400 font-bold animate-pulse">Loading prescription records...</div>
+          <div className="p-16 text-center text-gray-400 font-bold animate-pulse">
+            Loading prescription records...
+          </div>
         ) : filteredPrescriptions.length === 0 ? (
           <div className="p-12 sm:p-20 text-center flex flex-col items-center justify-center">
             <span className="text-5xl opacity-50 mb-4">📋</span>
             <h3 className="text-xl font-bold text-gray-900">No prescriptions found</h3>
-            <p className="text-sm text-gray-500 mt-2">There are no authentic records matching this filter for your branch.</p>
+            <p className="text-sm text-gray-500 mt-2">
+              There are no authentic records matching this filter for your branch.
+            </p>
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[850px]">
+            <table className="w-full text-left border-collapse min-w-[900px]">
               <thead>
                 <tr className="bg-gray-50/80 border-b border-gray-100">
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Date & Time</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Patient Name</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Prescriber</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Facility</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Date &amp; Time
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Patient Name
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Prescriber
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Facility
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
                 {filteredPrescriptions.map((rx) => {
                   const date = rx.createdAt || rx.created_at;
-                  const patientName = rx.patientName || rx.patient_name || `Patient #${rx.patientId || rx.patient_id || 'Unknown'}`;
+                  const patientName =
+                    rx.patientName ||
+                    rx.patient_name ||
+                    `Patient #${rx.patientId || rx.patient_id || 'Unknown'}`;
                   const prescriber = rx.prescriberName || rx.prescriber_name || 'System / Unassigned';
-                  
-                  let badgeClass = "bg-yellow-50 text-yellow-800 border border-yellow-200";
-                  if (rx.status === 'DISPRESENSED' || rx.status === 'DISPENSED') badgeClass = "bg-emerald-50 text-emerald-700 border border-emerald-200";
-                  if (rx.status === 'VERIFIED') badgeClass = "bg-blue-50 text-blue-700 border border-blue-200";
+                  const upperStatus = (rx.status || 'PENDING').toUpperCase();
+                  const isDispensed = upperStatus === 'DISPENSED';
+
+                  let badgeClass = 'bg-yellow-50 text-yellow-800 border border-yellow-200';
+                  if (isDispensed) {
+                    badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                  } else if (upperStatus === 'VERIFIED') {
+                    badgeClass = 'bg-blue-50 text-blue-700 border border-blue-200';
+                  }
 
                   return (
                     <tr key={rx.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4 text-gray-600 font-medium">
-                        {date ? new Date(date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Unknown Date'}
+                      <td className="px-6 py-4 text-gray-600 font-medium whitespace-nowrap">
+                        {date
+                          ? new Date(date).toLocaleString([], {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })
+                          : 'Unknown Date'}
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-bold text-gray-900">{patientName}</p>
-                        <p className="text-xs text-gray-400 font-mono">ID: {rx.patientId || rx.patient_id || 'N/A'}</p>
+                        <p className="text-xs text-gray-400 font-mono">
+                          ID: {rx.patientId || rx.patient_id || 'N/A'}
+                        </p>
                       </td>
-                      <td className="px-6 py-4 font-semibold text-gray-800">
-                        {prescriber}
-                      </td>
-                      <td className="px-6 py-4 text-gray-600">
-                        {rx.facility || 'Internal Clinic'}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-3 py-1 text-xs font-bold rounded-full ${badgeClass}`}>
-                          {rx.status ? rx.status.replace(/_/g, ' ') : 'PENDING'}
+                      <td className="px-6 py-4 font-semibold text-gray-800">{prescriber}</td>
+                      <td className="px-6 py-4 text-gray-600">{rx.facility || 'Internal Clinic'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-3 py-1 text-xs font-bold rounded-full ${badgeClass}`}
+                        >
+                          {upperStatus.replace(/_/g, ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right">
-                        <button 
+                      <td className="px-6 py-4 text-right whitespace-nowrap space-x-2">
+                        {!isDispensed && (
+                          <button
+                            type="button"
+                            onClick={() => handleSendToPos(rx.id)}
+                            className="px-4 py-2 bg-[#62C02A] hover:bg-[#57ad25] text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                          >
+                            Pay at POS &rarr;
+                          </button>
+                        )}
+                        <button
+                          type="button"
                           onClick={() => setSelectedRx(rx)}
                           className="px-4 py-2 bg-white text-[#366498] hover:bg-[#366498] hover:text-white border border-[#366498]/30 rounded-xl text-xs font-bold transition-all shadow-sm"
                         >
-                          Review & Dispense
+                          {isDispensed ? 'View Details' : 'Review'}
                         </button>
                       </td>
                     </tr>
@@ -219,41 +274,65 @@ export default function PrescriptionsPage(): JSX.Element {
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden p-6 sm:p-8 space-y-6">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#366498]">Clinical Verification</span>
-                <h3 className="text-xl font-black text-gray-900 mt-0.5">Prescription #{selectedRx.id}</h3>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#366498]">
+                  Clinical Verification
+                </span>
+                <h3 className="text-xl font-black text-gray-900 mt-0.5">
+                  Prescription #{selectedRx.id}
+                </h3>
               </div>
-              <button onClick={() => setSelectedRx(null)} className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 font-bold">✕</button>
+              <button
+                onClick={() => setSelectedRx(null)}
+                className="text-gray-400 hover:text-gray-700 p-2 rounded-full hover:bg-gray-100 font-bold"
+              >
+                ✕
+              </button>
             </div>
 
             <div className="space-y-6 max-h-[60vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100 text-sm">
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Patient Name</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.patientName || selectedRx.patient_name || 'Unknown Patient'}</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {selectedRx.patientName || selectedRx.patient_name || 'Unknown Patient'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Prescribing Doctor</p>
-                  <p className="font-bold text-gray-900 mt-0.5">{selectedRx.prescriberName || selectedRx.prescriber_name || 'System Default'}</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {selectedRx.prescriberName || selectedRx.prescriber_name || 'System Default'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Health Facility</p>
-                  <p className="font-medium text-gray-800 mt-0.5">{selectedRx.facility || 'Internal Clinic'}</p>
+                  <p className="font-medium text-gray-800 mt-0.5">
+                    {selectedRx.facility || 'Internal Clinic'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 uppercase">Current Status</p>
-                  <p className="font-bold text-[#366498] mt-0.5">{selectedRx.status.replace(/_/g, ' ')}</p>
+                  <p className="font-bold text-[#366498] mt-0.5">
+                    {(selectedRx.status || 'PENDING').replace(/_/g, ' ')}
+                  </p>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-sm font-bold text-gray-900 mb-3">Prescribed Medications & Quantity Controls</h4>
+                <h4 className="text-sm font-bold text-gray-900 mb-3">
+                  Prescribed Medications &amp; Quantity Controls
+                </h4>
                 <div className="space-y-3">
                   {selectedRx.items && selectedRx.items.length > 0 ? (
                     selectedRx.items.map((item, index) => (
-                      <div key={index} className="p-4 rounded-2xl border border-gray-200/80 bg-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div
+                        key={index}
+                        className="p-4 rounded-2xl border border-gray-200/80 bg-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
                         <div>
                           <p className="font-bold text-gray-900 text-base">{item.medicineName}</p>
-                          <p className="text-xs text-gray-500 mt-1 italic">Instructions: {item.directions}</p>
+                          <p className="text-xs text-gray-500 mt-1 italic">
+                            Instructions: {item.directions || 'As directed'}
+                          </p>
                         </div>
                         <span className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-bold self-start sm:self-center border border-blue-200">
                           Qty: {item.prescribedQuantity}
@@ -269,21 +348,32 @@ export default function PrescriptionsPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
-              <button 
+            <div className="pt-4 border-t border-gray-100 flex flex-wrap justify-end gap-3">
+              <button
+                type="button"
                 onClick={() => setSelectedRx(null)}
-                className="px-6 py-3 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
+                className="px-5 py-3 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
               >
                 Close
               </button>
-              {selectedRx.status !== 'DISPENSED' && (
-                <button 
-                  onClick={() => handleDispense(selectedRx.id)}
-                  disabled={processingId === selectedRx.id}
-                  className="px-6 py-3 bg-[#62C02A] hover:bg-[#57ad25] text-white text-sm font-bold rounded-xl shadow-md transition-all disabled:opacity-50"
-                >
-                  {processingId === selectedRx.id ? 'Processing...' : '✓ Authorize & Dispense'}
-                </button>
+              {(selectedRx.status || '').toUpperCase() !== 'DISPENSED' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleDispenseOnly(selectedRx.id)}
+                    disabled={processingId === selectedRx.id}
+                    className="px-5 py-3 bg-white hover:bg-gray-50 text-[#366498] border border-[#366498]/30 text-sm font-bold rounded-xl transition-all disabled:opacity-50"
+                  >
+                    {processingId === selectedRx.id ? 'Processing...' : 'Mark Dispensed Only'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSendToPos(selectedRx.id)}
+                    className="px-6 py-3 bg-[#62C02A] hover:bg-[#57ad25] text-white text-sm font-bold rounded-xl shadow-md transition-all"
+                  >
+                    Send to POS &amp; Pay &rarr;
+                  </button>
+                </>
               )}
             </div>
           </div>

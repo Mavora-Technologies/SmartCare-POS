@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, JSX } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense, JSX } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Search,
   ShoppingCart,
@@ -98,7 +99,11 @@ interface ReceiptData {
   branchName: string;
 }
 
-export default function POSPage(): JSX.Element {
+function POSContent(): JSX.Element {
+  const searchParams = useSearchParams();
+  const autoLoadRxId = searchParams?.get('rxId');
+  const hasAutoLoadedRx = useRef(false);
+
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [activePrescriptions, setActivePrescriptions] = useState<ActivePrescription[]>([]);
@@ -159,6 +164,70 @@ export default function POSPage(): JSX.Element {
     loadPosData();
   }, [loadPosData]);
 
+  const loadPrescriptionToCart = useCallback((rx: ActivePrescription) => {
+    if (!rx.items || rx.items.length === 0) {
+      alert('This prescription has no medicine items attached.');
+      return;
+    }
+
+    const nextCart: CartItem[] = [];
+    const warnings: string[] = [];
+
+    for (const item of rx.items) {
+      if (!item.fefoBatchId || item.availableStock <= 0) {
+        warnings.push(`${item.medicineName} is currently out of stock.`);
+        continue;
+      }
+      if (item.unitPrice <= 0) {
+        warnings.push(`${item.medicineName} has no active selling price.`);
+        continue;
+      }
+
+      const qtyToDispense = Math.min(item.prescribedQuantity, item.availableStock);
+      if (qtyToDispense < item.prescribedQuantity) {
+        warnings.push(
+          `${item.medicineName}: prescribed ${item.prescribedQuantity}, only ${item.availableStock} in stock.`
+        );
+      }
+
+      nextCart.push({
+        batchId: item.fefoBatchId,
+        medicineId: item.medicineId,
+        medicineName: item.medicineName,
+        batchNumber: item.fefoBatchNumber || `BATCH-${item.fefoBatchId}`,
+        quantity: qtyToDispense,
+        unitPrice: item.unitPrice,
+        subtotal: qtyToDispense * item.unitPrice,
+        imageUrl: `/${item.medicineName.replace(/\s+/g, '')}.jpg`,
+      });
+    }
+
+    if (nextCart.length === 0) {
+      alert(`Cannot load prescription:\n${warnings.join('\n')}`);
+      return;
+    }
+
+    if (warnings.length > 0) {
+      alert(`Loaded available items with notes:\n${warnings.join('\n')}`);
+    }
+
+    setIsRefundMode(false);
+    setCart(nextCart);
+    setLinkedPrescription(rx);
+    setCustomerName(rx.patientName || '');
+    setLeftTab('CATALOG');
+  }, []);
+
+  // Auto-load prescription into POS cart when redirected via /dashboard/pos?rxId=...
+  useEffect(() => {
+    if (!autoLoadRxId || hasAutoLoadedRx.current || activePrescriptions.length === 0) return;
+    const match = activePrescriptions.find((rx) => String(rx.id) === String(autoLoadRxId));
+    if (match) {
+      hasAutoLoadedRx.current = true;
+      loadPrescriptionToCart(match);
+    }
+  }, [autoLoadRxId, activePrescriptions, loadPrescriptionToCart]);
+
   const getMedicineName = (batch: Batch, safeMedicines: Medicine[]) => {
     const med = safeMedicines.find((m) => m.id === batch.medicineId);
     return batch.medicineName || med?.medicineName || med?.name || 'Unnamed Product';
@@ -214,61 +283,6 @@ export default function POSPage(): JSX.Element {
         },
       ]);
     }
-  };
-
-  // Load an Active Prescription directly into the POS cart using FEFO batches
-  const loadPrescriptionToCart = (rx: ActivePrescription) => {
-    if (!rx.items || rx.items.length === 0) {
-      alert('This prescription has no medicine items attached.');
-      return;
-    }
-
-    const nextCart: CartItem[] = [];
-    const warnings: string[] = [];
-
-    for (const item of rx.items) {
-      if (!item.fefoBatchId || item.availableStock <= 0) {
-        warnings.push(`${item.medicineName} is currently out of stock.`);
-        continue;
-      }
-      if (item.unitPrice <= 0) {
-        warnings.push(`${item.medicineName} has no active selling price.`);
-        continue;
-      }
-
-      const qtyToDispense = Math.min(item.prescribedQuantity, item.availableStock);
-      if (qtyToDispense < item.prescribedQuantity) {
-        warnings.push(
-          `${item.medicineName}: prescribed ${item.prescribedQuantity}, only ${item.availableStock} in stock.`
-        );
-      }
-
-      nextCart.push({
-        batchId: item.fefoBatchId,
-        medicineId: item.medicineId,
-        medicineName: item.medicineName,
-        batchNumber: item.fefoBatchNumber || `BATCH-${item.fefoBatchId}`,
-        quantity: qtyToDispense,
-        unitPrice: item.unitPrice,
-        subtotal: qtyToDispense * item.unitPrice,
-        imageUrl: `/${item.medicineName.replace(/\s+/g, '')}.jpg`,
-      });
-    }
-
-    if (nextCart.length === 0) {
-      alert(`Cannot load prescription:\n${warnings.join('\n')}`);
-      return;
-    }
-
-    if (warnings.length > 0) {
-      alert(`Loaded available items with notes:\n${warnings.join('\n')}`);
-    }
-
-    setIsRefundMode(false);
-    setCart(nextCart);
-    setLinkedPrescription(rx);
-    setCustomerName(rx.patientName || '');
-    setLeftTab('CATALOG');
   };
 
   const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -387,7 +401,6 @@ export default function POSPage(): JSX.Element {
       setAmountTendered('');
       setIsRefundMode(false);
 
-      // Refresh stock & active prescriptions queue immediately
       await loadPosData();
     } catch (error: any) {
       alert(error.message || 'Checkout failed. Server refused transaction.');
@@ -1032,5 +1045,19 @@ export default function POSPage(): JSX.Element {
         </div>
       )}
     </>
+  );
+}
+
+export default function POSPage(): JSX.Element {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50">
+          <Loader2 className="h-10 w-10 animate-spin text-[#366498]" />
+        </div>
+      }
+    >
+      <POSContent />
+    </Suspense>
   );
 }

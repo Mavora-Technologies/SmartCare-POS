@@ -36,140 +36,25 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
-    "/dashboard/payments/settlement/page": [
+    "/dashboard/pos/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/settlement/page.js"
+      "static/chunks/app/dashboard/pos/page.js"
     ],
-    "/dashboard/payments/mpesa/page": [
+    "/dashboard/prescriptions/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/mpesa/page.js"
+      "static/chunks/app/dashboard/prescriptions/page.js"
     ],
-    "/dashboard/payments/reconciliation/page": [
+    "/dashboard/prescriptions/new/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/reconciliation/page.js"
+      "static/chunks/app/dashboard/prescriptions/new/page.js"
     ],
-    "/dashboard/payments/refunds/page": [
+    "/dashboard/dispensing/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/refunds/page.js"
-    ],
-    "/dashboard/payments/z-report/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/z-report/page.js"
-    ],
-    "/dashboard/payments/expenses/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/expenses/page.js"
-    ],
-    "/dashboard/payments/etims/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/payments/etims/page.js"
-    ],
-    "/dashboard/insurance/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/insurance/page.js"
-    ],
-    "/dashboard/analytics/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/page.js"
-    ],
-    "/dashboard/analytics/sales/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/sales/page.js"
-    ],
-    "/dashboard/analytics/margins/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/margins/page.js"
-    ],
-    "/dashboard/analytics/inventory/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/inventory/page.js"
-    ],
-    "/dashboard/analytics/efficiency/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/efficiency/page.js"
-    ],
-    "/dashboard/analytics/custom/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/custom/page.js"
-    ],
-    "/dashboard/analytics/export/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/analytics/export/page.js"
-    ],
-    "/dashboard/ai/copilot/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/ai/copilot/page.js"
-    ],
-    "/dashboard/ai/forecasting/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/ai/forecasting/page.js"
-    ],
-    "/dashboard/ai/purchasing/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/ai/purchasing/page.js"
-    ],
-    "/dashboard/inventory/procurement/orders/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/inventory/procurement/orders/page.js"
-    ],
-    "/dashboard/ai/formulary/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/ai/formulary/page.js"
-    ],
-    "/dashboard/ai/automations/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/ai/automations/page.js"
-    ],
-    "/dashboard/staff/employees/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/employees/page.js"
-    ],
-    "/dashboard/staff/roles/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/roles/page.js"
-    ],
-    "/dashboard/staff/performance/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/performance/page.js"
-    ],
-    "/dashboard/staff/planner/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/planner/page.js"
-    ],
-    "/dashboard/staff/attendance/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/attendance/page.js"
-    ],
-    "/dashboard/staff/handovers/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/staff/handovers/page.js"
+      "static/chunks/app/dashboard/dispensing/page.js"
     ]
   }
 }
