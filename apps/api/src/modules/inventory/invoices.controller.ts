@@ -24,9 +24,11 @@ function resolveTenantContext(req: Request) {
     user?.tenantId ?? user?.tenant_id ?? req.headers['x-tenant-id'] ?? req.body?.tenantId ?? 0
   );
   const rawBranch = Number(
-    user?.branchId ?? user?.branch_id ?? req.headers['x-branch-id'] ?? 0
+    user?.branchId ?? user?.branch_id ?? req.headers['x-branch-id'] ?? req.body?.branchId ?? 0
   );
-  const rawUser = Number(user?.userId ?? user?.id ?? 0);
+  const rawUser = Number(
+    user?.userId ?? user?.id ?? req.body?.userId ?? 0
+  );
 
   return {
     tenantId: !isNaN(rawTenant) && rawTenant > 0 ? rawTenant : 0,
@@ -112,10 +114,16 @@ export async function createSupplierInvoice(req: Request, res: Response) {
     const numericTotal = Number(invoiceTotal);
     const numericSupplierId = Number(supplierId);
 
-    if (!numericSupplierId || isNaN(numericSupplierId) || !cleanInvoiceNumber || isNaN(numericTotal) || numericTotal <= 0) {
-      return res
-        .status(400)
-        .json({ error: 'Valid registered supplier, Vendor Invoice Number, and positive Total are required.' });
+    if (
+      !numericSupplierId ||
+      isNaN(numericSupplierId) ||
+      !cleanInvoiceNumber ||
+      isNaN(numericTotal) ||
+      numericTotal <= 0
+    ) {
+      return res.status(400).json({
+        error: 'Valid registered supplier, Vendor Invoice Number, and positive Total are required.',
+      });
     }
 
     let createdInvoice: any = null;
@@ -131,10 +139,11 @@ export async function createSupplierInvoice(req: Request, res: Response) {
         throw new Error('Selected supplier does not belong to this pharmacy tenant.');
       }
 
-      let resolvedPoId = purchaseOrderId && !isNaN(Number(purchaseOrderId)) ? Number(purchaseOrderId) : null;
+      let resolvedPoId =
+        purchaseOrderId && !isNaN(Number(purchaseOrderId)) ? Number(purchaseOrderId) : null;
       const resolvedGrnId = grnId && !isNaN(Number(grnId)) ? Number(grnId) : null;
 
-      if (!resolvedPoId && resolvedGrnId) {
+      if (resolvedGrnId) {
         try {
           const grnRowRes = await tx.execute(sql`
             SELECT purchase_order_id FROM goods_received_notes
@@ -142,11 +151,11 @@ export async function createSupplierInvoice(req: Request, res: Response) {
             LIMIT 1;
           `);
           const grnRow = (((grnRowRes as any).rows || grnRowRes || []) as any[])[0];
-          if (grnRow?.purchase_order_id) {
+          if (!resolvedPoId && grnRow?.purchase_order_id) {
             resolvedPoId = Number(grnRow.purchase_order_id);
           }
         } catch {
-          // Non-blocking
+          // Non-blocking if goods_received_notes is absent
         }
       }
 

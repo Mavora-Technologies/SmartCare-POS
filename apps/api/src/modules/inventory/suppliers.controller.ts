@@ -3,14 +3,23 @@ import { db } from '../../config/db';
 import * as schema from '../../db/schema';
 import { eq, desc } from 'drizzle-orm';
 
+function resolveSupplierTenantId(req: Request): number {
+  const user = (req as any).user || {};
+  const raw = Number(
+    user?.tenantId ?? user?.tenant_id ?? req.headers['x-tenant-id'] ?? req.body?.tenantId ?? 0
+  );
+  return !isNaN(raw) && raw > 0 ? raw : 0;
+}
+
 export async function getSuppliers(req: Request, res: Response) {
   try {
-    const tenantId = req.body.tenantId || (req as any).user?.tenantId;
+    const tenantId = resolveSupplierTenantId(req);
     if (!tenantId) {
       return res.status(401).json({ error: 'Unauthorized tenant context' });
     }
 
-    const tenantSuppliers = await db.select()
+    const tenantSuppliers = await db
+      .select()
       .from(schema.suppliers)
       .where(eq(schema.suppliers.tenantId, tenantId))
       .orderBy(desc(schema.suppliers.createdAt));
@@ -24,23 +33,26 @@ export async function getSuppliers(req: Request, res: Response) {
 
 export async function createSupplier(req: Request, res: Response) {
   try {
-    const tenantId = req.body.tenantId || (req as any).user?.tenantId;
+    const tenantId = resolveSupplierTenantId(req);
     if (!tenantId) {
       return res.status(401).json({ error: 'Unauthorized tenant context' });
     }
 
     const { companyName, contactPerson, phone, email, taxPin, paymentTerms } = req.body;
 
-    const newSupplier = await db.insert(schema.suppliers).values({
-      tenantId,
-      companyName,
-      contactPerson,
-      phone,
-      email,
-      taxPin,
-      paymentTerms: paymentTerms || 'Net 30',
-      isActive: true,
-    }).returning();
+    const newSupplier = await db
+      .insert(schema.suppliers)
+      .values({
+        tenantId,
+        companyName,
+        contactPerson,
+        phone,
+        email,
+        taxPin,
+        paymentTerms: paymentTerms || 'Net 30',
+        isActive: true,
+      })
+      .returning();
 
     return res.status(201).json(newSupplier[0]);
   } catch (error: any) {
