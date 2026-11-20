@@ -269,7 +269,6 @@ router.post('/requests/:id/convert-to-po', requireEnterpriseContext, async (req:
         });
       }
 
-      // Mark originating Purchase Request as converted
       await tx.execute(sql`
         UPDATE purchase_orders
         SET status = 'converted_to_po'
@@ -714,7 +713,6 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
     let createdGrn: any = null;
 
     await db.transaction(async (tx) => {
-      // 1. Lock the Purchase Order
       const poRes = await tx.execute(sql`
         SELECT * FROM purchase_orders WHERE id = ${purchaseOrderId} AND tenant_id = ${tenantId} FOR UPDATE;
       `);
@@ -726,11 +724,11 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
         po.branch_id ? Number(po.branch_id) : rawBranchId
       );
 
-      // 2. Resolve registered supplier from database (never hardcoded)
       const supplierId = requestedSupplierId || (po.supplier_id ? Number(po.supplier_id) : null);
       if (!supplierId) {
         throw new Error('Purchase Order has no linked supplier; select a registered supplier.');
       }
+
       const supRes = await tx.execute(sql`
         SELECT
           id,
@@ -749,7 +747,6 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
         throw new Error('Selected supplier is not registered under your pharmacy tenant.');
       }
 
-      // 3. Load PO items
       const poItemsRes = await tx.execute(sql`
         SELECT
           poi.*,
@@ -811,7 +808,6 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
         totalRemainingPoOutstanding += nextOutstanding;
         acceptedValuation = Number((acceptedValuation + lineAcceptedVal).toFixed(2));
 
-        // Update PO line item cumulative quantities
         await tx.execute(sql`
           UPDATE purchase_order_items
           SET
@@ -820,15 +816,16 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
           WHERE id = ${poiId};
         `);
 
-        // Credit inventory ONLY for accepted/received quantities (> 0)
+        const validExpiry =
+          match.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(match.expiryDate))
+            ? String(match.expiryDate)
+            : null;
+
         if (receivedNow > 0) {
           const batchNumber =
             String(match.batchNumber || '').trim() ||
             `BATCH-${grnNumber.slice(-6)}-${medId}`;
-          const expiryDateStr =
-            match.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(match.expiryDate))
-              ? String(match.expiryDate)
-              : new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+          const batchExpiry = validExpiry || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
 
           const [createdBatch] = await tx
             .insert(schema.medicineBatches)
@@ -838,14 +835,13 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
               medicineId: medId,
               batchNumber,
               supplierId,
-              expiryDate: expiryDateStr,
+              expiryDate: batchExpiry,
               initialQuantity: receivedNow,
               currentQuantity: receivedNow,
               isQuarantined: false,
             })
             .returning();
 
-          // Upsert inventory_balances for this tenant, branch & medicine
           const balCheck = await tx.execute(sql`
             SELECT id FROM inventory_balances
             WHERE tenant_id = ${tenantId} AND branch_id = ${branchId} AND medicine_id = ${medId}
@@ -870,17 +866,21 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
           }
 
           if (userId > 0) {
-            await tx.insert(schema.stockMovements).values({
-              tenantId,
-              branchId,
-              medicineId: medId,
-              batchId: createdBatch.id,
-              userId,
-              movementType: 'purchase_receipt',
-              quantity: receivedNow,
-              reference: grnNumber,
-              notes: `GRN ${grnNumber} from PO ${po.po_number} (${supplier.companyName})`,
-            });
+            try {
+              await tx.insert(schema.stockMovements).values({
+                tenantId,
+                branchId,
+                medicineId: medId,
+                batchId: createdBatch.id,
+                userId,
+                movementType: 'purchase_receipt',
+                quantity: receivedNow,
+                reference: grnNumber,
+                notes: `GRN ${grnNumber} from PO ${po.po_number} (${supplier.companyName})`,
+              });
+            } catch (smErr) {
+              console.warn('Stock movement insert note:', smErr);
+            }
           }
         }
 
@@ -889,10 +889,7 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
           medicineId: medId,
           medicineName: String(poi.medicineName),
           batchNumber: String(match.batchNumber || '').trim() || `BATCH-${grnNumber.slice(-6)}-${medId}`,
-          expiryDate:
-            match.expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(match.expiryDate))
-              ? String(match.expiryDate)
-              : null,
+          expiryDate: validExpiry,
           orderedQuantity: orderedQty,
           receivedQuantity: receivedNow,
           rejectedQuantity: rejectedNow,
@@ -902,7 +899,6 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
         });
       }
 
-      // Update Purchase Order status based on remaining outstanding balance
       const nextPoStatus = totalRemainingPoOutstanding === 0 ? 'completed' : 'partially_received';
       await tx.execute(sql`
         UPDATE purchase_orders
@@ -953,7 +949,7 @@ router.post('/grn/dock-verify', requireEnterpriseContext, async (req: Request, r
             ${gl.medicineId},
             ${gl.medicineName},
             ${gl.batchNumber},
-            ${gl.expiryDate}::date,
+            ${gl.expiryDate ? sql`${gl.expiryDate}::date` : sql`NULL`},
             ${gl.orderedQuantity},
             ${gl.receivedQuantity},
             ${gl.rejectedQuantity},
