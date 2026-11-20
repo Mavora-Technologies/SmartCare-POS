@@ -1384,6 +1384,9 @@ video {
 .gap-y-2 {
   row-gap: 0.5rem;
 }
+.gap-y-1 {
+  row-gap: 0.25rem;
+}
 .space-x-3 > :not([hidden]) ~ :not([hidden]) {
   --tw-space-x-reverse: 0;
   margin-right: calc(0.75rem * var(--tw-space-x-reverse));
@@ -3738,6 +3741,21 @@ body {
 .hover\:bg-\[\#2a507a\]:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(42 80 122 / var(--tw-bg-opacity, 1));
+}
+
+.hover\:bg-amber-600:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(217 119 6 / var(--tw-bg-opacity, 1));
+}
+
+.hover\:bg-rose-600:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(225 29 72 / var(--tw-bg-opacity, 1));
+}
+
+.hover\:bg-\[\#0554F4\]:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(5 84 244 / var(--tw-bg-opacity, 1));
 }
 
 .hover\:text-\[\#0554F4\]:hover {
