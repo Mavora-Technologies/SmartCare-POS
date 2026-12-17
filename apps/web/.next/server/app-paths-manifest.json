@@ -1,7 +1,9 @@
 {
-  "/dashboard/inventory/procurement/grn/page": "app/dashboard/inventory/procurement/grn/page.js",
   "/dashboard/dispensing/page": "app/dashboard/dispensing/page.js",
   "/dashboard/inventory/procurement/orders/page": "app/dashboard/inventory/procurement/orders/page.js",
+  "/dashboard/inventory/procurement/grn/page": "app/dashboard/inventory/procurement/grn/page.js",
+  "/dashboard/inventory/procurement/requests/page": "app/dashboard/inventory/procurement/requests/page.js",
+  "/dashboard/inventory/procurement/suppliers/page": "app/dashboard/inventory/procurement/suppliers/page.js",
   "/dashboard/inventory/procurement/invoices/page": "app/dashboard/inventory/procurement/invoices/page.js",
   "/dashboard/prescriptions/new/page": "app/dashboard/prescriptions/new/page.js"
 }

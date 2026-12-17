@@ -53,30 +53,34 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'smartcare-secure-jwt-production-secret-key';
 
-app.use(express.json());
+const corsOptions: cors.CorsOptions = {
+  origin: true,
+  credentials: false,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'x-tenant-id',
+    'x-branch-id',
+    'x-terminal-id',
+    'X-Requested-With',
+    'x-user-role',
+  ],
+  optionsSuccessStatus: 204,
+};
+
+// CORS & preflight must come first so OPTIONS never gets blocked before routes
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
   })
 );
 
-app.use(
-  cors({
-    origin: '*',
-    credentials: false,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-    allowedHeaders: [
-      'Content-Type',
-      'Authorization',
-      'x-tenant-id',
-      'x-branch-id',
-      'x-terminal-id',
-      'X-Requested-With',
-      'x-user-role',
-    ],
-  })
-);
+app.use(express.json());
 
 app.get('/', (req: Request, res: Response) => {
   res.status(200).json({ message: 'SmartCare POS Enterprise API is running securely' });
@@ -89,6 +93,10 @@ app.get('/api/health', (req: Request, res: Response) => {
 
 // Secure Enterprise Context Middleware: Extracts claims strictly from verified Bearer JWT tokens
 const requireEnterpriseContext = (req: Request, res: Response, next: NextFunction) => {
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
