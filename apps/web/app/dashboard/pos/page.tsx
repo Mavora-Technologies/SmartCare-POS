@@ -112,7 +112,9 @@ function POSContent(): JSX.Element {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [linkedPrescription, setLinkedPrescription] = useState<ActivePrescription | null>(null);
   const [customerName, setCustomerName] = useState<string>('');
-  const [saleChannel, setSaleChannel] = useState<'Over The Counter (OTC)' | 'Delivery'>('Over The Counter (OTC)');
+  const [saleChannel, setSaleChannel] = useState<'Over The Counter (OTC)' | 'Delivery'>(
+    'Over The Counter (OTC)'
+  );
 
   const [loading, setLoading] = useState<boolean>(true);
   const [processing, setProcessing] = useState<boolean>(false);
@@ -133,8 +135,8 @@ function POSContent(): JSX.Element {
   const loadPosData = useCallback(async () => {
     try {
       const [medsJson, bthsJson, rxJson] = await Promise.all([
-        apiClient('/api/medicines'),
-        apiClient('/api/inventory/batches'),
+        apiClient('/api/medicines').catch(() => []),
+        apiClient('/api/inventory/batches').catch(() => []),
         apiClient('/api/pos/active-prescriptions').catch(() => ({ prescriptions: [] })),
       ]);
 
@@ -218,7 +220,6 @@ function POSContent(): JSX.Element {
     setLeftTab('CATALOG');
   }, []);
 
-  // Auto-load prescription into POS cart when redirected via /dashboard/pos?rxId=...
   useEffect(() => {
     if (!autoLoadRxId || hasAutoLoadedRx.current || activePrescriptions.length === 0) return;
     const match = activePrescriptions.find((rx) => String(rx.id) === String(autoLoadRxId));
@@ -545,7 +546,9 @@ function POSContent(): JSX.Element {
                       <div
                         key={rx.id}
                         className={`bg-white p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
-                          isLoaded ? 'border-[#366498] ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'
+                          isLoaded
+                            ? 'border-[#366498] ring-2 ring-blue-100'
+                            : 'border-slate-200 hover:border-slate-300'
                         }`}
                       >
                         <div className="space-y-2">
@@ -622,6 +625,7 @@ function POSContent(): JSX.Element {
                   return (
                     <button
                       key={batch.id}
+                      type="button"
                       onClick={() => addToCart(batch)}
                       disabled={isOutOfStock && !isRefundMode}
                       className={`group flex flex-col text-left rounded-2xl border transition-all bg-white overflow-hidden ${
@@ -695,7 +699,9 @@ function POSContent(): JSX.Element {
             }`}
           >
             <h2 className="font-bold text-base flex items-center gap-2">
-              <ShoppingCart className={`h-4 w-4 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`} />
+              <ShoppingCart
+                className={`h-4 w-4 ${isRefundMode ? 'text-red-400' : 'text-emerald-400'}`}
+              />
               {isRefundMode ? 'Refund Order' : 'Current Order'}
             </h2>
             <span className="bg-white/10 px-3 py-1 rounded-lg text-xs font-bold tracking-wider">
@@ -703,7 +709,6 @@ function POSContent(): JSX.Element {
             </span>
           </div>
 
-          {/* Patient / Customer Name & Linked Prescription Strip */}
           <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-2 shrink-0">
             <div className="relative">
               <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -752,6 +757,7 @@ function POSContent(): JSX.Element {
                       <p className="text-[10px] font-mono text-slate-400">Batch: {item.batchNumber}</p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => removeFromCart(item.batchId)}
                       className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-xl transition-colors shrink-0"
                     >
@@ -759,18 +765,26 @@ function POSContent(): JSX.Element {
                     </button>
                   </div>
                   <div className="flex justify-between items-center mt-auto border-t border-slate-50 pt-2">
-                    <span className={`font-extrabold text-sm ${isRefundMode ? 'text-red-600' : 'text-slate-900'}`}>
+                    <span
+                      className={`font-extrabold text-sm ${
+                        isRefundMode ? 'text-red-600' : 'text-slate-900'
+                      }`}
+                    >
                       {isRefundMode ? '-' : ''}KES {item.subtotal.toLocaleString('en-US')}
                     </span>
                     <div className="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1 border border-slate-100">
                       <button
+                        type="button"
                         onClick={() => updateQuantity(item.batchId, -1)}
                         className="h-7 w-7 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
-                      <span className="text-xs font-bold w-6 text-center text-slate-900">{item.quantity}</span>
+                      <span className="text-xs font-bold w-6 text-center text-slate-900">
+                        {item.quantity}
+                      </span>
                       <button
+                        type="button"
                         onClick={() => updateQuantity(item.batchId, 1)}
                         className="h-7 w-7 flex items-center justify-center bg-white shadow-sm rounded-lg text-slate-600 hover:bg-slate-100 active:scale-95"
                       >
@@ -783,264 +797,213 @@ function POSContent(): JSX.Element {
             )}
           </div>
 
-          <div className="p-3 sm:p-4 bg-white border-t border-slate-200 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] z-10">
-            {/* Service Channel Selector */}
-            {!isRefundMode && (
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                <button
-                  type="button"
-                  onClick={() => setSaleChannel('Over The Counter (OTC)')}
-                  className={`py-1.5 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
-                    saleChannel === 'Over The Counter (OTC)'
-                      ? 'border-[#366498] bg-[#366498]/10 text-[#366498]'
-                      : 'border-slate-200 text-slate-500 hover:bg-slate-50'
-                  }`}
-                >
-                  <Store className="w-3.5 h-3.5" /> Over The Counter
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSaleChannel('Delivery')}
-                  className={`py-1.5 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
-                    saleChannel === 'Delivery'
-                      ? 'border-[#366498] bg-[#366498]/10 text-[#366498]'
-                      : 'border-slate-200 text-slate-500 hover:bg-slate-50'
-                  }`}
-                >
-                  <Truck className="w-3.5 h-3.5" /> Delivery
-                </button>
-              </div>
-            )}
+          <div className="p-3 sm:p-4 bg-white border-t border-slate-200 space-y-3 shrink-0">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSaleChannel('Over The Counter (OTC)')}
+                className={`py-2 px-2.5 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all ${
+                  saleChannel === 'Over The Counter (OTC)'
+                    ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5" /> Over The Counter
+              </button>
+              <button
+                type="button"
+                onClick={() => setSaleChannel('Delivery')}
+                className={`py-2 px-2.5 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all ${
+                  saleChannel === 'Delivery'
+                    ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Truck className="w-3.5 h-3.5" /> Delivery
+              </button>
+            </div>
 
-            {!isRefundMode && (
-              <div className="mb-3">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
-                  Payment Method
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Cash', 'M-Pesa', 'Card'] as const).map((method) => (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Payment Method
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {(['Cash', 'M-Pesa', 'Card'] as const).map((method) => {
+                  const active = paymentMethod === method;
+                  return (
                     <button
                       key={method}
+                      type="button"
                       onClick={() => setPaymentMethod(method)}
-                      className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-xl border-2 transition-all ${
-                        paymentMethod === method
-                          ? 'border-[#366498] bg-[#366498]/10 text-[#366498]'
-                          : 'border-slate-100 text-slate-500 hover:bg-slate-50'
+                      className={`py-2 px-2 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all ${
+                        active
+                          ? 'bg-[#366498]/10 text-[#366498] border-[#366498] ring-1 ring-[#366498]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      {method === 'Cash' ? (
-                        <Banknote className="h-4 w-4 mb-1" />
-                      ) : method === 'M-Pesa' ? (
-                        <Smartphone className="h-4 w-4 mb-1" />
-                      ) : (
-                        <CreditCard className="h-4 w-4 mb-1" />
-                      )}
-                      <span className="text-[11px] font-bold">{method}</span>
+                      {method === 'Cash' && <Banknote className="w-3.5 h-3.5" />}
+                      {method === 'M-Pesa' && <Smartphone className="w-3.5 h-3.5" />}
+                      {method === 'Card' && <CreditCard className="w-3.5 h-3.5" />}
+                      {method}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {paymentMethod === 'Cash' && !isRefundMode && (
+              <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                <span className="text-[11px] font-bold uppercase text-slate-500">Tendered</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={amountTendered}
+                  onChange={(e) => setAmountTendered(e.target.value)}
+                  placeholder="0.00"
+                  className="w-32 text-right font-mono font-bold text-sm bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-900 outline-none focus:ring-2 focus:ring-[#366498]"
+                />
               </div>
             )}
 
-            {!isRefundMode && paymentMethod === 'Cash' && (
-              <div className="flex gap-2 mb-3">
-                <div className="flex-1 relative">
-                  <span className="absolute left-3 top-1.5 text-[9px] font-bold text-slate-400 uppercase">
-                    Tendered
-                  </span>
-                  <input
-                    type="number"
-                    value={amountTendered}
-                    onChange={(e) => setAmountTendered(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full pl-16 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:ring-1 focus:ring-[#366498] outline-none"
-                  />
-                </div>
-                {tendered > cartTotal && (
-                  <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-1 px-3 flex flex-col justify-center text-right">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase">Change Due</span>
-                    <span className="text-sm font-black text-[#62C02A]">
-                      KES {changeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-1 mb-3 text-xs lg:text-sm">
-              <div className="flex justify-between text-slate-500 font-medium">
+            <div className="space-y-1 text-xs border-t border-slate-100 pt-2">
+              <div className="flex justify-between text-slate-500">
                 <span>Taxable Base Net</span>
-                <span>KES {taxableBaseNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <span className="font-mono">
+                  KES {Math.abs(taxableBaseNet).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
               </div>
-              <div className="flex justify-between text-slate-500 font-medium">
+              <div className="flex justify-between text-slate-500">
                 <span>KRA VAT (16%)</span>
-                <span>KES {cartTax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <span className="font-mono">
+                  KES {Math.abs(cartTax).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
               </div>
-              <div className="flex justify-between text-lg lg:text-xl font-black text-slate-900 pt-2 border-t border-slate-200 mt-2">
+              {paymentMethod === 'Cash' && !isRefundMode && changeDue > 0 && (
+                <div className="flex justify-between text-emerald-700 font-bold">
+                  <span>Change Due</span>
+                  <span className="font-mono">KES {changeDue.toLocaleString('en-KE')}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-center pt-1 text-base font-black text-slate-900">
                 <span>Total Paid</span>
-                <span className={isRefundMode ? 'text-red-600' : 'text-[#62C02A]'}>
-                  KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                <span className={`font-mono ${isRefundMode ? 'text-red-600' : 'text-emerald-600'}`}>
+                  {isRefundMode ? '-' : ''}KES {Math.abs(cartTotal).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={handleCheckout}
               disabled={cart.length === 0 || processing || isCashShort}
-              className={`w-full py-3 lg:py-3.5 text-white text-sm font-bold rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${
-                isRefundMode ? 'bg-red-500 hover:bg-red-600' : 'bg-[#62C02A] hover:bg-[#57ad25]'
+              className={`w-full py-3 rounded-xl font-bold text-sm text-white shadow-md transition-all flex items-center justify-center gap-2 ${
+                cart.length === 0 || processing || isCashShort
+                  ? 'bg-slate-300 cursor-not-allowed'
+                  : isRefundMode
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-[#1b2a4a] hover:bg-[#131e36]'
               }`}
             >
-              {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {processing
-                ? 'Processing...'
-                : isRefundMode
-                  ? 'Process Refund'
-                  : linkedPrescription
-                    ? `Dispense RX #${linkedPrescription.id} & Pay`
-                    : 'Complete Checkout'}
+              {processing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Processing...
+                </>
+              ) : isRefundMode ? (
+                'Process Refund'
+              ) : (
+                'Complete Checkout'
+              )}
             </button>
           </div>
         </div>
       </div>
 
-      {/* DYNAMIC RECEIPT OVERLAY */}
+      {/* Receipt Modal / Printable View */}
       {receipt && (
-        <div className="fixed inset-0 z-[9999] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
-          <div className="bg-slate-100 border border-slate-300 rounded-3xl p-6 shadow-2xl w-full max-w-sm flex flex-col relative print:border-none print:shadow-none print:p-0 print:bg-white print:max-w-none print:w-auto">
-            <div className="flex justify-between items-center mb-6 print:hidden">
-              <div className="flex bg-slate-200 p-1 rounded-lg">
-                <button
-                  onClick={() => setPaperSize('80mm')}
-                  className={`text-[10px] font-bold px-3 py-1.5 rounded-md transition-colors ${
-                    paperSize === '80mm' ? 'bg-[#1b2a4a] text-white' : 'text-slate-500'
-                  }`}
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div
+            id="print-receipt-container"
+            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 text-slate-900"
+          >
+            <div className="flex items-start justify-between border-b border-slate-200 pb-3 print:hidden">
+              <div className="flex items-center gap-2 text-emerald-600 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>{receipt.isRefund ? 'Refund Processed' : 'Sale Completed'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={paperSize}
+                  onChange={(e) => setPaperSize(e.target.value as '80mm' | '58mm')}
+                  className="text-xs border border-slate-200 rounded-lg px-2 py-1"
                 >
-                  80mm Roll
+                  <option value="80mm">80mm</option>
+                  <option value="58mm">58mm</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                  title="Print Receipt"
+                >
+                  <Printer className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => setPaperSize('58mm')}
-                  className={`text-[10px] font-bold px-3 py-1.5 rounded-md transition-colors ${
-                    paperSize === '58mm' ? 'bg-[#1b2a4a] text-white' : 'text-slate-500'
-                  }`}
+                  type="button"
+                  onClick={() => setReceipt(null)}
+                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
+                  title="Close"
                 >
-                  58mm Roll
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <button
-                onClick={() => setReceipt(null)}
-                className="text-slate-400 hover:text-slate-700 bg-white rounded-full p-1.5 shadow-sm border border-slate-200"
-              >
-                <X className="h-5 w-5" />
-              </button>
             </div>
-            <div
-              id="print-receipt-container"
-              className="bg-white rounded-sm border border-slate-200 p-4 font-mono text-[11px] leading-tight text-black mx-auto overflow-hidden shadow-inner print:border-none print:shadow-none print:p-0"
-              style={{ width: paperSize }}
+
+            <div className="text-center space-y-0.5">
+              <h3 className="font-black text-base">{receipt.businessName}</h3>
+              <p className="text-xs text-slate-500">{receipt.branchName}</p>
+              <p className="text-xs font-mono text-slate-600">
+                Receipt: {receipt.receiptNumber} • {receipt.date} {receipt.time}
+              </p>
+              <p className="text-xs text-slate-600">
+                Customer: {receipt.customerName} • Cashier: {receipt.cashierName}
+              </p>
+            </div>
+
+            <div className="border-t border-b border-dashed border-slate-300 py-2.5 space-y-1.5 text-xs">
+              {receipt.items.map((item) => (
+                <div key={item.batchId} className="flex justify-between">
+                  <span className="pr-2">
+                    {item.quantity}x {item.medicineName}{' '}
+                    <span className="text-slate-400 font-mono">({item.batchNumber})</span>
+                  </span>
+                  <span className="font-mono font-semibold shrink-0">
+                    KES {item.subtotal.toLocaleString('en-KE')}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between text-slate-600">
+                <span>Method / Channel</span>
+                <span>
+                  {receipt.method} • {receipt.saleChannel}
+                </span>
+              </div>
+              <div className="flex justify-between font-black text-sm pt-1 border-t border-slate-200">
+                <span>Total</span>
+                <span className="font-mono">KES {receipt.total.toLocaleString('en-KE')}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setReceipt(null)}
+              className="w-full py-2.5 rounded-xl bg-[#1b2a4a] text-white text-xs font-bold print:hidden"
             >
-              <div className="text-center space-y-1 mb-4">
-                <h1 className="font-extrabold text-[13px] uppercase tracking-wide">{receipt.businessName}</h1>
-                <p className="font-bold text-[10px]">{receipt.branchName}</p>
-                <p className="font-bold text-[11px] mt-3">{receipt.receiptNumber}</p>
-                <p className="font-medium text-[10px]">
-                  {receipt.date} {receipt.time} &bull; {receipt.saleChannel}
-                </p>
-              </div>
-
-              <div className="flex justify-between font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
-                <div className="flex flex-col">
-                  <span>Patient / Customer:</span>
-                  {receipt.prescriptionId && <span>Prescription Ref:</span>}
-                  <span>Served by:</span>
-                </div>
-                <div className="flex flex-col text-right font-bold">
-                  <span>{receipt.customerName}</span>
-                  {receipt.prescriptionId && <span>RX #{receipt.prescriptionId}</span>}
-                  <span>{receipt.cashierName}</span>
-                </div>
-              </div>
-
-              {receipt.isRefund && (
-                <div className="text-center font-bold text-red-600 mb-2 uppercase tracking-widest text-[12px]">
-                  *** REFUND ***
-                </div>
-              )}
-
-              <div className="space-y-1.5 mb-3 border-b border-dashed border-black pb-3">
-                {receipt.items.map((item, index) => (
-                  <div key={index} className="flex justify-between items-start font-medium text-[10px]">
-                    <div className="pr-2">
-                      <p>
-                        {Math.abs(item.quantity)}x {item.medicineName}
-                      </p>
-                    </div>
-                    <div className="whitespace-nowrap text-right">
-                      {item.subtotal < 0 ? '-' : ''}
-                      {Math.abs(item.subtotal).toLocaleString('en-US')}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-2 mb-2">
-                <div className="flex justify-between">
-                  <span>Taxable Base Net:</span>
-                  <span>KES {receipt.taxableBase.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>KRA VAT (16%):</span>
-                  <span>KES {receipt.tax.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                </div>
-              </div>
-
-              <div className="flex justify-between font-extrabold text-[12px] pb-2 border-b border-dashed border-black mb-2 uppercase">
-                <span>TOTAL PAID:</span>
-                <span>KES {receipt.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-              </div>
-
-              <div className="space-y-1 font-medium text-[10px] border-b border-dashed border-black pb-3 mb-4">
-                <div className="flex justify-between">
-                  <span>Tender Type:</span> <span className="uppercase font-bold">{receipt.method}</span>
-                </div>
-                {receipt.method === 'Cash' && !receipt.isRefund && (
-                  <>
-                    <div className="flex justify-between">
-                      <span>Cash Tendered:</span>
-                      <span>
-                        KES {(receipt.amountTendered || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Change Returned:</span>
-                      <span>
-                        KES {(receipt.change || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="text-center font-medium text-[9px] mt-4 opacity-80 leading-relaxed">
-                Thank you for your visit. Please retain this receipt. For health and safety reasons, dispensed
-                medications cannot be returned.
-              </div>
-            </div>
-
-            <div className="flex gap-3 mt-6 print:hidden">
-              <button
-                onClick={() => window.print()}
-                className="flex-1 py-3 bg-[#1b2a4a] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-colors"
-              >
-                <Printer className="h-4 w-4" /> Print ({paperSize})
-              </button>
-              <button
-                onClick={() => setReceipt(null)}
-                className="flex-1 py-3 bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors"
-              >
-                Done
-              </button>
-            </div>
+              Done
+            </button>
           </div>
         </div>
       )}
@@ -1052,8 +1015,8 @@ export default function POSPage(): JSX.Element {
   return (
     <Suspense
       fallback={
-        <div className="h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50">
-          <Loader2 className="h-10 w-10 animate-spin text-[#366498]" />
+        <div className="h-[calc(100vh-4rem)] flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-[#366498]" />
         </div>
       }
     >
