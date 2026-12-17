@@ -69,9 +69,8 @@ const corsOptions: cors.CorsOptions = {
   optionsSuccessStatus: 204,
 };
 
-// CORS & preflight must come first so OPTIONS never gets blocked before routes
+// CORS middleware handles preflight OPTIONS without '*' path-to-regexp errors
 app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
 
 app.use(
   helmet({
