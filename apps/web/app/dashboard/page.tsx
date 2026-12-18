@@ -10,7 +10,6 @@ import {
   Pill,
   Package,
   ChevronDown,
-  Box,
   ShieldCheck,
   Users,
   Calendar,
@@ -41,20 +40,25 @@ interface AuditRow {
 
 interface DashboardData {
   totalSales: number;
+  previousTotalSales?: number | null;
   transactionCount: number;
+  previousTransactionCount?: number | null;
   vatAmount: number;
   averageTransaction: number;
   totalStockItems: number;
+  previousStockItems?: number | null;
   stockValuation: number;
   lowStockItems: number;
   expiringBatches: number;
   expiredBatches: number;
   enrolledPatients: number;
+  previousEnrolledPatients?: number | null;
   totalPrescriptions: number;
   activePrescriptions: number;
   inProgressPrescriptions: number;
   completedPrescriptions: number;
   activeTills: number;
+  previousActiveTills?: number | null;
   openDrawerAmount: number;
   pendingClaims: number;
   trendData: { label: string; sales: number; transactions: number }[];
@@ -67,20 +71,25 @@ interface DashboardData {
 
 const INITIAL_DATA: DashboardData = {
   totalSales: 0,
+  previousTotalSales: null,
   transactionCount: 0,
+  previousTransactionCount: null,
   vatAmount: 0,
   averageTransaction: 0,
   totalStockItems: 0,
+  previousStockItems: null,
   stockValuation: 0,
   lowStockItems: 0,
   expiringBatches: 0,
   expiredBatches: 0,
   enrolledPatients: 0,
+  previousEnrolledPatients: null,
   totalPrescriptions: 0,
   activePrescriptions: 0,
   inProgressPrescriptions: 0,
   completedPrescriptions: 0,
   activeTills: 0,
+  previousActiveTills: null,
   openDrawerAmount: 0,
   pendingClaims: 0,
   trendData: [],
@@ -106,6 +115,13 @@ const LABEL_TO_RANGE: Record<string, string> = {
   'Past 30 Days': '30D',
   'Custom Range': 'CUSTOM',
 };
+
+function formatDelta(current: number, previous?: number | null): { text: string; positive: boolean } | null {
+  if (typeof previous !== 'number' || !Number.isFinite(previous) || previous === 0) return null;
+  const pct = ((current - previous) / Math.abs(previous)) * 100;
+  const sign = pct >= 0 ? '↑' : '↓';
+  return { text: `${sign} ${Math.abs(pct).toFixed(1)}%`, positive: pct >= 0 };
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -138,7 +154,6 @@ export default function DashboardPage() {
   const channelRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLDivElement>(null);
 
-  // Sync incoming URL changes (back/forward navigation or shared links)
   useEffect(() => {
     const r = (searchParams?.get('range') || '1D').toUpperCase();
     const b = searchParams?.get('branch') || 'All Branch Locations';
@@ -154,7 +169,6 @@ export default function DashboardPage() {
     setShowCustomPicker(r === 'CUSTOM');
   }, [searchParams]);
 
-  // Tenant & user session metadata (from authenticated storage only)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const rawUser = localStorage.getItem('smartcare_user');
@@ -303,42 +317,68 @@ export default function DashboardPage() {
       label: 'Enrolled Patients',
       value: data.enrolledPatients.toLocaleString(),
       sub: `${data.pendingClaims} pending claims`,
+      delta: formatDelta(data.enrolledPatients, data.previousEnrolledPatients),
       icon: Users,
-      accent: 'from-sky-500 to-blue-600',
+      iconBg: 'from-blue-500 to-blue-600 shadow-blue-500/25',
+      cardBg: 'from-blue-50/70 via-white to-white border-sky-100',
+      sparkStroke: '#2563eb',
+      sparkFill: 'rgba(37, 99, 235, 0.14)',
     },
     {
       label: 'Orders / Rx Today',
       value: data.transactionCount.toLocaleString(),
       sub: `${data.activePrescriptions} pending Rx`,
+      delta: formatDelta(data.transactionCount, data.previousTransactionCount),
       icon: Pill,
-      accent: 'from-cyan-500 to-teal-600',
+      iconBg: 'from-cyan-500 to-teal-600 shadow-teal-500/25',
+      cardBg: 'from-cyan-50/70 via-white to-white border-cyan-100',
+      sparkStroke: '#0d9488',
+      sparkFill: 'rgba(13, 148, 136, 0.14)',
     },
     {
       label: 'Active Tills',
       value: data.activeTills.toLocaleString(),
       sub: `KES ${data.openDrawerAmount.toLocaleString()} open`,
+      delta: formatDelta(data.activeTills, data.previousActiveTills),
       icon: Activity,
-      accent: 'from-indigo-500 to-violet-600',
+      iconBg: 'from-violet-500 to-purple-600 shadow-purple-500/25',
+      cardBg: 'from-violet-50/70 via-white to-white border-violet-100',
+      sparkStroke: '#7c3aed',
+      sparkFill: 'rgba(124, 58, 237, 0.14)',
     },
     {
       label: 'Stock Items',
       value: data.totalStockItems.toLocaleString(),
       sub: `${data.lowStockItems} low alerts`,
+      delta: formatDelta(data.totalStockItems, data.previousStockItems),
       icon: Package,
-      accent: 'from-emerald-500 to-green-600',
+      iconBg: 'from-emerald-500 to-green-600 shadow-emerald-500/25',
+      cardBg: 'from-emerald-50/70 via-white to-white border-emerald-100',
+      sparkStroke: '#059669',
+      sparkFill: 'rgba(5, 150, 105, 0.14)',
     },
     {
       label: 'Gross Revenue',
       value: `KES ${data.totalSales.toLocaleString()}`,
-      sub: `VAT: KES ${data.vatAmount.toLocaleString()}`,
+      sub: `VAT: KES ${data.vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      delta: formatDelta(data.totalSales, data.previousTotalSales),
       icon: TrendingUp,
-      accent: 'from-amber-500 to-orange-600',
+      iconBg: 'from-amber-500 to-orange-500 shadow-orange-500/25',
+      cardBg: 'from-amber-50/75 via-white to-white border-amber-100',
+      sparkStroke: '#ea580c',
+      sparkFill: 'rgba(234, 88, 12, 0.14)',
     },
   ];
 
+  // Derived subtle sparkline curve from real trendData when available (purely visual wash)
+  const sparkValues =
+    data.trendData.length >= 2
+      ? data.trendData.slice(-6).map((d) => Number(d.sales || 0))
+      : null;
+
   return (
     <div className="min-h-screen bg-[#eef3f8] p-4 sm:p-6 text-slate-800 space-y-5">
-      {/* Top Bar (Search + Branch/Channel/Range Sync + Quick POS) */}
+      {/* Top Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-1">
           <div className="relative w-full max-w-md">
@@ -530,7 +570,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Hero Welcome Banner (Screenshot Style) */}
+      {/* Hero Welcome Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-[#0f4c81] via-[#1565a8] to-[#0ea5a4] text-white p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-widest text-sky-100 font-bold mb-1">
@@ -557,31 +597,72 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 5-Card KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {/* 5-Card KPI Strip (Matched to 2nd Screenshot Anatomy) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {kpiCards.map((card) => {
           const Icon = card.icon;
+          const sparkMax = sparkValues ? Math.max(...sparkValues, 1) : 1;
+          const sparkLine = sparkValues
+            ? sparkValues
+                .map((v, i) => {
+                  const x = (i / (sparkValues.length - 1)) * 120;
+                  const y = 34 - (v / sparkMax) * 24;
+                  return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+                })
+                .join(' ')
+            : '';
+
           return (
             <div
               key={card.label}
-              className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between"
+              className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br ${card.cardBg} p-4 shadow-[0_6px_18px_rgba(15,23,42,0.06)] flex items-center gap-3.5`}
             >
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {card.label}
-                </span>
-                <div
-                  className={`w-9 h-9 rounded-xl bg-gradient-to-br ${card.accent} text-white flex items-center justify-center`}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
+              <div
+                className={`w-12 h-12 rounded-xl bg-gradient-to-br ${card.iconBg} text-white flex items-center justify-center shrink-0 shadow-md`}
+              >
+                <Icon className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-xl font-black text-slate-900">
+
+              <div className="min-w-0 flex-1 relative z-10">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600 truncate">
+                  {card.label}
+                </p>
+                <p className="text-lg sm:text-xl font-black text-[#0f172a] leading-tight mt-0.5 truncate">
                   {loading ? '...' : card.value}
                 </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{card.sub}</p>
+                <div className="flex items-center gap-2 mt-1 text-[11px]">
+                  {card.delta ? (
+                    <span
+                      className={`font-bold ${
+                        card.delta.positive ? 'text-emerald-600' : 'text-rose-600'
+                      }`}
+                    >
+                      {card.delta.text}
+                    </span>
+                  ) : null}
+                  <span className="text-slate-500 truncate">{card.sub}</span>
+                </div>
               </div>
+
+              {sparkLine && (
+                <svg
+                  viewBox="0 0 120 38"
+                  className="w-28 h-9 absolute right-1 bottom-0 pointer-events-none opacity-80"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={`${sparkLine} L 120 38 L 0 38 Z`}
+                    fill={card.sparkFill}
+                  />
+                  <path
+                    d={sparkLine}
+                    fill="none"
+                    stroke={card.sparkStroke}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
             </div>
           );
         })}
