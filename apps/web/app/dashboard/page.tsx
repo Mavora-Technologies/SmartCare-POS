@@ -20,6 +20,12 @@ import {
   ClipboardList,
   Truck,
   Search,
+  Stethoscope,
+  CreditCard,
+  BarChart3,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
 
@@ -119,15 +125,28 @@ const LABEL_TO_RANGE: Record<string, string> = {
 function formatDelta(current: number, previous?: number | null): { text: string; positive: boolean } | null {
   if (typeof previous !== 'number' || !Number.isFinite(previous) || previous === 0) return null;
   const pct = ((current - previous) / Math.abs(previous)) * 100;
-  const sign = pct >= 0 ? '↑' : '↓';
-  return { text: `${sign} ${Math.abs(pct).toFixed(1)}%`, positive: pct >= 0 };
+  return {
+    text: `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}%`,
+    positive: pct >= 0,
+  };
+}
+
+function formatRelativeTime(iso?: string): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const diffMins = Math.max(1, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs}h ago`;
+  return `${Math.floor(diffHrs / 24)}d ago`;
 }
 
 export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialRangeCode = (searchParams?.get('range') || '1D').toUpperCase();
+  const initialRangeCode = (searchParams?.get('range') || '30D').toUpperCase();
   const initialBranch = searchParams?.get('branch') || 'All Branch Locations';
   const initialChannel = searchParams?.get('channel') || 'All Service Channels';
   const initialStart = searchParams?.get('startDate') || '';
@@ -138,10 +157,11 @@ export default function DashboardPage() {
   const [tenantName, setTenantName] = useState('SmartCare Pharmacy');
   const [userName, setUserName] = useState('Clinician');
   const [searchTerm, setSearchTerm] = useState('');
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const [selectedBranch, setSelectedBranch] = useState(initialBranch);
   const [selectedChannel, setSelectedChannel] = useState(initialChannel);
-  const [selectedTime, setSelectedTime] = useState(RANGE_TO_LABEL[initialRangeCode] || 'Today');
+  const [selectedTime, setSelectedTime] = useState(RANGE_TO_LABEL[initialRangeCode] || 'Past 30 Days');
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
   const [showCustomPicker, setShowCustomPicker] = useState(initialRangeCode === 'CUSTOM');
@@ -155,13 +175,13 @@ export default function DashboardPage() {
   const timeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const r = (searchParams?.get('range') || '1D').toUpperCase();
+    const r = (searchParams?.get('range') || '30D').toUpperCase();
     const b = searchParams?.get('branch') || 'All Branch Locations';
     const c = searchParams?.get('channel') || 'All Service Channels';
     const sd = searchParams?.get('startDate') || '';
     const ed = searchParams?.get('endDate') || '';
 
-    setSelectedTime(RANGE_TO_LABEL[r] || 'Today');
+    setSelectedTime(RANGE_TO_LABEL[r] || 'Past 30 Days');
     setSelectedBranch(b);
     setSelectedChannel(c);
     setStartDate(sd);
@@ -208,7 +228,7 @@ export default function DashboardPage() {
   const fetchDashboard = useCallback(async () => {
     try {
       setLoading(true);
-      const rangeCode = LABEL_TO_RANGE[selectedTime] || '1D';
+      const rangeCode = LABEL_TO_RANGE[selectedTime] || '30D';
       const params = new URLSearchParams({
         range: rangeCode,
         branch: selectedBranch,
@@ -257,26 +277,36 @@ export default function DashboardPage() {
   }, [selectedTime, selectedBranch, selectedChannel, startDate, endDate]);
 
   useEffect(() => {
-    const rangeCode = LABEL_TO_RANGE[selectedTime] || '1D';
+    const rangeCode = LABEL_TO_RANGE[selectedTime] || '30D';
     if (rangeCode !== 'CUSTOM' || (startDate && endDate)) {
       fetchDashboard();
     }
   }, [selectedTime, selectedBranch, selectedChannel, startDate, endDate, fetchDashboard]);
 
-  // SVG Trend Line
-  const svgW = 900;
+  // Trend chart geometry
+  const svgW = 920;
   const svgH = 260;
-  const pad = { top: 20, right: 20, bottom: 36, left: 64 };
+  const pad = { top: 24, right: 24, bottom: 38, left: 68 };
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
-  const maxSales = data.trendData.length ? Math.max(...data.trendData.map((d) => Number(d.sales || 0)), 10) : 0;
+  const maxSales = data.trendData.length
+    ? Math.max(...data.trendData.map((d) => Number(d.sales || 0)), 10)
+    : 0;
 
   const trendPoints = data.trendData.map((pt, i) => ({
     x: pad.left + (data.trendData.length > 1 ? (i / (data.trendData.length - 1)) * plotW : plotW / 2),
     y: pad.top + plotH - (Number(pt.sales || 0) / (maxSales || 1)) * plotH,
     label: pt.label,
     sales: Number(pt.sales || 0),
+    transactions: Number(pt.transactions || 0),
   }));
+
+  const activePoint =
+    hoveredIdx !== null && trendPoints[hoveredIdx]
+      ? trendPoints[hoveredIdx]
+      : trendPoints.length > 0
+        ? trendPoints[Math.floor(trendPoints.length / 2)]
+        : null;
 
   const linePath = trendPoints
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
@@ -286,9 +316,14 @@ export default function DashboardPage() {
       ? `${linePath} L ${trendPoints[trendPoints.length - 1].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${trendPoints[0].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`
       : '';
 
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((pct) => ({
+    y: pad.top + plotH - pct * plotH,
+    val: maxSales * pct,
+  }));
+
   // Donut Distribution
   const channelSum = data.channelData.reduce((acc, c) => acc + Number(c.amount || 0), 0);
-  const palette = ['#0ea5e9', '#10b981', '#6366f1', '#f59e0b'];
+  const palette = ['#0284c7', '#10b981', '#6366f1', '#f59e0b'];
   const circumference = 2 * Math.PI * 38;
   let offset = 0;
   const donutSlices =
@@ -312,6 +347,9 @@ export default function DashboardPage() {
     );
   });
 
+  const sparkValues =
+    data.trendData.length >= 2 ? data.trendData.slice(-6).map((d) => Number(d.sales || 0)) : null;
+
   const kpiCards = [
     {
       label: 'Enrolled Patients',
@@ -320,20 +358,20 @@ export default function DashboardPage() {
       delta: formatDelta(data.enrolledPatients, data.previousEnrolledPatients),
       icon: Users,
       iconBg: 'from-blue-500 to-blue-600 shadow-blue-500/25',
-      cardBg: 'from-blue-50/70 via-white to-white border-sky-100',
-      sparkStroke: '#2563eb',
-      sparkFill: 'rgba(37, 99, 235, 0.14)',
+      cardBg: 'from-sky-50/90 via-white to-white border-sky-100',
+      stroke: '#2563eb',
+      fill: 'rgba(37,99,235,0.14)',
     },
     {
-      label: 'Orders / Rx Today',
+      label: 'Orders / Rx',
       value: data.transactionCount.toLocaleString(),
       sub: `${data.activePrescriptions} pending Rx`,
       delta: formatDelta(data.transactionCount, data.previousTransactionCount),
       icon: Pill,
       iconBg: 'from-cyan-500 to-teal-600 shadow-teal-500/25',
-      cardBg: 'from-cyan-50/70 via-white to-white border-cyan-100',
-      sparkStroke: '#0d9488',
-      sparkFill: 'rgba(13, 148, 136, 0.14)',
+      cardBg: 'from-cyan-50/90 via-white to-white border-cyan-100',
+      stroke: '#0d9488',
+      fill: 'rgba(13,148,136,0.14)',
     },
     {
       label: 'Active Tills',
@@ -342,9 +380,9 @@ export default function DashboardPage() {
       delta: formatDelta(data.activeTills, data.previousActiveTills),
       icon: Activity,
       iconBg: 'from-violet-500 to-purple-600 shadow-purple-500/25',
-      cardBg: 'from-violet-50/70 via-white to-white border-violet-100',
-      sparkStroke: '#7c3aed',
-      sparkFill: 'rgba(124, 58, 237, 0.14)',
+      cardBg: 'from-violet-50/90 via-white to-white border-violet-100',
+      stroke: '#7c3aed',
+      fill: 'rgba(124,58,237,0.14)',
     },
     {
       label: 'Stock Items',
@@ -353,33 +391,39 @@ export default function DashboardPage() {
       delta: formatDelta(data.totalStockItems, data.previousStockItems),
       icon: Package,
       iconBg: 'from-emerald-500 to-green-600 shadow-emerald-500/25',
-      cardBg: 'from-emerald-50/70 via-white to-white border-emerald-100',
-      sparkStroke: '#059669',
-      sparkFill: 'rgba(5, 150, 105, 0.14)',
+      cardBg: 'from-emerald-50/90 via-white to-white border-emerald-100',
+      stroke: '#059669',
+      fill: 'rgba(5,150,105,0.14)',
     },
     {
       label: 'Gross Revenue',
       value: `KES ${data.totalSales.toLocaleString()}`,
-      sub: `VAT: KES ${data.vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      sub: `VAT: KES ${data.vatAmount.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`,
       delta: formatDelta(data.totalSales, data.previousTotalSales),
       icon: TrendingUp,
       iconBg: 'from-amber-500 to-orange-500 shadow-orange-500/25',
-      cardBg: 'from-amber-50/75 via-white to-white border-amber-100',
-      sparkStroke: '#ea580c',
-      sparkFill: 'rgba(234, 88, 12, 0.14)',
+      cardBg: 'from-amber-50/90 via-white to-white border-amber-100',
+      stroke: '#ea580c',
+      fill: 'rgba(234,88,12,0.14)',
     },
   ];
 
-  // Derived subtle sparkline curve from real trendData when available (purely visual wash)
-  const sparkValues =
-    data.trendData.length >= 2
-      ? data.trendData.slice(-6).map((d) => Number(d.sales || 0))
-      : null;
+  const quickActions = [
+    { label: 'New POS Sale', href: '/dashboard/pos', icon: Plus, tint: 'bg-sky-50 text-sky-600 border-sky-100' },
+    { label: 'Patient Records', href: '/dashboard/patients', icon: ClipboardList, tint: 'bg-emerald-50 text-emerald-600 border-emerald-100' },
+    { label: 'Post GRN / Stock', href: '/dashboard/inventory', icon: Truck, tint: 'bg-indigo-50 text-indigo-600 border-indigo-100' },
+    { label: 'Prescriptions', href: '/dashboard/prescriptions', icon: Stethoscope, tint: 'bg-cyan-50 text-cyan-700 border-cyan-100' },
+    { label: 'eTIMS Invoices', href: '/dashboard/sales', icon: FileText, tint: 'bg-amber-50 text-amber-600 border-amber-100' },
+    { label: 'Analytics', href: '/dashboard/analytics', icon: BarChart3, tint: 'bg-violet-50 text-violet-600 border-violet-100' },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#eef3f8] p-4 sm:p-6 text-slate-800 space-y-5">
-      {/* Top Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#e9f1f8] p-4 sm:p-6 text-slate-800 space-y-5">
+      {/* Filter & Search Bar */}
+      <div className="bg-white/95 backdrop-blur rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-1">
           <div className="relative w-full max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -387,11 +431,11 @@ export default function DashboardPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Filter receipts, patients, or channels..."
+              placeholder="Search receipts, patients, or channels..."
               className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-sky-200"
             />
           </div>
-          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
+          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-sky-50 border border-sky-100 px-3 py-1.5 rounded-xl">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> {tenantName}
           </span>
         </div>
@@ -404,11 +448,11 @@ export default function DashboardPage() {
               onClick={() => setBranchOpen((o) => !o)}
               className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
             >
-              <span className="max-w-[160px] truncate">{selectedBranch}</span>
+              <span className="max-w-[165px] truncate">{selectedBranch}</span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {branchOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+              <div className="absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1">
                 {data.availableBranches.map((b) => (
                   <button
                     key={b}
@@ -417,7 +461,7 @@ export default function DashboardPage() {
                       setSelectedBranch(b);
                       setBranchOpen(false);
                       syncUrlFilters({
-                        rangeCode: LABEL_TO_RANGE[selectedTime] || '1D',
+                        rangeCode: LABEL_TO_RANGE[selectedTime] || '30D',
                         branch: b,
                         channel: selectedChannel,
                         start: startDate,
@@ -442,11 +486,11 @@ export default function DashboardPage() {
               onClick={() => setChannelOpen((o) => !o)}
               className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
             >
-              <span className="max-w-[160px] truncate">{selectedChannel}</span>
+              <span className="max-w-[165px] truncate">{selectedChannel}</span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {channelOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+              <div className="absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1">
                 {['All Service Channels', 'Over The Counter (OTC)', 'Delivery'].map((c) => (
                   <button
                     key={c}
@@ -455,7 +499,7 @@ export default function DashboardPage() {
                       setSelectedChannel(c);
                       setChannelOpen(false);
                       syncUrlFilters({
-                        rangeCode: LABEL_TO_RANGE[selectedTime] || '1D',
+                        rangeCode: LABEL_TO_RANGE[selectedTime] || '30D',
                         branch: selectedBranch,
                         channel: c,
                         start: startDate,
@@ -484,7 +528,7 @@ export default function DashboardPage() {
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {timeOpen && (
-              <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+              <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1">
                 {Object.keys(LABEL_TO_RANGE).map((label) => (
                   <button
                     key={label}
@@ -524,7 +568,7 @@ export default function DashboardPage() {
 
           <Link
             href="/dashboard/pos"
-            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
           >
             <Receipt className="w-3.5 h-3.5" /> Launch POS
           </Link>
@@ -571,33 +615,37 @@ export default function DashboardPage() {
       )}
 
       {/* Hero Welcome Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f4c81] via-[#1565a8] to-[#0ea5a4] text-white p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] uppercase tracking-widest text-sky-100 font-bold mb-1">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0b4a7d] via-[#0e6ba8] to-[#00a896] text-white p-6 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="relative z-10 space-y-1">
+          <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest text-sky-100 font-bold">
+            <span className="w-2 h-2 rounded-full bg-emerald-300" />
             Live Tenant Telemetry • {selectedBranch}
-          </p>
-          <h1 className="text-2xl font-black tracking-tight">Welcome back, {userName}</h1>
-          <p className="text-xs sm:text-sm text-sky-100 mt-1">
-            Real-time dispensing, stock valuation (KES {data.stockValuation.toLocaleString()}), and KRA VAT totals for {tenantName}.
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Welcome back, {userName}</h1>
+          <p className="text-xs sm:text-sm text-sky-100/95">
+            Consolidated operations for <span className="font-bold text-white">{tenantName}</span> • Stock Valuation:{' '}
+            <span className="font-bold text-white">KES {data.stockValuation.toLocaleString()}</span> • Avg Ticket:{' '}
+            <span className="font-bold text-white">KES {Math.round(data.averageTransaction).toLocaleString()}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             href="/dashboard/inventory"
-            className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-sm"
+            className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-sm border border-white/20"
           >
             Inventory &amp; GRNs
           </Link>
           <Link
             href="/dashboard/sales"
-            className="px-4 py-2.5 rounded-xl bg-white text-[#0f4c81] text-xs font-extrabold"
+            className="px-4 py-2.5 rounded-xl bg-white text-[#0b4a7d] text-xs font-extrabold shadow-sm"
           >
             Sales Ledger
           </Link>
         </div>
       </div>
 
-      {/* 5-Card KPI Strip (Matched to 2nd Screenshot Anatomy) */}
+      {/* 5-Card KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {kpiCards.map((card) => {
           const Icon = card.icon;
@@ -605,8 +653,8 @@ export default function DashboardPage() {
           const sparkLine = sparkValues
             ? sparkValues
                 .map((v, i) => {
-                  const x = (i / (sparkValues.length - 1)) * 120;
-                  const y = 34 - (v / sparkMax) * 24;
+                  const x = (i / (sparkValues.length - 1)) * 124;
+                  const y = 36 - (v / sparkMax) * 26;
                   return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
                 })
                 .join(' ')
@@ -615,7 +663,7 @@ export default function DashboardPage() {
           return (
             <div
               key={card.label}
-              className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br ${card.cardBg} p-4 shadow-[0_6px_18px_rgba(15,23,42,0.06)] flex items-center gap-3.5`}
+              className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br ${card.cardBg} p-4 shadow-[0_8px_22px_rgba(15,23,42,0.06)] flex items-center gap-3.5`}
             >
               <div
                 className={`w-12 h-12 rounded-xl bg-gradient-to-br ${card.iconBg} text-white flex items-center justify-center shrink-0 shadow-md`}
@@ -630,37 +678,24 @@ export default function DashboardPage() {
                 <p className="text-lg sm:text-xl font-black text-[#0f172a] leading-tight mt-0.5 truncate">
                   {loading ? '...' : card.value}
                 </p>
-                <div className="flex items-center gap-2 mt-1 text-[11px]">
-                  {card.delta ? (
-                    <span
-                      className={`font-bold ${
-                        card.delta.positive ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
-                    >
+                <div className="flex items-center gap-1.5 mt-1 text-[11px]">
+                  {card.delta && (
+                    <span className={`font-bold ${card.delta.positive ? 'text-emerald-600' : 'text-rose-600'}`}>
                       {card.delta.text}
                     </span>
-                  ) : null}
+                  )}
                   <span className="text-slate-500 truncate">{card.sub}</span>
                 </div>
               </div>
 
               {sparkLine && (
                 <svg
-                  viewBox="0 0 120 38"
-                  className="w-28 h-9 absolute right-1 bottom-0 pointer-events-none opacity-80"
+                  viewBox="0 0 124 40"
+                  className="w-28 h-10 absolute right-0 bottom-0 pointer-events-none opacity-85"
                   aria-hidden="true"
                 >
-                  <path
-                    d={`${sparkLine} L 120 38 L 0 38 Z`}
-                    fill={card.sparkFill}
-                  />
-                  <path
-                    d={sparkLine}
-                    fill="none"
-                    stroke={card.sparkStroke}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
+                  <path d={`${sparkLine} L 124 40 L 0 40 Z`} fill={card.fill} />
+                  <path d={sparkLine} fill="none" stroke={card.stroke} strokeWidth="2.2" strokeLinecap="round" />
                 </svg>
               )}
             </div>
@@ -668,58 +703,99 @@ export default function DashboardPage() {
         })}
       </div>
 
-      {/* Middle Row: Trend + Donut + Top Dispensed */}
+      {/* Middle Row: Trend Area + Donut + Top Medicines */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        <div className="xl:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
+          <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">Revenue &amp; Dispensing Trend</h2>
-              <p className="text-xs text-slate-500">Filtered by {selectedTime}</p>
+              <p className="text-xs text-slate-500">
+                {selectedTime} • {data.transactionCount} orders • VAT KES {data.vatAmount.toLocaleString()}
+              </p>
             </div>
             <Link href="/dashboard/sales" className="text-xs font-bold text-sky-600 inline-flex items-center gap-1">
               View All <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
+
           {trendPoints.length === 0 || data.totalSales === 0 ? (
-            <div className="h-60 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-64 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
               No sales activity recorded for this period.
             </div>
           ) : (
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-60 overflow-visible">
-              <defs>
-                <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0284c7" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#0284c7" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d={areaPath} fill="url(#trendFill)" />
-              <path d={linePath} fill="none" stroke="#0284c7" strokeWidth="3.5" strokeLinecap="round" />
-              {trendPoints.map((p, idx) => (
-                <g key={idx}>
-                  <circle cx={p.x} cy={p.y} r="4.5" fill="#fff" stroke="#0284c7" strokeWidth="3" />
-                  <text x={p.x} y={svgH - 8} textAnchor="middle" fontSize="11" fill="#64748b">
-                    {p.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
+            <div className="relative flex-1 min-h-[250px]">
+              {activePoint && (
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-800 mb-2">
+                  <span>{activePoint.label}:</span>
+                  <span className="font-black">KES {activePoint.sales.toLocaleString()}</span>
+                  <span className="text-sky-600">({activePoint.transactions} tx)</span>
+                </div>
+              )}
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-60 overflow-visible">
+                <defs>
+                  <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0284c7" stopOpacity="0.26" />
+                    <stop offset="100%" stopColor="#0284c7" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+                {yTicks.map((t, i) => (
+                  <g key={i}>
+                    <line
+                      x1={pad.left}
+                      y1={t.y}
+                      x2={svgW - pad.right}
+                      y2={t.y}
+                      stroke="#e2e8f0"
+                      strokeDasharray="4 4"
+                    />
+                    <text x={pad.left - 10} y={t.y + 4} textAnchor="end" fontSize="10" fill="#64748b">
+                      {t.val >= 1000 ? `${(t.val / 1000).toFixed(1)}k` : Math.round(t.val)}
+                    </text>
+                  </g>
+                ))}
+                <path d={areaPath} fill="url(#trendAreaGrad)" />
+                <path d={linePath} fill="none" stroke="#0284c7" strokeWidth="3.5" strokeLinecap="round" />
+                {trendPoints.map((p, idx) => (
+                  <g
+                    key={idx}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    className="cursor-pointer"
+                  >
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={hoveredIdx === idx ? 7 : 5}
+                      fill="#fff"
+                      stroke="#0284c7"
+                      strokeWidth="3"
+                    />
+                    <text x={p.x} y={svgH - 8} textAnchor="middle" fontSize="11" fill="#475569" fontWeight="600">
+                      {p.label}
+                    </text>
+                  </g>
+                ))}
+              </svg>
+            </div>
           )}
         </div>
 
+        {/* Donut Distribution */}
         <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">Channel Distribution</h2>
-            <p className="text-xs text-slate-500">OTC vs Delivery</p>
+            <p className="text-xs text-slate-500">OTC vs Delivery split</p>
           </div>
+
           {donutSlices.length === 0 ? (
-            <div className="h-52 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 mt-4">
+            <div className="h-56 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 mt-4">
               No channel data
             </div>
           ) : (
-            <div className="mt-4 space-y-4">
-              <div className="relative w-36 h-36 mx-auto">
+            <div className="mt-3 space-y-4">
+              <div className="relative w-40 h-40 mx-auto">
                 <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                  <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="12" />
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="13" />
                   {donutSlices.map((s, i) => (
                     <circle
                       key={i}
@@ -728,7 +804,7 @@ export default function DashboardPage() {
                       r="38"
                       fill="none"
                       stroke={s.color}
-                      strokeWidth="12"
+                      strokeWidth="13"
                       strokeDasharray={s.dash}
                       strokeDashoffset={s.dashOffset}
                     />
@@ -741,14 +817,20 @@ export default function DashboardPage() {
                   </span>
                 </div>
               </div>
-              <div className="space-y-1.5">
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
                 {donutSlices.map((s, i) => (
-                  <div key={i} className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-2 text-slate-700 font-semibold truncate">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                      {s.channel}
-                    </span>
-                    <span className="font-bold text-slate-900">{Math.round(s.pct * 100)}%</span>
+                  <div key={i} className="rounded-xl bg-slate-50 px-2.5 py-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 truncate">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                      <span className="truncate">{s.channel}</span>
+                    </div>
+                    <p className="text-xs font-black text-slate-900 mt-0.5">
+                      {Math.round(s.pct * 100)}%{' '}
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        (KES {Number(s.amount).toLocaleString()})
+                      </span>
+                    </p>
                   </div>
                 ))}
               </div>
@@ -756,34 +838,39 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        {/* Top Dispensed Medicines */}
+        <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">Top Medicines</h2>
-              <p className="text-xs text-slate-500">By revenue</p>
+              <p className="text-xs text-slate-500">Ranked by revenue</p>
             </div>
             <Link href="/dashboard/medicines" className="text-xs font-bold text-sky-600">
               View All
             </Link>
           </div>
+
           {data.topSelling.length === 0 ? (
-            <div className="h-52 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-56 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
               No sales recorded
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 flex-1">
               {data.topSelling.map((m, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 last:border-0">
+                <div
+                  key={i}
+                  className="flex items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 last:border-0"
+                >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-6 h-6 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                       {i + 1}
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900 truncate">{m.name}</p>
-                      <p className="text-[11px] text-slate-500">{m.sold} units</p>
+                      <p className="text-[11px] text-slate-500">{m.sold} units dispensed</p>
                     </div>
                   </div>
-                  <span className="text-xs font-extrabold text-slate-900 shrink-0">
+                  <span className="text-xs font-extrabold text-slate-900 shrink-0 font-mono">
                     KES {Number(m.rev).toLocaleString()}
                   </span>
                 </div>
@@ -793,62 +880,90 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Row: Queue Summary + Recent Activity + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+      {/* Bottom Row: Queue + Recent Activities + Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Queue Summary */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-extrabold text-slate-900">Dispensing Queue</h2>
+            <h2 className="text-sm font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-sky-600" /> Dispensing &amp; Stock Queue
+            </h2>
             <Link href="/dashboard/pos" className="text-xs font-bold text-sky-600">
-              Open Queue
+              Open Queue →
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-            <div className="p-3 rounded-xl bg-sky-50 border border-sky-100">
-              <p className="text-lg font-black text-sky-700">{data.activePrescriptions}</p>
-              <p className="text-[11px] font-semibold text-slate-600">Pending</p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+            <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-100 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-600">Pending Rx</p>
+                <p className="text-xl font-black text-sky-700">{data.activePrescriptions}</p>
+              </div>
+              <Clock className="w-5 h-5 text-sky-500" />
             </div>
-            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-100">
-              <p className="text-lg font-black text-indigo-700">{data.inProgressPrescriptions}</p>
-              <p className="text-[11px] font-semibold text-slate-600">In Review</p>
+            <div className="p-3.5 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-600">In Review</p>
+                <p className="text-xl font-black text-indigo-700">{data.inProgressPrescriptions}</p>
+              </div>
+              <Activity className="w-5 h-5 text-indigo-500" />
             </div>
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-100">
-              <p className="text-lg font-black text-amber-700">{data.expiringBatches}</p>
-              <p className="text-[11px] font-semibold text-slate-600">Expiring</p>
+            <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-100 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-600">Expiring</p>
+                <p className="text-xl font-black text-amber-700">{data.expiringBatches}</p>
+              </div>
+              <AlertCircle className="w-5 h-5 text-amber-500" />
             </div>
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
-              <p className="text-lg font-black text-emerald-700">{data.completedPrescriptions}</p>
-              <p className="text-[11px] font-semibold text-slate-600">Completed</p>
+            <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-100 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-600">Completed</p>
+                <p className="text-xl font-black text-emerald-700">{data.completedPrescriptions}</p>
+              </div>
+              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        {/* Recent Activities */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-extrabold text-slate-900 inline-flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-sky-600" /> Recent Activity
+              <Activity className="w-4 h-4 text-emerald-600" /> Recent Activities
             </h2>
             <Link href="/dashboard/sales" className="text-xs font-bold text-sky-600">
-              Ledger
+              View All →
             </Link>
           </div>
+
           {filteredTransactions.length === 0 && data.auditTrail.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">No recent activity for this filter.</p>
+            <p className="text-xs text-slate-400 py-8 text-center">No recent activity for this filter.</p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {filteredTransactions.slice(0, 3).map((tx) => (
-                <div key={tx.transactionId} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
-                  <div>
-                    <p className="font-bold text-slate-800">{tx.receiptNumber || `TRX-${tx.transactionId}`}</p>
-                    <p className="text-[11px] text-slate-500">{tx.customerName || 'Walk-in Patient'}</p>
+                <div key={tx.transactionId} className="flex items-center justify-between gap-2 text-xs pb-2.5 border-b border-slate-100">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 truncate">
+                        Sale {tx.receiptNumber || `TRX-${tx.transactionId}`} — {tx.customerName || 'Walk-in Patient'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        KES {Number(tx.amount || 0).toLocaleString()} • {tx.channel}
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-mono font-bold text-slate-900">
-                    KES {Number(tx.amount || 0).toLocaleString()}
-                  </span>
+                  <span className="text-[11px] text-slate-400 shrink-0">{formatRelativeTime(tx.createdAt)}</span>
                 </div>
               ))}
               {data.auditTrail.slice(0, 2).map((a, idx) => (
-                <div key={`audit-${idx}`} className="flex items-center justify-between text-xs text-slate-600">
-                  <span className="truncate">{a.event} • {a.user}</span>
+                <div key={`audit-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shrink-0" />
+                    <span className="text-slate-700 truncate">
+                      {a.event} — <span className="font-semibold">{a.user}</span>
+                    </span>
+                  </div>
                   <span className="font-mono text-[11px] text-slate-400 shrink-0">{a.timestamp}</span>
                 </div>
               ))}
@@ -856,33 +971,30 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-          <h2 className="text-sm font-extrabold text-slate-900 mb-4">Quick Actions</h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Link
-              href="/dashboard/pos"
-              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
-            >
-              <Plus className="w-4 h-4 text-sky-600" /> New POS Sale
-            </Link>
-            <Link
-              href="/dashboard/patients"
-              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
-            >
-              <ClipboardList className="w-4 h-4 text-emerald-600" /> Patient Records
-            </Link>
-            <Link
-              href="/dashboard/inventory"
-              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
-            >
-              <Truck className="w-4 h-4 text-indigo-600" /> Post GRN / Stock
-            </Link>
-            <Link
-              href="/dashboard/sales"
-              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
-            >
-              <FileText className="w-4 h-4 text-amber-600" /> eTIMS Invoices
-            </Link>
+        {/* Quick Actions Grid */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4 text-indigo-600" /> Quick Actions
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+            {quickActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <Link
+                  key={act.label}
+                  href={act.href}
+                  className="p-3 rounded-xl border border-slate-200/90 hover:border-sky-400 hover:bg-sky-50/40 transition-all flex items-center gap-2.5 text-xs font-bold text-slate-800"
+                >
+                  <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${act.tint}`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="truncate">{act.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>
