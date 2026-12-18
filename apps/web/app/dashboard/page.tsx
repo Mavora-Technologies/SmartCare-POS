@@ -1,129 +1,134 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Activity, ArrowRight, Bell, CalendarDays, ChevronDown, ClipboardList,
-  Clock3, Home, Menu, Package, Pill, RefreshCw, Search, ShieldCheck,
-  ShoppingBag, Stethoscope, TrendingUp, Users, Wallet, X, UserPlus,
-  FileText, Truck, Settings, BarChart3, CheckCircle2, FlaskConical,
-  Receipt, CircleAlert, Building2,
+  RefreshCw,
+  TrendingUp,
+  Receipt,
+  Pill,
+  Package,
+  ChevronDown,
+  Box,
+  ShieldCheck,
+  Users,
+  Calendar,
+  Activity,
+  FileText,
+  ArrowRight,
+  Plus,
+  ClipboardList,
+  Truck,
+  Search,
 } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
+
+interface TransactionRow {
+  transactionId: number | string;
+  receiptNumber?: string;
+  customerName?: string;
+  amount: number;
+  channel: string;
+  createdAt?: string;
+}
+
+interface AuditRow {
+  event: string;
+  user: string;
+  timestamp: string;
+}
 
 interface DashboardData {
   totalSales: number;
   transactionCount: number;
-  activePrescriptions: number;
-  totalPrescriptions: number;
-  lowStockItems: number;
+  vatAmount: number;
+  averageTransaction: number;
   totalStockItems: number;
+  stockValuation: number;
+  lowStockItems: number;
+  expiringBatches: number;
+  expiredBatches: number;
+  enrolledPatients: number;
+  totalPrescriptions: number;
+  activePrescriptions: number;
+  inProgressPrescriptions: number;
+  completedPrescriptions: number;
   activeTills: number;
   openDrawerAmount: number;
-  netDrift: number;
-  enrolledPatients: number;
-  vatAmount: number;
-  signedInvoicesCount: number;
-  stockValuation: number;
-  expiringBatches: number;
   pendingClaims: number;
-  availableBranches: string[];
-  recentTransactions: any[];
-  trendData: { label: string; sales: number }[];
+  trendData: { label: string; sales: number; transactions: number }[];
   channelData: { channel: string; amount: number }[];
   topSelling: { name: string; sold: number; rev: number }[];
-  auditTrail: { event: string; user: string; timestamp: string }[];
+  recentTransactions: TransactionRow[];
+  auditTrail: AuditRow[];
+  availableBranches: string[];
 }
 
-const initialData: DashboardData = {
+const INITIAL_DATA: DashboardData = {
   totalSales: 0,
   transactionCount: 0,
-  activePrescriptions: 0,
-  totalPrescriptions: 0,
-  lowStockItems: 0,
+  vatAmount: 0,
+  averageTransaction: 0,
   totalStockItems: 0,
+  stockValuation: 0,
+  lowStockItems: 0,
+  expiringBatches: 0,
+  expiredBatches: 0,
+  enrolledPatients: 0,
+  totalPrescriptions: 0,
+  activePrescriptions: 0,
+  inProgressPrescriptions: 0,
+  completedPrescriptions: 0,
   activeTills: 0,
   openDrawerAmount: 0,
-  netDrift: 0,
-  enrolledPatients: 0,
-  vatAmount: 0,
-  signedInvoicesCount: 0,
-  stockValuation: 0,
-  expiringBatches: 0,
   pendingClaims: 0,
-  availableBranches: ['All Branch Locations'],
-  recentTransactions: [],
   trendData: [],
   channelData: [],
   topSelling: [],
+  recentTransactions: [],
   auditTrail: [],
+  availableBranches: ['All Branch Locations'],
 };
 
-const money = (value: number) =>
-  `KSh ${Number(value || 0).toLocaleString('en-KE', {
-    maximumFractionDigits: 0,
-  })}`;
+const RANGE_TO_LABEL: Record<string, string> = {
+  '1D': 'Today',
+  '1D_PREV': 'Yesterday',
+  '7D': 'Past 7 Days',
+  '30D': 'Past 30 Days',
+  CUSTOM: 'Custom Range',
+};
 
-const number = (value: number) =>
-  Number(value || 0).toLocaleString('en-KE');
-
-function getTransactionLabel(item: any) {
-  return (
-    item?.invoiceNumber ||
-    item?.receiptNumber ||
-    item?.transactionId ||
-    item?.reference ||
-    item?.patientName ||
-    item?.customerName ||
-    item?.name ||
-    'POS transaction'
-  );
-}
-
-function getTransactionDetail(item: any) {
-  return (
-    item?.status ||
-    item?.paymentMethod ||
-    item?.channel ||
-    item?.createdAt ||
-    item?.timestamp ||
-    item?.date ||
-    'Recent transaction'
-  );
-}
-
-function getTransactionAmount(item: any) {
-  return Number(
-    item?.totalAmount ??
-      item?.amount ??
-      item?.total ??
-      item?.grandTotal ??
-      0
-  );
-}
+const LABEL_TO_RANGE: Record<string, string> = {
+  Today: '1D',
+  Yesterday: '1D_PREV',
+  'Past 7 Days': '7D',
+  'Past 30 Days': '30D',
+  'Custom Range': 'CUSTOM',
+};
 
 export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData>(initialData);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const initialRangeCode = (searchParams?.get('range') || '1D').toUpperCase();
+  const initialBranch = searchParams?.get('branch') || 'All Branch Locations';
+  const initialChannel = searchParams?.get('channel') || 'All Service Channels';
+  const initialStart = searchParams?.get('startDate') || '';
+  const initialEnd = searchParams?.get('endDate') || '';
+
+  const [data, setData] = useState<DashboardData>(INITIAL_DATA);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
   const [tenantName, setTenantName] = useState('SmartCare Pharmacy');
-  const [userName, setUserName] = useState('Pharmacy Administrator');
-  const [userRole, setUserRole] = useState('Administrator');
+  const [userName, setUserName] = useState('Clinician');
+  const [searchTerm, setSearchTerm] = useState('');
 
-  const [selectedBranch, setSelectedBranch] = useState(
-    'All Branch Locations'
-  );
-  const [selectedChannel, setSelectedChannel] = useState(
-    'All Service Channels'
-  );
-  const [selectedTime, setSelectedTime] = useState('Today');
-
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [showCustomPicker, setShowCustomPicker] = useState(false);
-  const [mobileSidebar, setMobileSidebar] = useState(false);
-  const [search, setSearch] = useState('');
+  const [selectedBranch, setSelectedBranch] = useState(initialBranch);
+  const [selectedChannel, setSelectedChannel] = useState(initialChannel);
+  const [selectedTime, setSelectedTime] = useState(RANGE_TO_LABEL[initialRangeCode] || 'Today');
+  const [startDate, setStartDate] = useState(initialStart);
+  const [endDate, setEndDate] = useState(initialEnd);
+  const [showCustomPicker, setShowCustomPicker] = useState(initialRangeCode === 'CUSTOM');
 
   const [branchOpen, setBranchOpen] = useState(false);
   const [channelOpen, setChannelOpen] = useState(false);
@@ -133,1610 +138,673 @@ export default function DashboardPage() {
   const channelRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLDivElement>(null);
 
+  // Sync incoming URL changes (back/forward navigation or shared links)
   useEffect(() => {
+    const r = (searchParams?.get('range') || '1D').toUpperCase();
+    const b = searchParams?.get('branch') || 'All Branch Locations';
+    const c = searchParams?.get('channel') || 'All Service Channels';
+    const sd = searchParams?.get('startDate') || '';
+    const ed = searchParams?.get('endDate') || '';
+
+    setSelectedTime(RANGE_TO_LABEL[r] || 'Today');
+    setSelectedBranch(b);
+    setSelectedChannel(c);
+    setStartDate(sd);
+    setEndDate(ed);
+    setShowCustomPicker(r === 'CUSTOM');
+  }, [searchParams]);
+
+  // Tenant & user session metadata (from authenticated storage only)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rawUser = localStorage.getItem('smartcare_user');
+    if (!rawUser) return;
     try {
-      const raw = localStorage.getItem('smartcare_user');
-
-      if (!raw) return;
-
-      const user = JSON.parse(raw);
-
-      setTenantName(
-        user.pharmacyName ||
-          user.tenantName ||
-          user.branchName ||
-          'SmartCare Pharmacy'
-      );
-
-      setUserName(
-        user.fullName ||
-          user.name ||
-          user.username ||
-          'Pharmacy Administrator'
-      );
-
-      setUserRole(user.role || user.jobTitle || 'Administrator');
-    } catch {
-      // Use default profile values if localStorage is invalid.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      const parsed = JSON.parse(rawUser);
+      setTenantName(parsed.pharmacyName || parsed.tenantName || 'SmartCare Pharmacy');
+      if (parsed.name) setUserName(parsed.name);
+    } catch {}
   }, []);
 
   useEffect(() => {
-    const closeDropdowns = (event: MouseEvent) => {
-      const target = event.target as Node;
-
-      if (
-        branchRef.current &&
-        !branchRef.current.contains(target)
-      ) {
-        setBranchOpen(false);
-      }
-
-      if (
-        channelRef.current &&
-        !channelRef.current.contains(target)
-      ) {
-        setChannelOpen(false);
-      }
-
-      if (
-        timeRef.current &&
-        !timeRef.current.contains(target)
-      ) {
-        setTimeOpen(false);
-      }
+    const onOutside = (e: MouseEvent) => {
+      if (branchRef.current && !branchRef.current.contains(e.target as Node)) setBranchOpen(false);
+      if (channelRef.current && !channelRef.current.contains(e.target as Node)) setChannelOpen(false);
+      if (timeRef.current && !timeRef.current.contains(e.target as Node)) setTimeOpen(false);
     };
-
-    document.addEventListener('mousedown', closeDropdowns);
-
-    return () => {
-      document.removeEventListener('mousedown', closeDropdowns);
-    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const fetchDashboardData = useCallback(async () => {
-    if (
-      selectedTime === 'Custom Range' &&
-      (!startDate || !endDate)
-    ) {
-      return;
-    }
+  const syncUrlFilters = useCallback(
+    (next: { rangeCode: string; branch: string; channel: string; start?: string; end?: string }) => {
+      const params = new URLSearchParams();
+      params.set('range', next.rangeCode);
+      if (next.branch !== 'All Branch Locations') params.set('branch', next.branch);
+      if (next.channel !== 'All Service Channels') params.set('channel', next.channel);
+      if (next.rangeCode === 'CUSTOM' && next.start && next.end) {
+        params.set('startDate', next.start);
+        params.set('endDate', next.end);
+      }
+      router.replace(`/dashboard?${params.toString()}`, { scroll: false });
+    },
+    [router]
+  );
 
+  const fetchDashboard = useCallback(async () => {
     try {
       setLoading(true);
-      setError('');
-
-      const rangeMap: Record<string, string> = {
-        Today: '1D',
-        Yesterday: '1D_PREV',
-        'Past 7 Days': '7D',
-        'Past 30 Days': '30D',
-        'Custom Range': 'CUSTOM',
-      };
-
+      const rangeCode = LABEL_TO_RANGE[selectedTime] || '1D';
       const params = new URLSearchParams({
-        range: rangeMap[selectedTime] || '1D',
+        range: rangeCode,
         branch: selectedBranch,
         channel: selectedChannel,
       });
-
-      if (selectedTime === 'Custom Range') {
+      if (rangeCode === 'CUSTOM' && startDate && endDate) {
         params.set('startDate', startDate);
         params.set('endDate', endDate);
       }
 
-      const [kpiResponse, branchResponse] = await Promise.all([
-        apiClient(`/api/dashboard/kpis?${params.toString()}`),
+      const [res, branchesRes] = await Promise.all([
+        apiClient(`/api/dashboard/kpis?${params.toString()}`).catch(() => null),
         apiClient('/api/branches').catch(() => null),
       ]);
 
-      const branches = Array.isArray(
-        kpiResponse?.availableBranches
-      )
-        ? kpiResponse.availableBranches
+      let mergedBranches = Array.isArray(res?.availableBranches)
+        ? res.availableBranches
         : ['All Branch Locations'];
 
-      let mergedBranches = branches;
-
-      if (
-        mergedBranches.length <= 1 &&
-        Array.isArray(branchResponse)
-      ) {
-        const names = branchResponse
-          .map(
-            (branch: any) =>
-              branch.branchName ||
-              branch.branch_name ||
-              branch.name
-          )
+      if (mergedBranches.length <= 1 && Array.isArray(branchesRes)) {
+        const names = branchesRes
+          .map((b: any) => b.branchName || b.branch_name || b.name)
           .filter(Boolean);
-
-        if (names.length) {
-          mergedBranches = [
-            'All Branch Locations',
-            ...Array.from(new Set(names)),
-          ];
+        if (names.length > 0) {
+          mergedBranches = ['All Branch Locations', ...Array.from(new Set<string>(names))];
         }
       }
 
-      if (kpiResponse) {
-        setData((previous) => ({
-          ...previous,
-          ...kpiResponse,
-
-          totalSales: Number(kpiResponse.totalSales ?? 0),
-          transactionCount: Number(
-            kpiResponse.transactionCount ?? 0
-          ),
-          activePrescriptions: Number(
-            kpiResponse.activePrescriptions ?? 0
-          ),
-          totalPrescriptions: Number(
-            kpiResponse.totalPrescriptions ?? 0
-          ),
-          lowStockItems: Number(
-            kpiResponse.lowStockItems ?? 0
-          ),
-          totalStockItems: Number(
-            kpiResponse.totalStockItems ?? 0
-          ),
-          activeTills: Number(
-            kpiResponse.activeTills ?? 0
-          ),
-          openDrawerAmount: Number(
-            kpiResponse.openDrawerAmount ?? 0
-          ),
-          netDrift: Number(kpiResponse.netDrift ?? 0),
-          enrolledPatients: Number(
-            kpiResponse.enrolledPatients ?? 0
-          ),
-          vatAmount: Number(kpiResponse.vatAmount ?? 0),
-          signedInvoicesCount: Number(
-            kpiResponse.signedInvoicesCount ??
-              kpiResponse.transactionCount ??
-              0
-          ),
-          stockValuation: Number(
-            kpiResponse.stockValuation ?? 0
-          ),
-          expiringBatches: Number(
-            kpiResponse.expiringBatches ?? 0
-          ),
-          pendingClaims: Number(
-            kpiResponse.pendingClaims ?? 0
-          ),
-
-          recentTransactions: Array.isArray(
-            kpiResponse.recentTransactions
-          )
-            ? kpiResponse.recentTransactions
-            : [],
-
-          trendData: Array.isArray(kpiResponse.trendData)
-            ? kpiResponse.trendData
-            : [],
-
-          channelData: Array.isArray(
-            kpiResponse.channelData
-          )
-            ? kpiResponse.channelData
-            : [],
-
-          topSelling: Array.isArray(kpiResponse.topSelling)
-            ? kpiResponse.topSelling
-            : [],
-
-          auditTrail: Array.isArray(kpiResponse.auditTrail)
-            ? kpiResponse.auditTrail
-            : [],
-
+      if (res?.success !== false && res) {
+        setData({
+          ...INITIAL_DATA,
+          ...res,
           availableBranches: mergedBranches,
-        }));
+          trendData: Array.isArray(res.trendData) ? res.trendData : [],
+          channelData: Array.isArray(res.channelData) ? res.channelData : [],
+          topSelling: Array.isArray(res.topSelling) ? res.topSelling : [],
+          recentTransactions: Array.isArray(res.recentTransactions) ? res.recentTransactions : [],
+          auditTrail: Array.isArray(res.auditTrail) ? res.auditTrail : [],
+        });
       }
-    } catch (e) {
-      console.error('Dashboard data fetch failed:', e);
-
-      setError(
-        'Unable to refresh dashboard data. Check your connection and try again.'
-      );
+    } catch (err) {
+      console.error('Dashboard sync error:', err);
     } finally {
       setLoading(false);
     }
-  }, [
-    selectedTime,
-    selectedBranch,
-    selectedChannel,
-    startDate,
-    endDate,
-  ]);
+  }, [selectedTime, selectedBranch, selectedChannel, startDate, endDate]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+    const rangeCode = LABEL_TO_RANGE[selectedTime] || '1D';
+    if (rangeCode !== 'CUSTOM' || (startDate && endDate)) {
+      fetchDashboard();
+    }
+  }, [selectedTime, selectedBranch, selectedChannel, startDate, endDate, fetchDashboard]);
 
-  const channelTotal = data.channelData.reduce(
-    (sum, item) => sum + Number(item.amount || 0),
-    0
-  );
+  // SVG Trend Line
+  const svgW = 900;
+  const svgH = 260;
+  const pad = { top: 20, right: 20, bottom: 36, left: 64 };
+  const plotW = svgW - pad.left - pad.right;
+  const plotH = svgH - pad.top - pad.bottom;
+  const maxSales = data.trendData.length ? Math.max(...data.trendData.map((d) => Number(d.sales || 0)), 10) : 0;
 
-  const channelColors = [
-    '#10b981',
-    '#1a56db',
-    '#f59e0b',
-    '#8b5cf6',
-    '#06b6d4',
-  ];
-
-  const donutSegments = useMemo(() => {
-    let offset = 0;
-
-    const circumference = 2 * Math.PI * 40;
-
-    return data.channelData.map((item, index) => {
-      const amount = Number(item.amount || 0);
-
-      const percentage = channelTotal
-        ? amount / channelTotal
-        : 0;
-
-      const segment = {
-        ...item,
-        percentage,
-        dash: `${percentage * circumference} ${circumference}`,
-        offset: -offset,
-        color: channelColors[index % channelColors.length],
-      };
-
-      offset += percentage * circumference;
-
-      return segment;
-    });
-  }, [data.channelData, channelTotal]);
-
-  const chartWidth = 800;
-  const chartHeight = 280;
-
-  const pad = {
-    top: 20,
-    right: 25,
-    bottom: 35,
-    left: 55,
-  };
-
-  const chartW = chartWidth - pad.left - pad.right;
-  const chartH = chartHeight - pad.top - pad.bottom;
-
-  const maxSales = Math.max(
-    1,
-    ...data.trendData.map((item) =>
-      Number(item.sales || 0)
-    )
-  );
-
-  const points = data.trendData.map((item, index) => ({
-    x:
-      pad.left +
-      (data.trendData.length > 1
-        ? (index / (data.trendData.length - 1)) *
-          chartW
-        : chartW / 2),
-
-    y:
-      pad.top +
-      chartH -
-      (Number(item.sales || 0) / maxSales) * chartH,
-
-    label: item.label,
+  const trendPoints = data.trendData.map((pt, i) => ({
+    x: pad.left + (data.trendData.length > 1 ? (i / (data.trendData.length - 1)) * plotW : plotW / 2),
+    y: pad.top + plotH - (Number(pt.sales || 0) / (maxSales || 1)) * plotH,
+    label: pt.label,
+    sales: Number(pt.sales || 0),
   }));
 
-  let linePath = '';
+  const linePath = trendPoints
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(' ');
+  const areaPath =
+    trendPoints.length > 0
+      ? `${linePath} L ${trendPoints[trendPoints.length - 1].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${trendPoints[0].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`
+      : '';
 
-  if (points.length) {
-    linePath = `M ${points[0].x} ${points[0].y}`;
+  // Donut Distribution
+  const channelSum = data.channelData.reduce((acc, c) => acc + Number(c.amount || 0), 0);
+  const palette = ['#0ea5e9', '#10b981', '#6366f1', '#f59e0b'];
+  const circumference = 2 * Math.PI * 38;
+  let offset = 0;
+  const donutSlices =
+    channelSum > 0
+      ? data.channelData.map((c, idx) => {
+          const pct = Number(c.amount || 0) / channelSum;
+          const dash = `${pct * circumference} ${circumference}`;
+          const dashOffset = -offset;
+          offset += pct * circumference;
+          return { ...c, pct, dash, dashOffset, color: palette[idx % palette.length] };
+        })
+      : [];
 
-    points.slice(1).forEach((point) => {
-      linePath += ` L ${point.x} ${point.y}`;
-    });
-  }
+  const filteredTransactions = data.recentTransactions.filter((t) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      String(t.receiptNumber || t.transactionId).toLowerCase().includes(q) ||
+      String(t.customerName || '').toLowerCase().includes(q) ||
+      String(t.channel || '').toLowerCase().includes(q)
+    );
+  });
 
-  const areaPath = points.length
-    ? `${linePath} L ${
-        points[points.length - 1].x
-      } ${pad.top + chartH} L ${points[0].x} ${
-        pad.top + chartH
-      } Z`
-    : '';
-
-  const kpis = [
+  const kpiCards = [
     {
-      label: 'Total Patients',
-      value: number(data.enrolledPatients),
-      change: 'Patient records',
+      label: 'Enrolled Patients',
+      value: data.enrolledPatients.toLocaleString(),
+      sub: `${data.pendingClaims} pending claims`,
       icon: Users,
-      color: 'blue',
+      accent: 'from-sky-500 to-blue-600',
     },
     {
-      label: 'Orders Today',
-      value: number(data.transactionCount),
-      change: 'POS transactions',
-      icon: CalendarDays,
-      color: 'cyan',
-    },
-    {
-      label: 'Active Prescriptions',
-      value: number(data.activePrescriptions),
-      change: 'In verification queue',
+      label: 'Orders / Rx Today',
+      value: data.transactionCount.toLocaleString(),
+      sub: `${data.activePrescriptions} pending Rx`,
       icon: Pill,
-      color: 'purple',
+      accent: 'from-cyan-500 to-teal-600',
     },
     {
-      label: 'Dispensing Today',
-      value: number(data.totalPrescriptions),
-      change: 'Completed prescriptions',
-      icon: Stethoscope,
-      color: 'green',
+      label: 'Active Tills',
+      value: data.activeTills.toLocaleString(),
+      sub: `KES ${data.openDrawerAmount.toLocaleString()} open`,
+      icon: Activity,
+      accent: 'from-indigo-500 to-violet-600',
     },
     {
-      label: 'Revenue',
-      value: money(data.totalSales),
-      change: 'Selected date range',
-      icon: Wallet,
-      color: 'orange',
+      label: 'Stock Items',
+      value: data.totalStockItems.toLocaleString(),
+      sub: `${data.lowStockItems} low alerts`,
+      icon: Package,
+      accent: 'from-emerald-500 to-green-600',
+    },
+    {
+      label: 'Gross Revenue',
+      value: `KES ${data.totalSales.toLocaleString()}`,
+      sub: `VAT: KES ${data.vatAmount.toLocaleString()}`,
+      icon: TrendingUp,
+      accent: 'from-amber-500 to-orange-600',
     },
   ];
-
-  const navGroups = [
-    {
-      title: 'Patient Management',
-      links: [
-        {
-          label: 'Patient Records',
-          href: '/dashboard/patients',
-          icon: Users,
-        },
-        {
-          label: 'Appointments',
-          href: '/dashboard/appointments',
-          icon: CalendarDays,
-        },
-        {
-          label: 'Patient Portal',
-          href: '/dashboard/patient-portal',
-          icon: ClipboardList,
-        },
-      ],
-    },
-    {
-      title: 'Clinical Operations',
-      links: [
-        {
-          label: 'Consultations',
-          href: '/dashboard/consultations',
-          icon: Stethoscope,
-        },
-        {
-          label: 'Prescriptions',
-          href: '/dashboard/prescriptions',
-          icon: FileText,
-        },
-        {
-          label: 'Lab & Radiology',
-          href: '/dashboard/lab',
-          icon: FlaskConical,
-        },
-        {
-          label: 'Vaccinations',
-          href: '/dashboard/vaccinations',
-          icon: ShieldCheck,
-        },
-      ],
-    },
-    {
-      title: 'Pharmacy & Inventory',
-      links: [
-        {
-          label: 'Pharmacy / POS',
-          href: '/dashboard/pos',
-          icon: Pill,
-        },
-        {
-          label: 'Inventory',
-          href: '/dashboard/inventory',
-          icon: Package,
-        },
-        {
-          label: 'Suppliers',
-          href: '/dashboard/suppliers',
-          icon: Truck,
-        },
-      ],
-    },
-    {
-      title: 'Finance & Billing',
-      links: [
-        {
-          label: 'Billing & Invoices',
-          href: '/dashboard/billing',
-          icon: Receipt,
-        },
-        {
-          label: 'Payments',
-          href: '/dashboard/payments',
-          icon: Wallet,
-        },
-        {
-          label: 'Insurance Claims',
-          href: '/dashboard/insurance',
-          icon: ShieldCheck,
-        },
-      ],
-    },
-    {
-      title: 'Administration',
-      links: [
-        {
-          label: 'Staff Management',
-          href: '/dashboard/staff',
-          icon: Users,
-        },
-        {
-          label: 'Reports',
-          href: '/dashboard/reports',
-          icon: BarChart3,
-        },
-        {
-          label: 'Settings',
-          href: '/dashboard/settings',
-          icon: Settings,
-        },
-      ],
-    },
-  ];
-
-  const Dropdown = ({
-    label,
-    value,
-    options,
-    open,
-    setOpen,
-    onSelect,
-    refObj,
-  }: any) => (
-    <div className="relative" ref={refObj}>
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex min-w-[145px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:border-blue-300"
-      >
-        <span className="truncate">
-          {label ? `${label}: ` : ''}
-          {value}
-        </span>
-
-        <ChevronDown className="h-4 w-4 text-slate-400" />
-      </button>
-
-      {open && (
-        <div className="absolute right-0 z-50 mt-2 max-h-60 min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-          {options.map((option: string) => (
-            <button
-              key={option}
-              onClick={() => {
-                onSelect(option);
-                setOpen(false);
-              }}
-              className={`block w-full whitespace-nowrap px-4 py-2.5 text-left text-xs hover:bg-blue-50 ${
-                value === option
-                  ? 'font-bold text-blue-700'
-                  : 'text-slate-600'
-              }`}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 
   return (
-    <div className="min-h-screen bg-[#f3f7fc] text-slate-800">
-      {mobileSidebar && (
-        <button
-          aria-label="Close menu"
-          onClick={() => setMobileSidebar(false)}
-          className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
-        />
-      )}
-
-      {/* Sidebar */}
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[245px] flex-col bg-gradient-to-b from-[#064b91] via-[#073b72] to-[#062c59] text-white shadow-xl transition-transform lg:translate-x-0 ${
-          mobileSidebar
-            ? 'translate-x-0'
-            : '-translate-x-full'
-        }`}
-      >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-3"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-blue-700">
-              <Activity className="h-8 w-8" />
-            </div>
-
-            <div>
-              <div className="text-lg font-extrabold leading-tight">
-                SmartCare
-              </div>
-
-              <div className="text-base font-bold leading-tight">
-                POS+
-              </div>
-
-              <div className="mt-1 text-[8px] font-semibold tracking-wider text-cyan-200">
-                SMARTER SALES | BETTER CARE
-              </div>
-            </div>
-          </Link>
-
-          <button
-            onClick={() => setMobileSidebar(false)}
-            className="lg:hidden"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
-          <Link
-            href="/dashboard"
-            onClick={() => setMobileSidebar(false)}
-            className="mb-5 flex items-center gap-3 rounded-xl bg-blue-500 px-4 py-3 text-sm font-bold shadow-lg shadow-blue-950/20"
-          >
-            <Home className="h-4 w-4" />
-            Dashboard
-          </Link>
-
-          {navGroups.map((group) => (
-            <div key={group.title} className="mb-5">
-              <p className="mb-2 px-3 text-[11px] font-bold text-cyan-100/80">
-                {group.title}
-              </p>
-
-              {group.links.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileSidebar(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-medium text-blue-50/90 transition hover:bg-white/10 hover:text-white"
-                >
-                  <item.icon className="h-4 w-4 opacity-90" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-
-          <div className="mt-3 rounded-xl border border-cyan-300/20 bg-blue-950/30 p-3">
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <Activity className="h-4 w-4 text-cyan-300" />
-              SmartCare Support
-            </div>
-
-            <p className="mt-1 text-[10px] text-blue-100/70">
-              Need help? Contact your system administrator.
-            </p>
-          </div>
-        </nav>
-
-        <div className="border-t border-white/10 p-3 text-[10px] text-blue-100/60">
-          SmartCare POS+ · Healthcare operations
-        </div>
-      </aside>
-
-      {/* Main dashboard */}
-
-      <main className="min-w-0 lg:ml-[245px]">
-        {/* Top navigation */}
-
-        <header className="sticky top-0 z-30 flex min-h-[72px] items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 shadow-sm backdrop-blur sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              onClick={() => setMobileSidebar(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-
-            <div className="hidden items-center gap-2 text-blue-700 sm:flex">
-              <Building2 className="h-7 w-7" />
-
-              <span className="max-w-[230px] truncate text-sm font-bold text-slate-800">
-                {tenantName}
-              </span>
-
-              <ChevronDown className="h-4 w-4 text-slate-400" />
-            </div>
-          </div>
-
-          <div className="relative hidden max-w-[420px] flex-1 md:block">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
+    <div className="min-h-screen bg-[#eef3f8] p-4 sm:p-6 text-slate-800 space-y-5">
+      {/* Top Bar (Search + Branch/Channel/Range Sync + Quick POS) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-1">
+          <div className="relative w-full max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search patients, medicines, services or records..."
-              className="w-full rounded-full border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-xs outline-none focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Filter receipts, patients, or channels..."
+              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-sky-200"
             />
           </div>
+          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> {tenantName}
+          </span>
+        </div>
 
-          <div className="flex items-center gap-3 sm:gap-5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Branch */}
+          <div className="relative" ref={branchRef}>
             <button
-              className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
-              aria-label="Notifications"
+              type="button"
+              onClick={() => setBranchOpen((o) => !o)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
             >
-              <Bell className="h-5 w-5" />
-
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
+              <span className="max-w-[160px] truncate">{selectedBranch}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
-
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3 sm:pl-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-sm font-extrabold text-blue-700">
-                {userName
-                  .split(' ')
-                  .map((part) => part[0])
-                  .slice(0, 2)
-                  .join('')
-                  .toUpperCase()}
-              </div>
-
-              <div className="hidden sm:block">
-                <p className="max-w-[150px] truncate text-xs font-bold text-slate-900">
-                  {userName}
-                </p>
-
-                <p className="text-[10px] text-slate-500">
-                  {userRole}
-                </p>
-              </div>
-
-              <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
-            </div>
-          </div>
-        </header>
-
-        <div className="space-y-5 p-4 sm:p-6">
-          {/* Welcome banner */}
-
-          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0878c9] via-[#0a9bd2] to-[#31c5d0] px-6 py-6 text-white shadow-md sm:px-8 sm:py-7">
-            <div className="absolute -right-8 -top-20 h-64 w-64 rounded-full border-[35px] border-white/10" />
-
-            <div className="absolute right-[22%] top-[-30%] h-72 w-72 rounded-full bg-cyan-200/10 blur-2xl" />
-
-            <div className="relative z-10 max-w-2xl">
-              <p className="mb-2 text-xs font-semibold text-cyan-50">
-                SMARTCARE POS+ · HEALTHCARE OPERATIONS
-              </p>
-
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Welcome back, {userName.split(' ')[0]}!
-              </h1>
-
-              <p className="mt-1 text-sm text-blue-50">
-                Here&apos;s what&apos;s happening at {tenantName} today.
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-white/90">
-                <CalendarDays className="h-4 w-4" />
-
-                {new Date().toLocaleDateString('en-KE', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-
-                <span className="text-white/60">•</span>
-
-                <Clock3 className="h-4 w-4" />
-
-                Live dashboard
-              </div>
-            </div>
-
-            <div className="relative z-10 mt-5 flex items-center gap-3 sm:absolute sm:bottom-7 sm:right-8 sm:mt-0">
-              <div className="rounded-full bg-white/20 p-3 backdrop-blur">
-                <ShieldCheck className="h-8 w-8" />
-              </div>
-
-              <div>
-                <p className="font-bold">
-                  Smarter Sales. Better Care.
-                </p>
-
-                <p className="text-xs text-cyan-50">
-                  Connected pharmacy operations
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Dashboard filters */}
-
-          <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-2">
-              <Dropdown
-                value={selectedBranch}
-                options={data.availableBranches}
-                open={branchOpen}
-                setOpen={setBranchOpen}
-                onSelect={setSelectedBranch}
-                refObj={branchRef}
-              />
-
-              <Dropdown
-                value={selectedChannel}
-                options={[
-                  'All Service Channels',
-                  'Over The Counter (OTC)',
-                  'Delivery',
-                ]}
-                open={channelOpen}
-                setOpen={setChannelOpen}
-                onSelect={setSelectedChannel}
-                refObj={channelRef}
-              />
-
-              <Dropdown
-                value={selectedTime}
-                options={[
-                  'Today',
-                  'Yesterday',
-                  'Past 7 Days',
-                  'Past 30 Days',
-                  'Custom Range',
-                ]}
-                open={timeOpen}
-                setOpen={setTimeOpen}
-                onSelect={(value: string) => {
-                  setSelectedTime(value);
-                  setShowCustomPicker(value === 'Custom Range');
-                }}
-                refObj={timeRef}
-              />
-            </div>
-
-            <button
-              onClick={fetchDashboardData}
-              disabled={loading}
-              className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${
-                  loading ? 'animate-spin' : ''
-                }`}
-              />
-              Refresh
-            </button>
-          </section>
-
-          {showCustomPicker && (
-            <section className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-white p-4">
-              <label className="text-xs font-bold">
-                From
-
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="ml-2 rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
-                />
-              </label>
-
-              <label className="text-xs font-bold">
-                To
-
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="ml-2 rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
-                />
-              </label>
-
-              <button
-                onClick={fetchDashboardData}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white"
-              >
-                Apply range
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowCustomPicker(false);
-                  setSelectedTime('Today');
-                }}
-                className="text-xs text-slate-500 underline"
-              >
-                Cancel
-              </button>
-            </section>
-          )}
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-              <CircleAlert className="h-4 w-4" />
-              {error}
-            </div>
-          )}
-
-          {/* KPI cards */}
-
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            {kpis.map((kpi) => {
-              const Icon = kpi.icon;
-
-              const colorMap: Record<string, string> = {
-                blue: 'bg-blue-600',
-                cyan: 'bg-cyan-500',
-                purple: 'bg-violet-600',
-                green: 'bg-emerald-600',
-                orange: 'bg-orange-500',
-              };
-
-              const tintMap: Record<string, string> = {
-                blue: 'text-blue-600',
-                cyan: 'text-cyan-600',
-                purple: 'text-violet-600',
-                green: 'text-emerald-600',
-                orange: 'text-orange-600',
-              };
-
-              return (
-                <article
-                  key={kpi.label}
-                  className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5"
-                >
-                  <div className="flex items-start justify-between">
-                    <p className="text-xs font-semibold text-slate-500">
-                      {kpi.label}
-                    </p>
-
-                    <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl ${colorMap[kpi.color]} text-white shadow-sm`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                  </div>
-
-                  <p className="mt-3 break-words text-2xl font-extrabold tracking-tight text-slate-900">
-                    {loading ? '—' : kpi.value}
-                  </p>
-
-                  <p
-                    className={`mt-2 text-[10px] font-semibold ${tintMap[kpi.color]}`}
-                  >
-                    {kpi.change}
-                  </p>
-                </article>
-              );
-            })}
-          </section>
-
-          {/* Analytics */}
-
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            {/* Trend chart */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-6">
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    Sales & Patient Activity Trends
-                  </h2>
-
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Revenue trend for the selected period
-                  </p>
-                </div>
-
-                <Link
-                  href="/dashboard/sales"
-                  className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
-                >
-                  View ledger
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-
-              <div className="min-h-[260px]">
-                {loading ? (
-                  <div className="flex h-[260px] items-center justify-center text-xs text-slate-400">
-                    Loading live analytics…
-                  </div>
-                ) : points.length < 1 || data.totalSales === 0 ? (
-                  <div className="flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center">
-                    <TrendingUp className="mb-2 h-8 w-8 text-slate-300" />
-
-                    <p className="text-xs font-semibold text-slate-500">
-                      No sales trend data for this period
-                    </p>
-
-                    <p className="mt-1 text-[10px] text-slate-400">
-                      Data will appear here when transactions are recorded.
-                    </p>
-                  </div>
-                ) : (
-                  <svg
-                    viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                    className="h-[260px] w-full overflow-visible"
-                  >
-                    <defs>
-                      <linearGradient
-                        id="smartcareTrendFill"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#1684e8"
-                          stopOpacity=".24"
-                        />
-
-                        <stop
-                          offset="100%"
-                          stopColor="#1684e8"
-                          stopOpacity="0"
-                        />
-                      </linearGradient>
-                    </defs>
-
-                    {[0, 0.25, 0.5, 0.75, 1].map((pct) => (
-                      <g key={pct}>
-                        <line
-                          x1={pad.left}
-                          y1={pad.top + chartH - pct * chartH}
-                          x2={chartWidth - pad.right}
-                          y2={pad.top + chartH - pct * chartH}
-                          stroke="#e8eef5"
-                          strokeDasharray="4 4"
-                        />
-
-                        <text
-                          x={pad.left - 8}
-                          y={pad.top + chartH - pct * chartH + 4}
-                          textAnchor="end"
-                          fill="#94a3b8"
-                          fontSize="10"
-                        >
-                          {Math.round(maxSales * pct).toLocaleString()}
-                        </text>
-                      </g>
-                    ))}
-
-                    <path
-                      d={areaPath}
-                      fill="url(#smartcareTrendFill)"
-                    />
-
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="#1684e8"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-
-                    {points.map((point, index) => (
-                      <g key={index}>
-                        <circle
-                          cx={point.x}
-                          cy={point.y}
-                          r="5"
-                          fill="white"
-                          stroke="#1684e8"
-                          strokeWidth="3"
-                        />
-
-                        <text
-                          x={point.x}
-                          y={chartHeight - 8}
-                          textAnchor="middle"
-                          fill="#94a3b8"
-                          fontSize="10"
-                        >
-                          {point.label}
-                        </text>
-                      </g>
-                    ))}
-                  </svg>
-                )}
-              </div>
-            </article>
-
-            {/* Channel donut */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-3">
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Sales Channel Mix
-                </h2>
-
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Distribution across active channels
-                </p>
-              </div>
-
-              <div className="flex min-h-[260px] flex-col items-center justify-center">
-                {donutSegments.length === 0 ? (
-                  <div className="flex h-[220px] flex-col items-center justify-center text-center">
-                    <div className="mb-3 flex h-36 w-36 items-center justify-center rounded-full border-[18px] border-slate-100 text-xs font-bold text-slate-400">
-                      No channel data
-                    </div>
-
-                    <p className="text-[10px] text-slate-400">
-                      Channel breakdown will appear when returned by the API.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="relative h-40 w-40">
-                      <svg
-                        viewBox="0 0 100 100"
-                        className="h-full w-full -rotate-90"
-                      >
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r="40"
-                          fill="none"
-                          stroke="#eef2f7"
-                          strokeWidth="12"
-                        />
-
-                        {donutSegments.map((segment, index) => (
-                          <circle
-                            key={index}
-                            cx="50"
-                            cy="50"
-                            r="40"
-                            fill="none"
-                            stroke={segment.color}
-                            strokeWidth="12"
-                            strokeDasharray={segment.dash}
-                            strokeDashoffset={segment.offset}
-                          />
-                        ))}
-                      </svg>
-
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-[10px] font-bold uppercase text-slate-400">
-                          Sales total
-                        </span>
-
-                        <span className="mt-1 text-sm font-extrabold text-slate-900">
-                          {money(channelTotal)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 w-full space-y-3">
-                      {donutSegments.map((segment, index) => (
-                        <div
-                          key={index}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span className="flex items-center gap-2 font-semibold text-slate-600">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full"
-                              style={{
-                                background: segment.color,
-                              }}
-                            />
-
-                            {segment.channel}
-                          </span>
-
-                          <span className="font-extrabold text-slate-800">
-                            {Math.round(segment.percentage * 100)}%
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </article>
-
-            {/* Top medicines */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-3">
-              <div className="mb-4 flex items-start justify-between">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    Top Medicines
-                  </h2>
-
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Best-selling medicines by revenue
-                  </p>
-                </div>
-
-                <Link
-                  href="/dashboard/medicines"
-                  className="text-xs font-bold text-blue-600 hover:underline"
-                >
-                  View all
-                </Link>
-              </div>
-
-              <div className="space-y-4">
-                {loading ? (
-                  <p className="py-10 text-center text-xs text-slate-400">
-                    Loading…
-                  </p>
-                ) : data.topSelling.length === 0 ? (
-                  <div className="flex min-h-[200px] items-center justify-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                    No medicine sales to display
-                  </div>
-                ) : (
-                  data.topSelling.slice(0, 5).map((medicine, index) => (
-                    <div
-                      key={`${medicine.name}-${index}`}
-                      className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0"
-                    >
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-[10px] font-extrabold text-blue-700">
-                          {index + 1}
-                        </span>
-
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-slate-800">
-                            {medicine.name}
-                          </p>
-
-                          <p className="mt-1 text-[10px] text-slate-500">
-                            {number(medicine.sold)} units sold
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className="shrink-0 text-xs font-extrabold text-slate-800">
-                        {money(medicine.rev)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </article>
-          </section>
-
-          {/* Operations */}
-
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            {/* Queue */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-4">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    Today&apos;s Queue & Operations
-                  </h2>
-
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Pharmacy and dispensing activity
-                  </p>
-                </div>
-
-                <ClipboardList className="h-5 w-5 text-blue-600" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  {
-                    label: 'POS Orders',
-                    value: data.transactionCount,
-                    icon: ShoppingBag,
-                    color: 'blue',
-                  },
-                  {
-                    label: 'Prescriptions Pending',
-                    value: data.activePrescriptions,
-                    icon: Clock3,
-                    color: 'orange',
-                  },
-                  {
-                    label: 'Completed Scripts',
-                    value: data.totalPrescriptions,
-                    icon: CheckCircle2,
-                    color: 'green',
-                  },
-                  {
-                    label: 'Pending Claims',
-                    value: data.pendingClaims,
-                    icon: ShieldCheck,
-                    color: 'purple',
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-xl bg-slate-50 p-4"
-                  >
-                    <item.icon
-                      className={`mb-2 h-5 w-5 ${
-                        item.color === 'blue'
-                          ? 'text-blue-600'
-                          : item.color === 'orange'
-                            ? 'text-orange-500'
-                            : item.color === 'green'
-                              ? 'text-emerald-600'
-                              : 'text-violet-600'
-                      }`}
-                    />
-
-                    <p className="text-[10px] font-semibold text-slate-500">
-                      {item.label}
-                    </p>
-
-                    <p className="mt-1 text-2xl font-extrabold text-slate-900">
-                      {loading ? '—' : number(item.value)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </article>
-
-            {/* Recent activities */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-5">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    Recent Activities
-                  </h2>
-
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Latest transactions from your system
-                  </p>
-                </div>
-
-                <Link
-                  href="/dashboard/sales"
-                  className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
-                >
-                  View all
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-
-              <div className="space-y-3">
-                {data.recentTransactions.length === 0 ? (
-                  <div className="flex min-h-[190px] items-center justify-center text-center text-xs text-slate-400">
-                    {loading
-                      ? 'Loading recent activity…'
-                      : 'No recent transactions returned by the dashboard API.'}
-                  </div>
-                ) : (
-                  data.recentTransactions
-                    .slice(0, 5)
-                    .map((item, index) => (
-                      <div
-                        key={
-                          item.id ||
-                          item.transactionId ||
-                          index
-                        }
-                        className="flex items-center gap-3 border-b border-slate-100 pb-3 last:border-0"
-                      >
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                            index % 2
-                              ? 'bg-cyan-50 text-cyan-600'
-                              : 'bg-blue-50 text-blue-600'
-                          }`}
-                        >
-                          <Receipt className="h-4 w-4" />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-slate-800">
-                            {getTransactionLabel(item)}
-                          </p>
-
-                          <p className="mt-1 truncate text-[10px] text-slate-500">
-                            {getTransactionDetail(item)}
-                          </p>
-                        </div>
-
-                        <span className="shrink-0 text-xs font-extrabold text-slate-800">
-                          {money(getTransactionAmount(item))}
-                        </span>
-                      </div>
-                    ))
-                )}
-              </div>
-            </article>
-
-            {/* Quick actions */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm xl:col-span-3">
-              <div className="mb-4">
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Quick Actions
-                </h2>
-
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Jump straight into common tasks
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  {
-                    label: 'New Patient',
-                    href: '/dashboard/patients/new',
-                    icon: UserPlus,
-                    color: 'blue',
-                  },
-                  {
-                    label: 'Book Appointment',
-                    href: '/dashboard/appointments/new',
-                    icon: CalendarDays,
-                    color: 'green',
-                  },
-                  {
-                    label: 'New Prescription',
-                    href: '/dashboard/prescriptions/new',
-                    icon: Pill,
-                    color: 'purple',
-                  },
-                  {
-                    label: 'Launch POS',
-                    href: '/dashboard/pos',
-                    icon: ShoppingBag,
-                    color: 'orange',
-                  },
-                  {
-                    label: 'Request Lab Test',
-                    href: '/dashboard/lab',
-                    icon: FlaskConical,
-                    color: 'cyan',
-                  },
-                  {
-                    label: 'View Reports',
-                    href: '/dashboard/reports',
-                    icon: BarChart3,
-                    color: 'blue',
-                  },
-                ].map((action) => (
-                  <Link
-                    key={action.label}
-                    href={action.href}
-                    className="flex min-h-[90px] flex-col items-center justify-center gap-2 rounded-xl bg-slate-50 p-3 text-center transition hover:bg-blue-50 hover:shadow-sm"
-                  >
-                    <action.icon
-                      className={`h-5 w-5 ${
-                        action.color === 'green'
-                          ? 'text-emerald-600'
-                          : action.color === 'purple'
-                            ? 'text-violet-600'
-                            : action.color === 'orange'
-                              ? 'text-orange-500'
-                              : action.color === 'cyan'
-                                ? 'text-cyan-600'
-                                : 'text-blue-600'
-                      }`}
-                    />
-
-                    <span className="text-[10px] font-bold text-slate-700">
-                      {action.label}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </article>
-          </section>
-
-          {/* Inventory, treasury and audit */}
-
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Inventory */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2">
-                <Package className="h-5 w-5 text-emerald-600" />
-
-                <h2 className="text-sm font-extrabold">
-                  Inventory Monitoring
-                </h2>
-              </div>
-
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-xs text-slate-500">
-                    Low-stock alerts
-                  </p>
-
-                  <p className="mt-1 text-2xl font-extrabold text-rose-600">
-                    {number(data.lowStockItems)}
-                  </p>
-                </div>
-
-                <div className="text-right">
-                  <p className="text-xs text-slate-500">
-                    Tracked items
-                  </p>
-
-                  <p className="mt-1 text-xl font-extrabold text-slate-800">
-                    {number(data.totalStockItems)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500">
-                  Expiring batches (30 days)
-                </p>
-
-                <p className="mt-1 font-extrabold text-amber-600">
-                  {number(data.expiringBatches)}
-                </p>
-
-                <p className="mt-3 text-xs text-slate-500">
-                  Stock valuation
-                </p>
-
-                <p className="mt-1 font-extrabold">
-                  {money(data.stockValuation)}
-                </p>
-
-                <Link
-                  href="/dashboard/inventory"
-                  className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-blue-600"
-                >
-                  Open inventory
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-            </article>
-
-            {/* Treasury */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-indigo-600" />
-
-                <h2 className="text-sm font-extrabold">
-                  Treasury & Compliance
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-slate-500">
-                    Open tills
-                  </p>
-
-                  <p className="mt-1 text-xl font-extrabold">
-                    {number(data.activeTills)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-500">
-                    Drawer amount
-                  </p>
-
-                  <p className="mt-1 text-xl font-extrabold">
-                    {money(data.openDrawerAmount)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-500">
-                    Net drift
-                  </p>
-
-                  <p
-                    className={`mt-1 text-xl font-extrabold ${
-                      data.netDrift < 0
-                        ? 'text-rose-600'
-                        : 'text-emerald-600'
+            {branchOpen && (
+              <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+                {data.availableBranches.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => {
+                      setSelectedBranch(b);
+                      setBranchOpen(false);
+                      syncUrlFilters({
+                        rangeCode: LABEL_TO_RANGE[selectedTime] || '1D',
+                        branch: b,
+                        channel: selectedChannel,
+                        start: startDate,
+                        end: endDate,
+                      });
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs ${
+                      selectedBranch === b ? 'bg-sky-600 text-white font-semibold' : 'hover:bg-slate-50'
                     }`}
                   >
-                    {money(data.netDrift)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-500">
-                    VAT collected
-                  </p>
-
-                  <p className="mt-1 text-xl font-extrabold text-emerald-600">
-                    {money(data.vatAmount)}
-                  </p>
-                </div>
+                    {b}
+                  </button>
+                ))}
               </div>
+            )}
+          </div>
 
-              <div className="mt-4 border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500">
-                  KRA eTIMS invoices signed
-                </p>
-
-                <p className="mt-1 font-extrabold">
-                  {number(data.signedInvoicesCount)}
-                </p>
-
-                <Link
-                  href="/dashboard/payments/z-report"
-                  className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-blue-600"
-                >
-                  View Z-report
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
+          {/* Channel */}
+          <div className="relative" ref={channelRef}>
+            <button
+              type="button"
+              onClick={() => setChannelOpen((o) => !o)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
+            >
+              <span className="max-w-[160px] truncate">{selectedChannel}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
+            {channelOpen && (
+              <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+                {['All Service Channels', 'Over The Counter (OTC)', 'Delivery'].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      setSelectedChannel(c);
+                      setChannelOpen(false);
+                      syncUrlFilters({
+                        rangeCode: LABEL_TO_RANGE[selectedTime] || '1D',
+                        branch: selectedBranch,
+                        channel: c,
+                        start: startDate,
+                        end: endDate,
+                      });
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs ${
+                      selectedChannel === c ? 'bg-sky-600 text-white font-semibold' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
               </div>
-            </article>
+            )}
+          </div>
 
-            {/* Audit */}
-
-            <article className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2">
-                <Activity className="h-5 w-5 text-blue-600" />
-
-                <h2 className="text-sm font-extrabold">
-                  Audit & Activity Trail
-                </h2>
+          {/* Range */}
+          <div className="relative" ref={timeRef}>
+            <button
+              type="button"
+              onClick={() => setTimeOpen((o) => !o)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-slate-50"
+            >
+              <span>{selectedTime}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
+            {timeOpen && (
+              <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-xl shadow-lg z-40 py-1">
+                {Object.keys(LABEL_TO_RANGE).map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      const code = LABEL_TO_RANGE[label];
+                      setSelectedTime(label);
+                      setShowCustomPicker(code === 'CUSTOM');
+                      setTimeOpen(false);
+                      if (code !== 'CUSTOM') {
+                        syncUrlFilters({
+                          rangeCode: code,
+                          branch: selectedBranch,
+                          channel: selectedChannel,
+                        });
+                      }
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs ${
+                      selectedTime === label ? 'bg-sky-600 text-white font-semibold' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+            )}
+          </div>
 
-              {data.auditTrail.length === 0 ? (
-                <p className="py-8 text-center text-xs text-slate-400">
-                  {loading
-                    ? 'Loading audit records…'
-                    : 'No audit trail records for this period.'}
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {data.auditTrail
-                    .slice(0, 4)
-                    .map((log, index) => (
-                      <div
-                        key={index}
-                        className="border-b border-slate-100 pb-3 last:border-0"
-                      >
-                        <p className="text-xs font-bold text-slate-800">
-                          {log.event}
-                        </p>
+          <button
+            type="button"
+            onClick={fetchDashboard}
+            className="p-2 bg-white border border-slate-200 rounded-xl hover:bg-slate-50"
+            aria-label="Refresh telemetry"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
 
-                        <p className="mt-1 text-[10px] text-slate-500">
-                          {log.user} · {log.timestamp}
-                        </p>
-                      </div>
-                    ))}
-                </div>
-              )}
-
-              <Link
-                href="/dashboard/reports"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600"
-              >
-                Audit reports
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </article>
-          </section>
-
-          <footer className="pb-4 pt-1 text-center text-[10px] text-slate-400">
-            SmartCare POS+ · Live dashboard data · {tenantName}
-          </footer>
+          <Link
+            href="/dashboard/pos"
+            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <Receipt className="w-3.5 h-3.5" /> Launch POS
+          </Link>
         </div>
-      </main>
+      </div>
+
+      {/* Custom Date Range Bar */}
+      {showCustomPicker && (
+        <div className="bg-white rounded-2xl border border-sky-200 p-4 flex flex-wrap items-center gap-3">
+          <span className="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
+            <Calendar className="w-4 h-4 text-sky-600" /> Custom Range:
+          </span>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (startDate && endDate) {
+                syncUrlFilters({
+                  rangeCode: 'CUSTOM',
+                  branch: selectedBranch,
+                  channel: selectedChannel,
+                  start: startDate,
+                  end: endDate,
+                });
+                fetchDashboard();
+              }
+            }}
+            className="px-3.5 py-1.5 bg-sky-600 text-white rounded-lg text-xs font-bold"
+          >
+            Apply
+          </button>
+        </div>
+      )}
+
+      {/* Hero Welcome Banner (Screenshot Style) */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#0f4c81] via-[#1565a8] to-[#0ea5a4] text-white p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <p className="text-[11px] uppercase tracking-widest text-sky-100 font-bold mb-1">
+            Live Tenant Telemetry • {selectedBranch}
+          </p>
+          <h1 className="text-2xl font-black tracking-tight">Welcome back, {userName}</h1>
+          <p className="text-xs sm:text-sm text-sky-100 mt-1">
+            Real-time dispensing, stock valuation (KES {data.stockValuation.toLocaleString()}), and KRA VAT totals for {tenantName}.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/dashboard/inventory"
+            className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-sm"
+          >
+            Inventory &amp; GRNs
+          </Link>
+          <Link
+            href="/dashboard/sales"
+            className="px-4 py-2.5 rounded-xl bg-white text-[#0f4c81] text-xs font-extrabold"
+          >
+            Sales Ledger
+          </Link>
+        </div>
+      </div>
+
+      {/* 5-Card KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  {card.label}
+                </span>
+                <div
+                  className={`w-9 h-9 rounded-xl bg-gradient-to-br ${card.accent} text-white flex items-center justify-center`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div>
+                <p className="text-xl font-black text-slate-900">
+                  {loading ? '...' : card.value}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{card.sub}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Middle Row: Trend + Donut + Top Dispensed */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Revenue &amp; Dispensing Trend</h2>
+              <p className="text-xs text-slate-500">Filtered by {selectedTime}</p>
+            </div>
+            <Link href="/dashboard/sales" className="text-xs font-bold text-sky-600 inline-flex items-center gap-1">
+              View All <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          {trendPoints.length === 0 || data.totalSales === 0 ? (
+            <div className="h-60 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+              No sales activity recorded for this period.
+            </div>
+          ) : (
+            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-60 overflow-visible">
+              <defs>
+                <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0284c7" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#0284c7" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={areaPath} fill="url(#trendFill)" />
+              <path d={linePath} fill="none" stroke="#0284c7" strokeWidth="3.5" strokeLinecap="round" />
+              {trendPoints.map((p, idx) => (
+                <g key={idx}>
+                  <circle cx={p.x} cy={p.y} r="4.5" fill="#fff" stroke="#0284c7" strokeWidth="3" />
+                  <text x={p.x} y={svgH - 8} textAnchor="middle" fontSize="11" fill="#64748b">
+                    {p.label}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          )}
+        </div>
+
+        <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Channel Distribution</h2>
+            <p className="text-xs text-slate-500">OTC vs Delivery</p>
+          </div>
+          {donutSlices.length === 0 ? (
+            <div className="h-52 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400 mt-4">
+              No channel data
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              <div className="relative w-36 h-36 mx-auto">
+                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="12" />
+                  {donutSlices.map((s, i) => (
+                    <circle
+                      key={i}
+                      cx="50"
+                      cy="50"
+                      r="38"
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth="12"
+                      strokeDasharray={s.dash}
+                      strokeDashoffset={s.dashOffset}
+                    />
+                  ))}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Total</span>
+                  <span className="text-xs font-black text-slate-900">
+                    KES {data.totalSales.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                {donutSlices.map((s, i) => (
+                  <div key={i} className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-2 text-slate-700 font-semibold truncate">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                      {s.channel}
+                    </span>
+                    <span className="font-bold text-slate-900">{Math.round(s.pct * 100)}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Top Medicines</h2>
+              <p className="text-xs text-slate-500">By revenue</p>
+            </div>
+            <Link href="/dashboard/medicines" className="text-xs font-bold text-sky-600">
+              View All
+            </Link>
+          </div>
+          {data.topSelling.length === 0 ? (
+            <div className="h-52 rounded-xl border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+              No sales recorded
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {data.topSelling.map((m, i) => (
+                <div key={i} className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 last:border-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{m.name}</p>
+                      <p className="text-[11px] text-slate-500">{m.sold} units</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-extrabold text-slate-900 shrink-0">
+                    KES {Number(m.rev).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Row: Queue Summary + Recent Activity + Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-extrabold text-slate-900">Dispensing Queue</h2>
+            <Link href="/dashboard/pos" className="text-xs font-bold text-sky-600">
+              Open Queue
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-100">
+              <p className="text-lg font-black text-sky-700">{data.activePrescriptions}</p>
+              <p className="text-[11px] font-semibold text-slate-600">Pending</p>
+            </div>
+            <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-100">
+              <p className="text-lg font-black text-indigo-700">{data.inProgressPrescriptions}</p>
+              <p className="text-[11px] font-semibold text-slate-600">In Review</p>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-100">
+              <p className="text-lg font-black text-amber-700">{data.expiringBatches}</p>
+              <p className="text-[11px] font-semibold text-slate-600">Expiring</p>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+              <p className="text-lg font-black text-emerald-700">{data.completedPrescriptions}</p>
+              <p className="text-[11px] font-semibold text-slate-600">Completed</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-extrabold text-slate-900 inline-flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-sky-600" /> Recent Activity
+            </h2>
+            <Link href="/dashboard/sales" className="text-xs font-bold text-sky-600">
+              Ledger
+            </Link>
+          </div>
+          {filteredTransactions.length === 0 && data.auditTrail.length === 0 ? (
+            <p className="text-xs text-slate-400 py-6 text-center">No recent activity for this filter.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredTransactions.slice(0, 3).map((tx) => (
+                <div key={tx.transactionId} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
+                  <div>
+                    <p className="font-bold text-slate-800">{tx.receiptNumber || `TRX-${tx.transactionId}`}</p>
+                    <p className="text-[11px] text-slate-500">{tx.customerName || 'Walk-in Patient'}</p>
+                  </div>
+                  <span className="font-mono font-bold text-slate-900">
+                    KES {Number(tx.amount || 0).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+              {data.auditTrail.slice(0, 2).map((a, idx) => (
+                <div key={`audit-${idx}`} className="flex items-center justify-between text-xs text-slate-600">
+                  <span className="truncate">{a.event} • {a.user}</span>
+                  <span className="font-mono text-[11px] text-slate-400 shrink-0">{a.timestamp}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <h2 className="text-sm font-extrabold text-slate-900 mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/dashboard/pos"
+              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
+            >
+              <Plus className="w-4 h-4 text-sky-600" /> New POS Sale
+            </Link>
+            <Link
+              href="/dashboard/patients"
+              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
+            >
+              <ClipboardList className="w-4 h-4 text-emerald-600" /> Patient Records
+            </Link>
+            <Link
+              href="/dashboard/inventory"
+              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
+            >
+              <Truck className="w-4 h-4 text-indigo-600" /> Post GRN / Stock
+            </Link>
+            <Link
+              href="/dashboard/sales"
+              className="p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex items-center gap-2 text-xs font-bold text-slate-800"
+            >
+              <FileText className="w-4 h-4 text-amber-600" /> eTIMS Invoices
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
